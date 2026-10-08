@@ -130,9 +130,12 @@ Goal: everything static converts; corpus becomes data we can query.
   TLK loader incl. custom/PRC8 TLK.
 - Resman stack: key+bif, erf/hak, override dirs — priority-ordered, matching
   engine semantics.
-- `newnw import <module>` → content DB. **[OPEN]** storage medium: SQLite
-  (queryable, free tooling) vs typed packed files (fast, diffable) — I lean
-  SQLite first, packed export later; decide at first perf pain.
+- `newnw import <module>` → content DB. **[DECIDED 2026-10-08, user: SQL.]**
+  SQLite as the content DB — modern, fast, queryable, schema-versioned with
+  migrations. PW-scale server *state* (players, vaults, campaign vars) gets
+  its own DB: SQLite first, Postgres option when ops demand it. Bounded by
+  the AV direct-import law: art/audio *bytes* never enter the DB — rows
+  reference resrefs; derived data (navmesh etc.) is disposable cache.
 - PRC8 ingestion: prc8 haks + 2DAs + TLK into the same DB.
 - **Corpus feature audit**: scan all ~80 modules for EE-specific client
   features (NUI usage, portrait/texture expectations) → feeds visuals track
@@ -244,7 +247,9 @@ Goal: T3.
 2. **Bridge priority**: M3.5 early (PW strangler — EE client keeps working
    while you swap servers under it) or never (both-sides-new, cleaner, slower
    to first player)? This is the biggest sequencing fork in the doc.
-3. **Content DB medium**: SQLite vs packed files (my lean: SQLite first).
+3. **Content DB medium — RESOLVED 2026-10-08, user: SQL.** SQLite content DB
+   + separate server-state DB (Postgres option at PW scale); art/audio bytes
+   stay canonical files, DB rows reference them.
 4. **Character migration**: do live PW characters (BICs) need to import into
    newnw, or does production start fresh? Affects M2 save work materially.
 5. **Corpus fixture**: which small module is the M0/M1 regression target?

@@ -45,6 +45,12 @@ workaround.
   derived GPU/audio caches are disposable and rebuildable, never hand-edited;
   transcoding only at device boundaries and lossless; modern
   lighting/shadows/post are additive with a classic-parity reference mode.
+- **SQL content DB (user, 2026-10-08).** Everything data-shaped lands in a
+  modern SQL DB: SQLite for content (schema-versioned, migrations, queryable
+  via `newnw import`); a separate server-state DB at runtime for
+  players/vaults/campaign vars (SQLite first, Postgres option at PW scale).
+  AV-law boundary: art/audio bytes stay canonical files; DB rows reference
+  them; derived data (navmesh etc.) is disposable cache, rebuildable.
 - **Scripts: NCS semantics executed, not rewritten.** The behavior of the 5k+
   PRC scripts and every module's scripts IS the content. Clean NCS executor
   first; import-time transpile to native IR is an option once fidelity is
