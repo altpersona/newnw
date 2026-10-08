@@ -36,9 +36,15 @@ workaround.
 ## Architecture stance (settled)
 - **Language: Nim**, reusing `../nwn/` as a dependency (vendor when wiring).
   Renderer/client stack decided at the client milestone (lean bgfx); not now.
-- **Content pipeline, not a compat runtime.** Importers convert NWN formats →
-  typed native schema: GFF→structs, 2DA→data (no row caps), TLK→strings,
-  MDL→meshes (client time). Corpus is the regression set; re-import is cheap.
+- **Content pipeline, not a compat runtime** — for *data*: GFF→structs,
+  2DA→data (no row caps), TLK→strings. Corpus is the regression set;
+  re-import is cheap. Art/audio is the deliberate exception (next bullet).
+- **AV direct import (user, 2026-10-08).** Art and all audio-visual content
+  imports as near directly as the formats allow: renderer/mixer consume
+  MDL/PLT/SEF/TGA/DDS/BMU/WAV natively; original files stay canonical —
+  derived GPU/audio caches are disposable and rebuildable, never hand-edited;
+  transcoding only at device boundaries and lossless; modern
+  lighting/shadows/post are additive with a classic-parity reference mode.
 - **Scripts: NCS semantics executed, not rewritten.** The behavior of the 5k+
   PRC scripts and every module's scripts IS the content. Clean NCS executor
   first; import-time transpile to native IR is an option once fidelity is
@@ -56,8 +62,9 @@ workaround.
 
 ## What falls away / what stays
 - Falls away: class/level/2DA caps, area size limits, script VM speed and
-  tooling, fixed-function renderer (real lighting/shadows/LOD), walkmesh
-  limits, memory limits, netcode, save format.
+  tooling, fixed-function renderer (real lighting/shadows/LOD — additive,
+  with classic render mode kept as the parity reference), walkmesh limits,
+  memory limits, netcode, save format.
 - Stays until asset work (separable, later): 10 m tile grid, legacy poly
   counts, PLT tinting.
 

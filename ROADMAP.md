@@ -39,10 +39,16 @@ shrinks or dies; say so and I'll re-cut.
 6. **[ASSUMPTION]** *Authoring stays external for v1*: modules keep being
    built in the EE/Aurora toolset, newnw imports them. A newnw-native toolset
    is post-production (§9). Cuts the biggest scope bomb off v1.
-7. **[ASSUMPTION]** *Look-and-feel = original assets*: MDL models, PLT
-   tinting, TLK text, UI art, NWN camera feel, radial menu. No art upgrades
-   (re-meshes, new tile system) before production. Asset modernization is
-   post-production and separable.
+7. **[DECIDED 2026-10-08, user]** *Art and all audio-visual content = as
+   near a direct import as possible*: MDL models + animations + emitters,
+   PLT tinting, TGA/DDS textures, SEF/VFX, BMU/WAV audio, UI art, TLK text,
+   camera feel, radial menu. The renderer and audio mixer consume original
+   formats natively — no intermediate art format of our own, no re-authoring,
+   no baked-in "improvements". Transcoding happens only at the GPU/audio-
+   device boundary and passes the original data through unchanged. Modern
+   lighting/shadows/post-processing are additive, opt-in layers on top, with
+   a **classic-parity mode** as the reference render. Art modernization
+   remains post-production and separable.
 8. **[ASSUMPTION]** *NWNX plugin compat is out*: the corpus's *modules* must
    run; NWNX *server plugins* do not. Their capabilities get absorbed natively
    where the sim actually needs them (prc9-style hooks shouldn't exist here).
@@ -75,6 +81,12 @@ shrinks or dies; say so and I'll re-cut.
   round-trip fixtures, before code depends on it.
 - **Look-and-feel decisions need your eyes on screen** from the visuals track
   onward — taste isn't auto-verifiable; I build, you judge.
+- **AV direct-import law** (user, 2026-10-08): original art/audio files are
+  the canonical source of truth, forever. Derived forms (GPU uploads, decoded
+  audio streams, load-time caches) are allowed but *disposable* — deletable
+  and rebuildable from the originals at any time, never hand-edited, never
+  committed. Acceptance test for anything visual/audible is parity with the
+  classic output; modern modes are additions, never replacements.
 - **Scripts are sandboxed by design**: NCS VM gets resource limits; natives
   touching disk/network get explicit gating. PW servers live on the internet.
 - **Perf budgets are set late (M3+)**, measured not guessed; placeholders in
@@ -88,7 +100,7 @@ shrinks or dies; say so and I'll re-cut.
              │
      ┌───────┴────────────────────────┐
   runtime track                     visuals track
-  M1 NCS VM + oracle                V0 asset viewer (MDL/WOK/PLT parsers)
+  M1 NCS VM + oracle                V0 asset viewer (MDL/WOK/PLT/SEF + audio)
   M2 d20 sim core                   V1 renderer (meshes, PLT, lighting)
   M3 server + MP protocol           V2 UI shell (radial, HUD, dialogs)
      │                                 │
@@ -179,16 +191,23 @@ Goal: the "reuse the EE server" stretch — both directions are useful:
   is publicly documented to a degree). **[OPEN]** priority vs M4 — see §6 Q2.
 
 ### Visuals track V0–V2 `[runs parallel, ~6–10 mo total]`
-- **V0 asset viewer** (start anytime after M0): MDL/WOK/PLT parsers
-  (greenfield), TGA/DDS, loads and renders corpus models in a window. Kills
+- **V0 asset viewer** (start anytime after M0): MDL/WOK/PLT/SEF parsers and
+  BMU/WAV audio decode (all greenfield), TGA/DDS, round-trip fixtures proving
+  lossless pass-through; loads and renders corpus models in a window. Kills
   parser risk years before M4 needs it.
-- **V1 renderer**: tile areas, PLT player tinting, real lighting/shadows
-  (the headline "no Aurora limitations" win), LOD, widescreen.
+- **V1 renderer**: tile areas, PLT player tinting, additive modern
+  lighting/shadows (the headline "no Aurora limitations" win) **with a
+  classic-parity mode as reference**, LOD, widescreen; positional audio
+  mixer (3D listeners, ambient/reverb mapping for the dead-EAX presets —
+  DSP choice, never asset changes).
 - **V2 UI shell**: radial menu, HUD, dialogs, inventory, chat — the
   look-and-feel gate. Needs your eyes, repeatedly.
-- **Gate (each)**: V0 renders N fixtures from the corpus; V1 walks an area at
-  target fps with you calling the feel right or wrong; V2 plays a full
-  conversation + inventory session without mouse-friction complaints.
+- **Gate (each)**: V0 renders N fixtures from the corpus with round-trip
+  fixtures green; V1 walks an area at target fps **side-by-side with the EE
+  client rendering the same area** — classic-parity mode judged faithful by
+  you, modern mode judged additive; V2 plays a full conversation + inventory
+  session without mouse-friction complaints, with audio placed and mixed
+  to your ear.
 
 ### M4 — Integration `[1–2 mo]`
 Goal: T1. Runtime × visuals, full pass over the fixture module with eyes and
@@ -246,6 +265,7 @@ Goal: T3.
 | Look-and-feel drift | easy to build "an engine", hard to build *NWN* | V-track gates require your visual sign-off; original assets unmodified |
 | Solo cadence / motivation | long pole is long | two-track alternation; every milestone playable/verifiable; bridge track offers early-player wins |
 | Art-format greenfield | MDL/WOK/PLT parsers unwritten | V0 exists to kill this risk early and cheaply |
+| AV transcode drift | silent lossiness creeping in at import | direct consumption of original formats; disposable derived caches only; round-trip fixtures; classic-parity gate vs EE client |
 | Legal | assets are owned, community is watching | no redistribution, original code, PRC8 license honored |
 
 ## 8. Out of scope for v1 (explicit)
