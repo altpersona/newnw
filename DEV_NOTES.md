@@ -62,21 +62,14 @@ workaround.
   counts, PLT tinting.
 
 ## Milestones
-- **M0 — content import (headless).** Resman stack over data/base + PRC8 haks
-  + one corpus module → typed content DB. Verify: counts/dumps agree with
-  `../nwn` toolchain output.
-- **M1 — NCS executor.** OnModuleLoad runs incl. one real PRC script; first
-  natives; dual-run log diff begins.
-- **M2 — sim core.** Areas, creatures, heartbeats/rounds, basic d20 combat,
-  all progression from data.
-- **M3 — server.** Headless MP server, newnw's own protocol, one corpus
-  module playable end-to-end headless.
-- **M3.5 — protocol bridge (stretch).** newnw client ↔ EE server, or EE
-  client ↔ newnw server. Depends on nwserver_re progress. Blocks nothing.
-- **M4 — client.** Renderer (MDL/PLT), camera, radial-menu UI. The
-  look-and-feel gate — needs user eyes on screen.
-- Continuous thread: **PRC8-native completion** (class-system behaviors green
-  across the corpus).
+Authoritative plan-of-record: **ROADMAP.md** (workshop draft v1, 2026-10-08).
+Summary: M0 content root → two parallel tracks (runtime: M1 NCS VM + oracle,
+M2 d20 sim, M3 server/MP; visuals: V0 asset viewer → V1 renderer → V2 UI) →
+M4 integration → M5 production hardening. M3.5 protocol bridge = optional
+parallel stretch. Continuous threads: PRC8-native completion, oracle/corpus
+regression, native-surface growth. Fact baked in from the 2026-10-08 audit:
+`../nwn` covers data formats only — MDL/WOK/PLT art-format parsers are
+greenfield (V0 exists to kill that risk early).
 
 ## Risks (honest)
 - **Scale**: multi-year solo shape even well-positioned (xoreos is the
