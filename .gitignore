@@ -1,0 +1,6 @@
+# game data (owned assets, large binaries) — never commit
+data/
+# build artifacts
+bin/
+nimcache/
+*.rod

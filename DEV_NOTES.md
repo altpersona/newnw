@@ -1,0 +1,90 @@
+# DEV_NOTES — newnw
+
+_Last updated: 2026-10-08 (charter session)_
+
+## What this is
+A ground-up replacement runtime for Neverwinter Nights (2002 / Aurora Engine):
+new server + new client, consuming the original game's content. Keep the look
+and feel — it lives in the assets (MDL/PLT, TLK, UI art, camera feel), not the
+engine — while dropping Aurora's engine limits. PRC8 content (prc/PRC8, 5,192
+.nss sources) imports as first-class native content, not a hak-overlay
+workaround.
+
+## User decisions (2026-10-08, charter session)
+- **End state: full new engine, new client + new server.** Stretch, explicitly
+  wanted: reuse the existing NWN:EE server wherever possible — as test oracle
+  for sure, as a live protocol-bridge backend if RE (nwserver_re) bears out.
+- **Compatibility bar: content matters, format does not.** Modules and PRC8
+  get imported/converted into newnw's native schema; drop-in byte-compat of
+  .mod files is NOT a requirement. Behavioral fidelity of the content IS.
+
+## Relationship to prior work
+- `../nwn/` — Nim, self-contained neverwinter.nim merge: GFF/ERF/KEY/2DA/TLK,
+  NCS compile + disassemble. newnw's importers build on it. Built binary at
+  `../nwn/bin/nwn`.
+- `../prc9/` — proved which Aurora limits bite (255-class cap, client-bound
+  sheet labels, ELC fights, session-scoped state, dead headless Get2DAString).
+  newnw removes those at the root. prc9 is NOT migrated; it is the reference
+  for what native classes must cover.
+- `../prc/` — ~80 PRC8-merged modules: the fidelity test corpus.
+- `../prc/PRC8/` — full source (3.0 GB SVN trunk): 2das, tlk, gfx, scripts.
+- `../nwserver_re/` + `../ghidra/` — server binary RE groundwork; material for
+  the optional protocol bridge only.
+- **Hard rule (carried from prc9): nothing on .22 without explicit named
+  per-action approval. All dev/testing on local docker (lan-124).**
+
+## Architecture stance (settled)
+- **Language: Nim**, reusing `../nwn/` as a dependency (vendor when wiring).
+  Renderer/client stack decided at the client milestone (lean bgfx); not now.
+- **Content pipeline, not a compat runtime.** Importers convert NWN formats →
+  typed native schema: GFF→structs, 2DA→data (no row caps), TLK→strings,
+  MDL→meshes (client time). Corpus is the regression set; re-import is cheap.
+- **Scripts: NCS semantics executed, not rewritten.** The behavior of the 5k+
+  PRC scripts and every module's scripts IS the content. Clean NCS executor
+  first; import-time transpile to native IR is an option once fidelity is
+  proven against the oracle. Never hand-port.
+- **Classes / races / spells are data.** No 255 cap, no chassis hack, no ELC
+  war — the entire class of problems prc9 exists to fight does not exist here.
+- **Verification oracle = dual-run**: same module, headless, local docker
+  nwnxee server vs newnw; diff event logs. Starts paying at M1.
+- **Base game data: `data/base/`** (extracted 2026-10-08 from local
+  nwnxee/unified:latest image: `data/nwn_base.key` + pkg0–19.bif, `lang/en`,
+  `bin/linux-amd64` binaries). Verified readable via
+  `../nwn/bin/nwn resman grep --root data/base classes` → resolves
+  `classes.2da`. Caveat: server-image asset set (209 MB) may lack client art —
+  check completeness against a full EE install before M4.
+
+## What falls away / what stays
+- Falls away: class/level/2DA caps, area size limits, script VM speed and
+  tooling, fixed-function renderer (real lighting/shadows/LOD), walkmesh
+  limits, memory limits, netcode, save format.
+- Stays until asset work (separable, later): 10 m tile grid, legacy poly
+  counts, PLT tinting.
+
+## Milestones
+- **M0 — content import (headless).** Resman stack over data/base + PRC8 haks
+  + one corpus module → typed content DB. Verify: counts/dumps agree with
+  `../nwn` toolchain output.
+- **M1 — NCS executor.** OnModuleLoad runs incl. one real PRC script; first
+  natives; dual-run log diff begins.
+- **M2 — sim core.** Areas, creatures, heartbeats/rounds, basic d20 combat,
+  all progression from data.
+- **M3 — server.** Headless MP server, newnw's own protocol, one corpus
+  module playable end-to-end headless.
+- **M3.5 — protocol bridge (stretch).** newnw client ↔ EE server, or EE
+  client ↔ newnw server. Depends on nwserver_re progress. Blocks nothing.
+- **M4 — client.** Renderer (MDL/PLT), camera, radial-menu UI. The
+  look-and-feel gate — needs user eyes on screen.
+- Continuous thread: **PRC8-native completion** (class-system behaviors green
+  across the corpus).
+
+## Risks (honest)
+- **Scale**: multi-year solo shape even well-positioned (xoreos is the
+  cautionary tale). Mitigation: strangler milestones, each independently
+  verifiable against the oracle.
+- **NCS semantic fidelity**: ~1k builtins ARE the rules engine. Mitigation:
+  dual-run oracle + corpus regression; grow natives on demand.
+- **Look-and-feel is taste work**: renderer parity needs the user looking at
+  builds from M4 on.
+- **Legal line**: assets are owned copies; personal/server play fine; no
+  asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
