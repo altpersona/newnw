@@ -14,12 +14,11 @@ Three tiers, each a shippable state; later tiers don't gate earlier ones:
 |---|---|---|
 | **T1 — Solo runtime** | Install newnw, load any corpus module, play the main path start→finish with PRC8 classes/races/spells behaving correctly. | end of M4 |
 | **T2 — Co-op MP** | Internet/LAN server, small group plays a corpus module together, chars persist across sessions. | end of M3 (headless) / M4 (with client) |
-| **T3 — PW production** | Persistent-world grade: weeks-uptime server, player vaults, campaign DB, DM tooling, your player community on it. | end of M5 |
+| **T3 — PW production** (optional stretch) | Persistent-world grade: weeks-uptime server, player vaults, campaign DB, DM tooling, your player community on it. | end of M5 |
 
-**[ASSUMPTION]** T3 is the real target — your history says PW, and "weeks of
-uptime with real players" is the hardest, most honest bar. If the actual goal
-is T1 (personal play of the corpus), roughly the back third of this roadmap
-shrinks or dies; say so and I'll re-cut.
+**[DECIDED 2026-12-26, user]** Target is **T1 + T2**: personal play and a
+small friends server, non-commercial. T3 (public PW scale) is optional/later;
+its ops-heavy back third shrinks to what a friends server needs.
 
 ## 1. Assumptions (challenge these first)
 
@@ -64,7 +63,8 @@ shrinks or dies; say so and I'll re-cut.
 12. **[ASSUMPTION]** *Legal posture*: original code only, owned asset copies,
     no asset redistribution in any repo or release; PRC8 license
     (`../prc/PRC8/LICENSE`) respected — its content imports but its files
-    don't enter our source tree beyond the working data dir.
+    don't enter our source tree beyond the working data dir. Non-commercial
+    (user 2026-12-26): no monetization or commercial distribution.
 13. **[DECIDED 2026-12-26, user]** *Override/development folders stay live
     content, and players choose content per session*: files dropped in
     `override/` or the dev dir are used during play like the original engine
@@ -191,8 +191,8 @@ Goal: the game underneath the scripts.
   no caps** (PRC8 native lands here as a first-class import, not a patch).
 - Pathfinding: WOK/PWK/DWK walkmesh parsing (greenfield) + navmesh on top.
 - Campaign-DB natives (PW persistence depends on them).
-- Save/load: new format, schema-specced; **[OPEN]** BIC import for existing
-  characters (only matters if migrating live PW chars — see §6 Q4).
+- Save/load: new format, schema-specced; BIC import for existing characters
+  required (user 2026-12-26).
 - **Gate**: scripted combat encounter in the fixture module plays out;
   dual-run stat comparison (round counts, damage distributions, XP totals)
   within annotated tolerance; a PRC8 class levels 1→20 correctly.
@@ -259,15 +259,16 @@ combat; content-DB asset completeness re-verified.
   no showstoppers, and sign off on feel.
 
 ### M5 — Production hardening (5 work packages)
-Goal: T3.
+Goal: solid T2 friends-server deployment; T3 optional/later (user 2026-12-26).
 - Perf passes against budgets (§5); threading where measured, not vibes.
 - DM tooling minimum viable; vault management; crash/leak hunt via soak.
 - Packaging/installers (Windows + Linux), docs, content distribution story
   for a PW (docker + files; **[ASSUMPTION]** no nwsync compat — format
   freedom makes it unnecessary).
 - Security pass: exposed-server surface, script sandbox audit.
-- **Gate**: a dry-run PW on local docker with real client machines for a
-  week; then the named-approval conversation about production hosting.
+- **Gate**: friends-server dry-run on local docker with real client machines
+  (a week of play, backups/restore tested); T3 production-hosting approval
+  only if ever pursued.
 
 ## 5. Cross-cutting threads (never "done", always tracked)
 
@@ -282,8 +283,8 @@ Goal: T3.
 
 ## 6. Open decisions — the actual workshop agenda
 
-1. **Tier target**: is T3 (PW) really the bar, or is this T1 personal-play
-   with MP as a bonus? Recuts the back third.
+1. **Tier target — RESOLVED 2026-12-26, user: T1 + T2.** Solo play + small
+   friends server, non-commercial; T3/PW scale is optional/later.
 2. **Bridge priority — RESOLVED 2026-12-26, user: pursue compatibility.**
    Legacy-server connect is the big win (newnw client ↔ EE server first);
    M3.5 promoted to a planned track, gated on a timeboxed protocol spike
@@ -291,11 +292,11 @@ Goal: T3.
 3. **Content DB medium — RESOLVED 2026-10-08, user: SQL.** SQLite content DB
    + separate server-state DB (Postgres option at PW scale); art/audio bytes
    stay canonical files, DB rows reference them.
-4. **Character migration**: do live PW characters (BICs) need to import into
-   newnw, or does production start fresh? Affects M2 save work materially.
-5. **Corpus fixture**: which small module is the M0/M1 regression target?
-   (I'd shortlist after the feature audit; Ancordia-class size, not
-   Swordflight.)
+4. **Character migration — RESOLVED 2026-12-26, user: BIC import in scope.**
+   Existing NWN character files import into the new save format.
+5. **Corpus fixture — RESOLVED 2026-12-26, user: PRC8_Tester.mod**
+   (`../prc/PRC8/nwn/nwnprc/trunk/CompiledResources/PRC8_Tester.mod`);
+   dependency check in P0.2 (fallback: smallest nasher-packable module).
 6. **Renderer stack**: confirm bgfx-lean at V0 kickoff, or pre-decide
    OpenGL/Vulkan direct?
 7. **Windows client build**: cross-compile from Linux CI vs Windows VM
@@ -319,6 +320,7 @@ Goal: T3.
 - newnw-native module toolset (authoring stays in EE toolset; import).
 - Asset/art modernization (re-meshing, new tile paradigm, HD packs) — future
   fork, see §9 (user 2026-12-26).
+- Commercial distribution / monetization (personal + friends, non-commercial).
 - NWNX plugin compatibility. nwsync compatibility. macOS client.
 - NWN2 / other Aurora games. Multiplayer mod-list serving.
 

@@ -26,8 +26,8 @@ Execution plan: ACTION_PLAN.md.
    (../prc/PRC8) + module ERFs + live override/dev layers → typed content DB;
    content signatures + source dates per layer; session view from selected
    layers; dump counts + spot-check against `../nwn` toolchain output.
-4. **Corpus fixture**: pick one small PRC8-merged module (candidates in
-   ../prc/) as the M0/M1 regression target + assertion set.
+4. **Corpus fixture**: `PRC8_Tester.mod` chosen as M0/M1 regression target
+   (verify hak/TLK deps in P0.2) + assertion set.
 
 ## Later
 - M1 NCS executor design — start from `../nwn` asm/disassembler semantics.

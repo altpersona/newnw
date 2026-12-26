@@ -42,6 +42,20 @@ workaround.
   key-authentication, Steam/GOG tickets) is an optional external auth
   provider — never a core-play dependency; server-local accounts remain the
   baseline.
+- **Target scope: solo + friends, non-commercial.** Personal play and a small
+  private server for friends (T1/T2). Not a public PW, not a commercial
+  product — no monetization/commercial distribution; T3/PW-scale ops becomes
+  optional/later, not the bar.
+- **BIC import in scope.** Existing NWN character files (BIC) must import
+  into the new save format.
+- **Fixture = PRC8_Tester.mod**
+  (`../prc/PRC8/nwn/nwnprc/trunk/CompiledResources/PRC8_Tester.mod`, 3.5 MB,
+  292 resources, 16 areas, 53 nss) as the M0/M1 base fixture; verify its
+  hak/TLK deps in P0.2.
+- **Content DB defaults confirmed:** content DB is derived/rebuildable (no
+  migrations; schema change = re-import); two DBs — one content SQLite +
+  one server-state DB (user left the count to us); generic 2DA cells + typed
+  views; resman priority verified against the real engine.
 - **Graphics modernization = future fork; core systems first.** Focus is the
   core systems upgrade for the prime target (engine limits gone, sim/content
   fidelity, MP/PW). Regenerated/improved art, raytracing and "look 2027" are

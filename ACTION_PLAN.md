@@ -62,7 +62,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
-| M5 — hardening | 5 | 0 | dry-run PW week; T3 approval event |
+| M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
 
 Overall progress = completed work packages / total planned; report per-phase
 counts and gate status, not elapsed time.
@@ -92,23 +92,24 @@ reports/                       # generated audits (counts, feature audit, covera
 
 | ID | Deliverable | Acceptance |
 |---|---|---|
-| P0.1 | Lock open defaults: content DB lifecycle + cardinality; resman priority order spec | Decisions recorded in DEV_NOTES + `formats/content-db.md` draft; no open question blocks M0.1–M0.3 |
-| P0.2 | Corpus manifest + fixture pick | `tools/corpus/manifest.json` covers all 77 dirs (path, size, nasher.cfg, built mod, deps, status); fixture chosen and packed on Linux via nasher |
+| P0.1 | Lock open defaults: content DB lifecycle + cardinality; resman priority order spec (CONFIRMED 2026-12-26 — see below) | Decisions recorded in DEV_NOTES + `formats/content-db.md` draft; no open question blocks M0.1–M0.3 |
+| P0.2 | Corpus manifest + fixture check | `tools/corpus/manifest.json` covers all 77 dirs (path, size, nasher.cfg, built mod, deps, status); `PRC8_Tester.mod` deps verified (fallback: smallest nasher-packable module, packed on Linux with nasher) |
 | P0.3 | PRC8 artifacts | PRC8 hak(s)/TLK/2DAs produced locally (ported build or extraction), listed with counts; importable by `../nwn erf` |
 | P0.4 | Asset baseline | Resource-type census of full EE data vs `data/base`; missing audio/SEF/VIS/movies located; docs corrected; V0 asset feasibility confirmed |
 | P0.5 | Oracle instrumentation + determinism spec | `formats/oracle-log.md` + pinned nwnxee docker image + prototype plugin emitting JSONL for a toy script; a 2-line `newnw verify`-shaped diff run works |
 | P0.6 | Legacy protocol spike (fixed session budget, parallel) | Against local docker stock `nwserver`: Noise/LibHydrogen handshake → login → enter module → move → chat → one dialog; report with message coverage + auth findings; go/no-go for M3.5 |
 
-Details worth pinning in P0.1 (recommended defaults, overridable):
+Details pinned 2026-12-26 (user accepted the defaults; two DBs total):
 
 - **Content DB is derived, not persistent.** Schema version lives in the DB;
   on schema change, drop + re-import (content is cheap to rebuild). Only the
-  server-state DB gets migrations. This resolves the "migrations vs re-import"
+  server-state DB gets migrations. Resolves the "migrations vs re-import"
   contradiction.
-- **One content SQLite DB, layer-provenanced.** Layers (`base`, haks, module,
-  `override`, `development`) retained with priority; effective resources are
-  resolved per session via a `session_layers` selection + view. Supports the
-  content menu and cross-corpus queries without duplicating base per module.
+- **Two DBs: one content SQLite + one server-state SQLite.** Content layers
+  (`base`, haks, module, `override`, `development`) retained with priority;
+  effective resources resolve per session via a `session_layers` selection +
+  view. Supports the content menu and cross-corpus queries without
+  duplicating base per module.
 - **2DA storage: generic `twoda_cells(sheet, row_idx, col, value)` preserving
   original row indices + typed SQL views for engine-consumed core tables**
   (classes, cls_feat_*, cls_atk_*, feats, skills, spells, racialtypes,
@@ -117,6 +118,11 @@ Details worth pinning in P0.1 (recommended defaults, overridable):
 - **Resman priority:** exact EE order documented in `formats/resman.md` after
   a quick experiment against the local EE data (override/development above
   hak; module/hak ordering) — do not guess.
+- **Fixture = `PRC8_Tester.mod`** (user 2026-12-26): 3.5 MB, 292 resources,
+  16 areas, 53 nss — verify hak/TLK deps in P0.2; fallback is the smallest
+  nasher-packable module.
+- **Target scope:** solo + friends server (T1+T2), non-commercial. T3/PW
+  items stay optional/later.
 
 ## 4. M0 — Content root (6 work packages)
 
@@ -203,7 +209,7 @@ a `formats/` spec where newnw-invented data is involved:
    persistence (fidelity linchpin for PRC8).
 5. **M2.5 Items/inventory** — equipment, properties, stores/merchants, gold.
 6. **M2.6 Script bridge** — object handles, events→VM, locals, campaign DB
-   natives; save/load format spec + fixtures.
+   natives; save/load format spec + fixtures + BIC import (user 2026-12-26).
 7. **M2.7 Space** — WOK/PWK/DWK parsers (greenfield), pathfinding, triggers,
    doors, placeables, transitions.
 8. **M2.8 Interaction** — dialogue/conversation runtime (DLG), quests/journal
@@ -248,17 +254,18 @@ a `formats/` spec where newnw-invented data is involved:
 
 - **M4** — runtime × visuals, full fixture pass with eyes; content-asset
   completeness re-verified; T1 gate.
-- **M5** — perf vs measured budgets, DM tooling, vault management,
-  backups/restore + server-state migration runbook, monitoring/logging,
-  admin/moderation tooling, packaging (Windows+Linux), content distribution,
-  security pass, dry-run PW week; T3 gate (named approval for hosting).
-- Open client-lifecycle items to decide at M5: auto-update/patch, crash
-  reporting, launcher — add or list as explicit out-of-scope. Localization
-  (translated TLKs/UI) likewise: decide in or out.
+- **M5** — friends-server target (T1/T2, non-commercial; T3 optional/later):
+  perf vs measured budgets, basic DM tooling, backups/restore, simple
+  monitoring/logs, packaging (Windows+Linux), security pass, dry-run friends
+  server week.
+- Client-lifecycle items (auto-update/patch, crash reporting, launcher) and
+  localization are out by default for a friends setup — revisit only if
+  scope grows to T3.
 
 ## 10. Gaps folded in from the 2026-12-26 review
 
-- Fixture chosen before M0 gate work (P0.2), not "during M0".
+- Open items settle by phase: fixture = `PRC8_Tester.mod` (done 2026-12-26);
+  renderer stack at V0; Windows build at V1; target = T1/T2 friends server.
 - Corpus prep and PRC8 artifact build are P0 tasks; corpus is source
   projects, not 80 built modules.
 - Oracle instrumentation/determinism gets a spec + prototype before M1 work.
@@ -271,10 +278,11 @@ a `formats/` spec where newnw-invented data is involved:
 
 - **Session 1** — P0.1 decisions recorded; create `newnw.nimble` + CLI
   skeleton; `newnw resman stats --root data/base` count parity vs `../nwn`.
-- **Session 2** — P0.2 manifest script over `../prc/*`; classify dirs; pick
-  fixture candidate (default: smallest nasher-packable PRC8 module:
-  `Shadohaunt_PRC8` → `Vethboro_PRC8` → `LordsOfDarkness_PRC8`; built-mod
-  fallback `UW2_PRC8`/`Underworld 2`).
+- **Session 2** — P0.2 manifest script over `../prc/*`; classify dirs; verify
+  fixture `PRC8_Tester.mod`
+  (`../prc/PRC8/nwn/nwnprc/trunk/CompiledResources/PRC8_Tester.mod`) deps;
+  fallback candidate: smallest nasher-packable PRC8 module
+  (`Shadohaunt_PRC8` → `Vethboro_PRC8` → `LordsOfDarkness_PRC8`).
 - **Session 3** — pack fixture with nasher on Linux; P0.4 asset census
   (`data/base` vs local EE data).
 - **Session 4** — P0.5 oracle spec draft + pin nwnxee image; M0.2 resman
