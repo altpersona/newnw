@@ -106,6 +106,8 @@ workaround.
 
 ## Milestones
 Authoritative plan-of-record: **ROADMAP.md** (workshop draft v1, 2026-10-08).
+Execution breakdown (work packages, acceptance checks, first 10 days):
+**ACTION_PLAN.md** (2026-12-26).
 Summary: M0 content root → two parallel tracks (runtime: M1 NCS VM + oracle,
 M2 d20 sim, M3 server/MP; visuals: V0 asset viewer → V1 renderer → V2 UI) →
 M4 integration → M5 production hardening. M3.5 protocol bridge = planned

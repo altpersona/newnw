@@ -3,6 +3,7 @@
 Open items only. History: CHANGELOG.md (create at first code change).
 Gotchas: LESSONS.md (create as they happen). Architecture: DEV_NOTES.md.
 Full plan-of-record: ROADMAP.md (workshop draft — see its §6 open decisions).
+Execution plan: ACTION_PLAN.md.
 
 ## Standing rules
 - **Nothing on .22 without explicit named per-action approval.** Local docker
