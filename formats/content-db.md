@@ -28,8 +28,8 @@ Default file: `data/db/content.sqlite` (gitignored with `data/`).
 | `resources` | per-layer resource row: `(layer_id, resref, res_type, ext, size, content_hash)`; unique `(layer_id, resref, res_type)`; index for `(resref, res_type, layer_id)` |
 | `gff_objects` | GFF object envelope: `resource_id` (unique), `layer_id`, `resref`, `obj_kind` (`ifo`, `are`, `git`, `utc`, ...), `json` (canonical GFF JSON, lossless) |
 | typed GFF tables | `module_ifo`, `area_are`, `area_git`, `utc`, `uti`, `utp`, plus `utd/utm/ute/uts/utw/dlg/jrl/fac` keyed by `object_id → gff_objects(id)` |
-| `twoda_sheets` | one row per 2DA sheet per layer: `layer_id`, `resource_id`, `name` (lowercase sheet name, e.g. `classes`), `columns_json` (original column order) |
-| `twoda_cells` | `(sheet_id, row_idx, col, value)` — raw text cells, original `row_idx` and column names preserved, `****`/defaults kept verbatim |
+| `twoda_sheets` | one row per 2DA sheet per layer: `layer_id`, `resource_id`, `name` (lowercase sheet name, e.g. `classes`), `columns_json` (original column order), `default_value` (2DA `DEFAULT:` row, NULL if none) |
+| `twoda_cells` | `(sheet_id, row_idx, col, value)` — raw text cells, original `row_idx` and column names preserved; empty/`****` cells are NULL (engine semantics) |
 | `tlk_strings` | per-layer TLK rows: `(layer_id, language, strref, text)` |
 | `session_layers` | content selection per session: `(session_id, layer_id, enabled)`; `'default'` session used until the UI menu exists |
 
@@ -76,6 +76,23 @@ FROM v_classes_bab
 WHERE label = 'Barbarian'
 ORDER BY level;
 ```
+
+## Importers (M0.4)
+
+`src/newnw/importer.nim` (`importStack`) fills the DB from a layer stack:
+- per layer: upsert by `layer_key`; unchanged signature → skip; changed
+  signature → delete that layer's resources/TLK rows (GFF/2DA cascade) and
+  re-import; all in one transaction;
+- resources: `resources` row + SHA-1;
+- `.2da`: `twoda_sheets`/`twoda_cells` (lenient neverwinter reader; fallback
+  header parser for all-empty tables);
+- `.tlk`: `tlk_strings` for non-empty entries;
+- GFF extensions: `gff_objects` with canonical JSON + typed core row;
+- new layers are enrolled in session `'default'`.
+
+CLI: `newnw import --root <dir> [--userdir] [--hak a,b] [--module m.mod]
+[--dirs d] [--db data/db/content.sqlite] [--force]` → layer/resource/error
+counts; exit 1 if any resource errors.
 
 ## Verified 2026-12-26 (tests/contentdb_tests.nim)
 

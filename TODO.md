@@ -33,9 +33,10 @@ Execution plan: ACTION_PLAN.md.
    signatures/dates (`formats/resman.md`); engine-verify layer order at M0
    gate.
 4. **M0.3 content DB schema v0** — done 0.3.0 (`formats/content-db.md`).
-5. **M0.4 importers** (GFF/2DA/TLK + module pipeline) → fill `resources`,
-   `twoda_*`, `tlk_strings`, `gff_objects`/typed tables by layer.
-6. **M0.5 CLI + query surface**, **M0.6 corpus prep/import + feature audit**.
+5. **M0.4 importers** — done 0.4.0 (`newnw import`; GFF/2DA/TLK + module
+   pipeline; `reports/import-check-2026-12-26.md`).
+6. **M0.5 CLI + query surface** (query/dump helpers); **M0.6 corpus prep/
+   full-corpus import + feature audit**.
 
 ## Later
 - M1 NCS executor design — start from `../nwn` asm/disassembler semantics.

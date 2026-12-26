@@ -55,7 +55,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | Phase | WPs | Done | Gate (see ROADMAP) |
 |---|---:|---:|---|
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
-| M0 — content root | 6 | 3 | full corpus import zero failures; spot checks; PRC8 query |
+| M0 — content root | 6 | 4 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 0 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
@@ -83,6 +83,10 @@ Session log:
 - 2026-12-26 S1d — M0.3 (content DB schema v0, `formats/content-db.md`,
   session-aware views `effective_resources`/`v_classes_bab`, 5 DB tests;
   verified classes→BAB join, override priority + session toggle, cascade).
+- 2026-12-26 S1e — M0.4 (importers + `newnw import`; base 99,857/6,599 GFF/
+  601 2DA/280,123 cells/0 errors; module 292 res/188 GFF; custom TLK 26,431
+  strings; GFF JSON equal to `nwn gff`; `v_classes_bab` works on base;
+  `reports/import-check-2026-12-26.md`; 13/13 tests).
 
 ## 2. Proposed source layout
 

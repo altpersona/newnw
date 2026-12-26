@@ -1,5 +1,20 @@
 # CHANGELOG — newnw
 
+## 0.4.0 — 2026-12-26
+- M0.4 importers (`src/newnw/importer.nim`): `importStack` fills resources,
+  `twoda_sheets`/`twoda_cells`, `tlk_strings`, `gff_objects` + typed core
+  rows; per-layer signature skip/replace; transactions; per-resource errors.
+- `twoda_sheets.default_value` added; empty/`****` cells stored NULL.
+- CLI: `newnw import --root … [--userdir] [--hak] [--module] [--dirs]
+  [--db] [--force]`.
+- `readTwoDASafe` fallback for neverwinter 2.1.1 crash on all-empty 2DAs.
+- Verified: base import 99,857 resources / 6,599 GFF / 601 2DA sheets /
+  280,123 cells / 0 errors / ~17 s; re-import skips unchanged; PRC8_Tester
+  module 292 resources / 188 GFF / 0 errors; custom `prc8_consortium.tlk`
+  26,431 strings; GFF JSON equals `nwn gff` output; `v_classes_bab` returns
+  Barbarian BAB 1–5 from base data. Report:
+  `reports/import-check-2026-12-26.md`.
+
 ## 0.3.0 — 2026-12-26
 - M0.3 content DB schema v0 (`src/newnw/contentdb.nim`, `formats/content-db.md`):
   SQLite with WAL/foreign_keys, `schema_version = 1`, `content_layers`,

@@ -152,6 +152,7 @@ const SchemaStatements* = [
          REFERENCES resources(id) ON DELETE CASCADE,
        name TEXT NOT NULL,
        columns_json TEXT NOT NULL,
+       default_value TEXT,
        UNIQUE (layer_id, name)
      )""",
   """CREATE TABLE IF NOT EXISTS twoda_cells (

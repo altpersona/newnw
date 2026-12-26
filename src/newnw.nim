@@ -4,9 +4,10 @@ import std/[os, strutils]
 
 import newnw/layers
 import newnw/resman_cmd
+import newnw/[contentdb, importer]
 
 const AppName = "newnw"
-const AppVersion = "0.3.0"
+const AppVersion = "0.4.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -18,6 +19,10 @@ Usage:
                      [--hak <file>[,<file>...]] [--module <file>]
                      [--dirs <dir>[,<dir>...]] [--erfs <file>[,<file>...]]
                      [--no-sysovr]
+  newnw import --root <dir> [--db <path>] [--force] [--language <lang>]
+               [--userdir <dir>] [--hak <file>[,<file>...]] [--module <file>]
+               [--dirs <dir>[,<dir>...]] [--erfs <file>[,<file>...]]
+               [--no-sysovr]
 """
 
 proc usage() =
@@ -78,6 +83,68 @@ proc runResmanStats(args: seq[string]): int =
     stderr.writeLine("newnw: ", e.msg)
     result = 1
 
+proc runImport(args: seq[string]): int =
+  var root = ""
+  var language = "en"
+  var userDir = ""
+  var moduleFile = ""
+  var dbPath = "data/db/content.sqlite"
+  var haks: seq[string] = @[]
+  var extraDirs: seq[string] = @[]
+  var loadSysOvr = true
+  var force = false
+
+  var i = 0
+  while i < args.len:
+    case args[i]
+    of "--root": root = takeOption(args, i)
+    of "--db": dbPath = takeOption(args, i)
+    of "--language": language = takeOption(args, i)
+    of "--userdir": userDir = takeOption(args, i)
+    of "--module": moduleFile = takeOption(args, i)
+    of "--hak": addCsv(haks, takeOption(args, i))
+    of "--erfs": addCsv(haks, takeOption(args, i))
+    of "--dirs": addCsv(extraDirs, takeOption(args, i))
+    of "--no-sysovr": loadSysOvr = false
+    of "--force": force = true
+    else:
+      stderr.writeLine("unknown option: " & args[i])
+      return 2
+    inc i
+
+  if root.len == 0:
+    if getEnv("NWN_ROOT").len > 0:
+      root = getEnv("NWN_ROOT")
+    else:
+      stderr.writeLine("--root is required (or set NWN_ROOT)")
+      return 2
+  let dbDir = dbPath.parentDir
+  if dbDir.len > 0: createDir(dbDir)
+
+  try:
+    let stack = buildDefaultStack(root, language, userDir, haks,
+      moduleFile, extraDirs, loadSysOvr)
+    let db = openContentDb(dbPath)
+    try:
+      let rep = importStack(db, stack, language, force)
+      echo "import: layers total=", rep.layersTotal,
+           " imported=", rep.layersImported,
+           " skipped=", rep.layersSkipped
+      echo "resources=", rep.resources,
+           " gff_objects=", rep.gffObjects,
+           " twoda_sheets=", rep.twodaSheets,
+           " twoda_cells=", rep.twodaCells,
+           " tlk_strings=", rep.tlkStrings,
+           " errors=", rep.errors.len
+      for e in rep.errors:
+        stderr.writeLine("  error: ", e)
+      result = if rep.errors.len == 0: 0 else: 1
+    finally:
+      closeContentDb(db)
+  except CatchableError as e:
+    stderr.writeLine("newnw: ", e.msg)
+    result = 1
+
 proc main(): int =
   let args = commandLineParams()
   if args.len == 0 or args[0] in ["-h", "--help"]:
@@ -88,6 +155,8 @@ proc main(): int =
     return 0
   if args[0] == "resman" and args.len >= 2 and args[1] == "stats":
     return runResmanStats(args[2 .. ^1])
+  if args[0] == "import":
+    return runImport(args[1 .. ^1])
   stderr.writeLine("unknown command; try --help")
   return 2
 
