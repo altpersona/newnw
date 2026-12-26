@@ -24,7 +24,8 @@ shrinks or dies; say so and I'll re-cut.
 ## 1. Assumptions (challenge these first)
 
 1. **[ASSUMPTION]** *Cadence*: one developer + AI assistance, part-time-to-
-   focused. Envelope below uses that; a team changes everything.
+   focused. Work is tracked in sessions and work packages (`ACTION_PLAN.md`),
+   not calendar dates; a team changes everything.
 2. **[ASSUMPTION]** *Canonical asset version*: NWN:EE 8193.x data (what the
    docker images and your installs carry). Original 2002 data is not a target.
 3. **[ASSUMPTION]** *Language*: Nim for all core code, reusing `../nwn` as the
@@ -140,7 +141,7 @@ documented publicly but unwritten here. Sized into the tracks below.
 
 ## 4. Phases
 
-### M0 — Content root `[1–2 mo]`
+### M0 — Content root (6 work packages)
 Goal: everything static converts; corpus becomes data we can query.
 - Wire `../nwn` as dependency (vendor); hello-binary loads `data/base` resman.
 - Typed schema v0: IFO/ARE/GIT/UTC/UTI/UTS/UTP/UTE/UTD/UTM/DLG/JRL from GFF;
@@ -168,7 +169,7 @@ Goal: everything static converts; corpus becomes data we can query.
   cell-level dumps agree with `../nwn` toolchain output; DB query answers
   "list all PRC8 classes with hit die and BAB progression".
 
-### M1 — NCS executor + oracle `[2–4 mo]`
+### M1 — NCS executor + oracle (5 work packages)
 Goal: scripts run and we can prove behavior matches the real engine.
 - NCS loader + executor (opcode semantics from `../nwn` disassembler work).
 - Native surface v1: module/area/creature events, object queries, logging
@@ -180,7 +181,7 @@ Goal: scripts run and we can prove behavior matches the real engine.
 - **Gate**: fixture module's OnModuleLoad chain incl. one real PRC script
   executes; oracle diff clean on covered events.
 
-### M2 — d20 simulation core `[6–12 mo — the long pole]`
+### M2 — d20 simulation core (9 work packages; the long pole)
 Goal: the game underneath the scripts.
 - Clock/rounds/heartbeats; areas, spawning, perception, factions.
 - Combat math from data: AB/AC/saves/damage/crits; **effects system** with
@@ -196,7 +197,7 @@ Goal: the game underneath the scripts.
   dual-run stat comparison (round counts, damage distributions, XP totals)
   within annotated tolerance; a PRC8 class levels 1→20 correctly.
 
-### M3 — Server + multiplayer `[2–4 mo]`
+### M3 — Server + multiplayer (3 work packages)
 Goal: headless T2.
 - newnw's own UDP protocol (server-authoritative, same architecture class as
   Aurora: client sends intents, server owns truth — this preserves NWN's
@@ -213,7 +214,7 @@ Goal: headless T2.
 - **Gate**: two clients co-op the fixture module over LAN; reconnect
   mid-session preserves state; 72h headless soak clean.
 
-### M3.5 — Protocol bridge (legacy compatibility; planned, spike-gated) `[?]`
+### M3.5 — Protocol bridge (legacy compatibility; planned, spike-gated)
 Goal: maximum compatibility with the NWN:EE ecosystem — the headline win is
 newnw client ↔ legacy EE nwserver; both directions share the protocol work:
 - **newnw client ↔ EE server** (priority direction): play on the servers
@@ -221,7 +222,7 @@ newnw client ↔ legacy EE nwserver; both directions share the protocol work:
   while M2 matures.
 - **EE client ↔ newnw server** = the PW strangler path: players keep the
   client they own while the server migrates under them.
-- **Spike first (timeboxed, 1–2 wk, local docker stock nwserver):** Noise /
+- **Spike first (fixed session budget, local docker stock nwserver):** Noise /
   LibHydrogen handshake, login, enter module, move, chat, one dialog; message
   tables from `../nwserver_re` + community protocol RE (EE message index
   exists for 37.17). Exit criteria decide scope: pass → minimal bridge
@@ -231,11 +232,11 @@ newnw client ↔ legacy EE nwserver; both directions share the protocol work:
 - Depends on `../nwserver_re` + community protocol RE. Priority resolved
   2026-12-26; full bridge after M3 core, spike may run alongside M1.
 
-### Visuals track V0–V2 `[runs parallel, ~6–10 mo total]`
+### Visuals track V0–V2 (3 work packages; interleaved — see ACTION_PLAN.md)
 - **V0 asset viewer** (start anytime after M0): MDL/WOK/PLT/SEF parsers and
   BMU/WAV audio decode (all greenfield), TGA/DDS, round-trip fixtures proving
   lossless pass-through; loads and renders corpus models in a window. Kills
-  parser risk years before M4 needs it.
+  parser risk long before M4 needs it.
 - **V1 renderer**: tile areas, PLT player tinting, additive modern
   lighting/shadows (the headline "no Aurora limitations" win) **with a
   classic-parity mode as reference**, LOD, widescreen; positional audio
@@ -251,13 +252,13 @@ newnw client ↔ legacy EE nwserver; both directions share the protocol work:
   session without mouse-friction complaints, with audio placed and mixed
   to your ear.
 
-### M4 — Integration `[1–2 mo]`
+### M4 — Integration (1 work package)
 Goal: T1. Runtime × visuals, full pass over the fixture module with eyes and
 combat; content-DB asset completeness re-verified.
 - **Gate**: you play the fixture module start→finish on newnw, PRC8 character,
   no showstoppers, and sign off on feel.
 
-### M5 — Production hardening `[2–3 mo]`
+### M5 — Production hardening (5 work packages)
 Goal: T3.
 - Perf passes against budgets (§5); threading where measured, not vibes.
 - DM tooling minimum viable; vault management; crash/leak hunt via soak.
@@ -304,7 +305,7 @@ Goal: T3.
 
 | Risk | Shape | Mitigation |
 |---|---|---|
-| Scale | 18–36 mo envelope at assumed cadence; xoreos died of breadth | single-game focus, strangler gates, each phase independently shippable |
+| Scale | long solo path; xoreos died of breadth | single-game focus, strangler gates, each phase independently shippable |
 | NCS fidelity | ~800 EE builtins ≈ the whole rules engine | miner-driven coverage, dual-run oracle, corpus regression |
 | Effects/stacking semantics | subtle, load-bearing for PRC8, under-documented | oracle diffing against real engine from day one; treat divergences as bugs not features |
 | Look-and-feel drift | easy to build "an engine", hard to build *NWN* | V-track gates require your visual sign-off; original assets unmodified |

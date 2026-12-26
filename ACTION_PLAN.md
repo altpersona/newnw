@@ -12,8 +12,11 @@ verification commands, and acceptance gates. Update as reality moves._
 - Order of attack: **P0 unblockers → M0 → M1 → M2 → M3**, with V0 starting
   once P0.4 (asset baseline) is done, and the legacy protocol spike running
   in parallel with M0/M1.
-- Solo + AI cadence: serial envelope 20–37 months. Do not start a track
-  without an explicit interleave decision; default is runtime first.
+- Progress is measured in **sessions** and **work packages done / total**,
+  never calendar dates. One session = one focused working pass scoped to a
+  work package or a named sub-step; it ends with the progress tracker
+  updated. Do not start a track without an explicit interleave decision;
+  default is runtime first.
 - Toolchain (verified on this box): Nim 2.2.10, neverwinter.nim 2.3.1
   (vendored in `../nwn/vendor/neverwinter`), `db_connector` 0.1.0 (SQLite),
   nasher 1.1.3, sqlite3 3.37.2, Docker 29.10.2. Pin what we use.
@@ -45,6 +48,25 @@ verification commands, and acceptance gates. Update as reality moves._
 - Docker is up but has no nwnxee/nwserver image yet.
 - No oracle instrumentation/determinism spec exists.
 
+## 1b. Progress tracker
+
+Scored at session close. A phase is complete when its gate check passes.
+
+| Phase | WPs | Done | Gate (see ROADMAP) |
+|---|---:|---:|---|
+| P0 — unblockers | 6 | 0 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
+| M0 — content root | 6 | 0 | full corpus import zero failures; spot checks; PRC8 query |
+| M1 — NCS VM + oracle | 5 | 0 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
+| M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
+| M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
+| M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
+| V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
+| M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
+| M5 — hardening | 5 | 0 | dry-run PW week; T3 approval event |
+
+Overall progress = completed work packages / total planned; report per-phase
+counts and gate status, not elapsed time.
+
 ## 2. Proposed source layout
 
 ```
@@ -66,7 +88,7 @@ tools/
 reports/                       # generated audits (counts, feature audit, coverage)
 ```
 
-## 3. Phase 0 — unblockers (target 1–2 weeks)
+## 3. Phase 0 — unblockers (6 work packages)
 
 | ID | Deliverable | Acceptance |
 |---|---|---|
@@ -75,7 +97,7 @@ reports/                       # generated audits (counts, feature audit, covera
 | P0.3 | PRC8 artifacts | PRC8 hak(s)/TLK/2DAs produced locally (ported build or extraction), listed with counts; importable by `../nwn erf` |
 | P0.4 | Asset baseline | Resource-type census of full EE data vs `data/base`; missing audio/SEF/VIS/movies located; docs corrected; V0 asset feasibility confirmed |
 | P0.5 | Oracle instrumentation + determinism spec | `formats/oracle-log.md` + pinned nwnxee docker image + prototype plugin emitting JSONL for a toy script; a 2-line `newnw verify`-shaped diff run works |
-| P0.6 | Legacy protocol spike (timeboxed 1–2 wk, parallel) | Against local docker stock `nwserver`: Noise/LibHydrogen handshake → login → enter module → move → chat → one dialog; report with message coverage + auth findings; go/no-go for M3.5 |
+| P0.6 | Legacy protocol spike (fixed session budget, parallel) | Against local docker stock `nwserver`: Noise/LibHydrogen handshake → login → enter module → move → chat → one dialog; report with message coverage + auth findings; go/no-go for M3.5 |
 
 Details worth pinning in P0.1 (recommended defaults, overridable):
 
@@ -96,16 +118,16 @@ Details worth pinning in P0.1 (recommended defaults, overridable):
   a quick experiment against the local EE data (override/development above
   hak; module/hak ordering) — do not guess.
 
-## 4. M0 — Content root (roadmap budget 1–2 mo; real target 4–6 focused weeks)
+## 4. M0 — Content root (6 work packages)
 
-### M0.1 Skeleton + toolchain wiring (2–3 days)
+### M0.1 Skeleton + toolchain wiring
 - `newnw.nimble` with `neverwinter` (path to `../nwn/vendor/neverwinter` or
   nimble package) + `db_connector`; `src/newnw.nim` CLI skeleton.
 - Test runner: `nim c -r tests/all.nim` (or `nimble test`); one trivial test.
 - **Accept:** binary builds on Nim 2.2.10; `newnw resman stats --root data/base`
   resource counts match `../nwn resman stats`.
 
-### M0.2 Resman stack v1 (4–6 days)
+### M0.2 Resman stack v1
 - Layers: key+bif, hak/erf/mod (order), override/, development/; normalized
   keys (resref, type), lookup/list/stats/diff; layer signature (hash of
   manifest) + source date.
@@ -113,7 +135,7 @@ Details worth pinning in P0.1 (recommended defaults, overridable):
   priority tests; an override file shadows base as expected; signatures stable
   across runs, change on content change.
 
-### M0.3 Content DB schema v0 (4–6 days)
+### M0.3 Content DB schema v0
 - SQLite: WAL, schema_version, tables: `content_layers`, `resources`,
   `gff_objects` + typed core object tables (`module_ifo`, `area_are`,
   `area_git`, `utc`, `uti`, `utp`, `utd`, `utm`, `ute`, `uts`, `utw`, `dlg`,
@@ -123,7 +145,7 @@ Details worth pinning in P0.1 (recommended defaults, overridable):
 - **Accept:** `nimble test` schema tests; `PRAGMA integrity_check`; a query
   joins classes → cls_atk_* → BAB progression.
 
-### M0.4 Importers (1–2 weeks)
+### M0.4 Importers
 - Wrap neverwinter GFF/2DA/TLK/ERF/KEY (don't rewrite); typed conversion +
   generic fallback; BioWare 2DA quirks (`"` quotes, defaults, `****`), custom
   TLKs, PRC8 tables.
@@ -133,12 +155,12 @@ Details worth pinning in P0.1 (recommended defaults, overridable):
   spot checks agree with `../nwn` (gff→json, twoda→csv, tlk dump); re-import
   is idempotent; changing an override file triggers re-import of that layer.
 
-### M0.5 CLI + query surface (3–5 days)
+### M0.5 CLI + query surface
 - `newnw import <module|layer> [--rebuild]`, `newnw layers list|show`,
   `newnw query "<sql>"`/dump helpers, `newnw resman ...`.
 - **Accept:** all gate queries run from documented commands.
 
-### M0.6 Corpus prep + full-corpus import + feature audit (1–2 weeks)
+### M0.6 Corpus prep + full-corpus import + feature audit
 - Manifest build pass: fix Linux nasher configs (Windows include paths),
   pack buildable modules, record unbuildable/needs-CEP list; zero-failure
   import of the built corpus; `reports/import-report.md`.
@@ -148,7 +170,7 @@ Details worth pinning in P0.1 (recommended defaults, overridable):
   counts/spot checks; DB answers "list PRC8 classes with hit die and BAB
   progression".
 
-## 5. M1 — NCS executor + oracle (roadmap 2–4 mo)
+## 5. M1 — NCS executor + oracle (5 work packages)
 
 - **M1.1** NCS bytecode loader + instruction decode (reuse `../nwn` asm
   semantics); per-opcode unit tests.
@@ -166,7 +188,7 @@ Details worth pinning in P0.1 (recommended defaults, overridable):
 - **Gate:** M1 gate in ROADMAP — fixture OnModuleLoad executes; oracle diff
   clean on covered events.
 
-## 6. M2 — d20 simulation core (roadmap 6–12 mo; the long pole)
+## 6. M2 — d20 simulation core (9 work packages; the long pole)
 
 Order work packages by "scripts need it to boot" then combat depth; each gets
 a `formats/` spec where newnw-invented data is involved:
@@ -208,7 +230,7 @@ a `formats/` spec where newnw-invented data is involved:
   EE server; EE client ↔ newnw server second. On fail: record blocker, stay
   protocol-only.
 
-## 8. Visuals track (V0 after P0.4; roadmap ~6–10 mo parallel/alternating)
+## 8. Visuals track (V0 after P0.4; 3 work packages, interleaved)
 
 - **V0** — greenfield parsers MDL/WOK/PLT/SEF, TGA/DDS, BMU/WAV decode;
   round-trip fixtures; asset viewer window; runs on full EE client assets
@@ -245,18 +267,23 @@ a `formats/` spec where newnw-invented data is involved:
   henchmen/summons owned explicitly in M2.7–M2.8; UI screens + PW ops + client
   lifecycle listed above; no silent catch-alls.
 
-## 11. First 10 working days
+## 11. Kickoff sequence (first sessions)
 
-1. **D1–2** — P0.1 decisions recorded; M0.1 skeleton + `newnw resman stats`
-   parity check.
-2. **D3–4** — P0.2 manifest script over `../prc/*`; classify dirs; pick
-   fixture candidate (default: smallest nasher-packable PRC8 module:
-   `Shadohaunt_PRC8` → `Vethboro_PRC8` → `LordsOfDarkness_PRC8`; built-mod
-   fallback `UW2_PRC8`/`Underworld 2`).
-3. **D5–7** — pack fixture with nasher on Linux; P0.4 asset census; start
-   P0.5 oracle spec + pull/pin nwnxee image.
-4. **D8–10** — M0.2 resman layers + priority tests; M0.3 schema draft +
-   fixture import spike. Parallel: P0.6 spike day 1–3 (handshake/login).
+- **Session 1** — P0.1 decisions recorded; create `newnw.nimble` + CLI
+  skeleton; `newnw resman stats --root data/base` count parity vs `../nwn`.
+- **Session 2** — P0.2 manifest script over `../prc/*`; classify dirs; pick
+  fixture candidate (default: smallest nasher-packable PRC8 module:
+  `Shadohaunt_PRC8` → `Vethboro_PRC8` → `LordsOfDarkness_PRC8`; built-mod
+  fallback `UW2_PRC8`/`Underworld 2`).
+- **Session 3** — pack fixture with nasher on Linux; P0.4 asset census
+  (`data/base` vs local EE data).
+- **Session 4** — P0.5 oracle spec draft + pin nwnxee image; M0.2 resman
+  layer tests.
+- **Session 5** — M0.3 schema draft + fixture import spike.
+- **Parallel, whenever picked** — P0.6 spike: handshake/login first; stop at
+  the fixed session budget with a go/no-go verdict.
+- **Session 6+** — continue M0 WPs; update the progress tracker at session
+  close.
 
 ## 12. Watch items / risks
 

@@ -1,6 +1,6 @@
 # DEV_NOTES — newnw
 
-_Last updated: 2026-10-08 (charter session)_
+_Last updated: 2026-12-26_
 
 ## What this is
 A ground-up replacement runtime for Neverwinter Nights (2002 / Aurora Engine):
@@ -106,7 +106,7 @@ workaround.
 
 ## Milestones
 Authoritative plan-of-record: **ROADMAP.md** (workshop draft v1, 2026-10-08).
-Execution breakdown (work packages, acceptance checks, first 10 days):
+Execution breakdown (work packages, acceptance checks, kickoff sessions):
 **ACTION_PLAN.md** (2026-12-26).
 Summary: M0 content root → two parallel tracks (runtime: M1 NCS VM + oracle,
 M2 d20 sim, M3 server/MP; visuals: V0 asset viewer → V1 renderer → V2 UI) →
@@ -119,7 +119,7 @@ oracle/corpus regression, native-surface growth. Fact baked in from the
 greenfield (V0 exists to kill that risk early).
 
 ## Risks (honest)
-- **Scale**: multi-year solo shape even well-positioned (xoreos is the
+- **Scale**: long solo shape even well-positioned (xoreos is the
   cautionary tale). Mitigation: strangler milestones, each independently
   verifiable against the oracle.
 - **NCS semantic fidelity**: ~1k builtins ARE the rules engine. Mitigation:
