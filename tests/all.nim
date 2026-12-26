@@ -1,12 +1,16 @@
 import std/[unittest, os, tables, strutils]
 
-import neverwinter/[resman, resdir]
+import neverwinter/[resman, resdir, resref]
+import newnw/layers
 import newnw/resman_cmd
 
-proc makeTempFixture(): string =
-  result = getTempDir() / "newnw_test_resman_" & $getCurrentProcessId()
+proc newTempDir(tag: string): string =
+  result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())
   if dirExists(result): removeDir(result)
   createDir(result)
+
+proc makeTempFixture(): string =
+  result = newTempDir("resman")
   writeFile(result / "alpha.nss", "void main() {}")
   writeFile(result / "alpha.ncs", "x")
   writeFile(result / "beta.2da", "2DA V2.0\n")
@@ -45,3 +49,69 @@ suite "resman stats":
       check stats.byExt["mdl"] == 32832
       check stats.byExt["tga"] == 28231
       check stats.byExt["2da"] == 601
+
+suite "resman layers":
+  test "later hak wins; override beats hak":
+    let base = newTempDir("priority")
+    defer: removeDir(base)
+    createDir(base / "hakA")
+    createDir(base / "hakB")
+    createDir(base / "ovr")
+    writeFile(base / "hakA" / "probe.2da", "A")
+    writeFile(base / "hakB" / "probe.2da", "B")
+    writeFile(base / "ovr" / "probe.2da", "C")
+
+    var s = newResStack()
+    s.addLayer(dirLayer(base / "hakA", lkHak, 0))
+    s.addLayer(dirLayer(base / "hakB", lkHak, 1))
+    s.finish()
+    let rr = newResolvedResRef("probe.2da")
+    check s.rm[rr].isSome
+    check s.rm[rr].get().readAll() == "B"
+    check s.layers[0].kind == lkHak
+
+    s.addLayer(dirLayer(base / "ovr", lkOverride, 0))
+    s.finish()
+    check s.layers[0].kind == lkOverride
+    check s.rm[rr].get().readAll() == "C"
+
+  test "layer signatures are stable and content-sensitive":
+    let d = newTempDir("sig")
+    defer: removeDir(d)
+    createDir(d / "ovr")
+    let f = d / "ovr" / "probe.2da"
+    writeFile(f, "one")
+    let l1 = dirLayer(d / "ovr", lkOverride, 0)
+    let l2 = dirLayer(d / "ovr", lkOverride, 0)
+    check l1.signature == l2.signature
+    check l1.signature.len == 40
+    check l1.sourceDate > 0
+
+    writeFile(f, "two")
+    let l3 = dirLayer(d / "ovr", lkOverride, 0)
+    check l3.signature != l1.signature
+
+    # files with unknown extensions are not part of the layer content
+    writeFile(d / "ovr" / "notes.zzz", "junk")
+    let l4 = dirLayer(d / "ovr", lkOverride, 0)
+    check l4.signature == l3.signature
+
+  test "user override shadows data/base (local assets; skipped if absent)":
+    const root = "data/base"
+    if not dirExists(root):
+      skip()
+    else:
+      let plain = buildDefaultStack(root)
+      let rr = newResolvedResRef("classes.2da")
+      check plain.rm[rr].isSome
+      check plain.rm[rr].get().readAll().startsWith("2DA")
+
+      let ud = newTempDir("userdir")
+      defer: removeDir(ud)
+      createDir(ud / "override")
+      writeFile(ud / "override" / "classes.2da", "OVERRIDE_MARKER\n")
+      let shadowed = buildDefaultStack(root, userDir = ud)
+      check shadowed.layers[0].kind == lkOverride
+      check shadowed.layers[0].priority > plain.layers[0].priority
+      check shadowed.rm[rr].isSome
+      check shadowed.rm[rr].get().readAll() == "OVERRIDE_MARKER\n"

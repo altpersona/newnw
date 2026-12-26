@@ -1,9 +1,9 @@
-## resman command plumbing: build a resman stack from a root directory and
-## tally its contents.
+## resman command plumbing: build a resman stack and tally its contents.
 
 import std/[tables, algorithm]
 
-import neverwinter/[game, resman, resref, restype]
+import neverwinter/[resman, resref, restype]
+import newnw/layers
 
 type ResmanStats* = object
   total*: int
@@ -13,11 +13,9 @@ proc buildResman*(root: string, language = "en",
                   extraDirs: seq[string] = @[],
                   extraErfs: seq[string] = @[],
                   loadOvr = true): ResMan =
-  ## Builds the default resman stack for a root directory (key+bif, language
-  ## ovr, root ovr, plus optional extra layers).
-  newDefaultResMan(root, "", language, cacheSize = 0,
-    loadKeys = true, loadOvr = loadOvr,
-    additionalErfs = extraErfs, additionalDirs = extraDirs)
+  ## Convenience wrapper used by tests: builds the default layer stack.
+  buildDefaultStack(root, language, "", haks = extraErfs,
+    extraOverrideDirs = extraDirs, loadSysOvr = loadOvr).rm
 
 proc collectStats*(rm: ResMan): ResmanStats =
   ## Tally every resolved resource by file extension.
@@ -39,8 +37,3 @@ proc formatStats*(stats: ResmanStats): string =
   result.add "by extension:\n"
   for (ext, n) in rows:
     result.add "  " & ext & " " & $n & "\n"
-
-proc formatContainers*(rm: ResMan): string =
-  result = "containers:\n"
-  for c in rm.containers:
-    result.add "  " & $c & "\n"

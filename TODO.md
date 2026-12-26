@@ -29,9 +29,12 @@ Execution plan: ACTION_PLAN.md.
 2. **Full EE data set** for V0 audio/VFX: local GOG archive is inconsistent
    (key/bif mismatch); get/refresh a consistent EE data tree (Steam
    8193.37.17 or repaired GOG) — P0.4 finding, blocks V0 only.
-3. **M0.2 resman stack v1**: layers (base, hak, module, override,
-   development), priority tests, layer signatures/dates.
+3. **M0.2 resman stack v1** — done 0.2.0: layers, priority tests,
+   signatures/dates (`formats/resman.md`); engine-verify layer order at M0
+   gate.
 4. **M0.3 content DB schema v0** (`formats/content-db.md`, tests).
+5. **M0.4 importers** (GFF/2DA/TLK + module pipeline).
+6. **M0.5 CLI + query surface**, **M0.6 corpus prep/import + feature audit**.
 
 ## Later
 - M1 NCS executor design — start from `../nwn` asm/disassembler semantics.

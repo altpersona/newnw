@@ -1,5 +1,18 @@
 # CHANGELOG — newnw
 
+## 0.2.0 — 2026-12-26
+- M0.2 layered resman stack (`src/newnw/layers.nim`): base key/bif, haks
+  (listed order, later wins), module, system ovr (root + lang), user
+  override, development; priority order + per-layer SHA-1 content signature
+  and source date (`formats/resman.md`).
+- `newnw resman stats` now builds the stack: new options `--userdir`,
+  `--hak`, `--module`, `--no-sysovr`; `--dirs`/`--erfs` map to override dirs
+  and hak layers; prints layers before counts.
+- Tests: priority (later hak wins, override beats hak), signature stability
+  and content sensitivity, user override shadows `data/base classes.2da`.
+- Verified: base parity 99,857; base + 10 PRC8 haks + `PRC8_Tester.mod` =
+  126,289 resources.
+
 ## 0.1.0 — 2026-12-26
 - Project skeleton: `newnw.nimble`, `nim.cfg`, `src/newnw.nim` CLI with
   `resman stats --root <dir>` (total, per-extension histogram, containers).

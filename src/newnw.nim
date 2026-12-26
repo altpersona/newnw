@@ -2,10 +2,11 @@
 
 import std/[os, strutils]
 
+import newnw/layers
 import newnw/resman_cmd
 
 const AppName = "newnw"
-const AppVersion = "0.1.0"
+const AppVersion = "0.2.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -13,41 +14,47 @@ newnw - Neverwinter Nights engine replacement (content pipeline)
 Usage:
   newnw --version
   newnw --help
-  newnw resman stats --root <dir> [--language <lang>]
-                     [--dirs <a,b,...>] [--erfs <a,b,...>]
+  newnw resman stats --root <dir> [--language <lang>] [--userdir <dir>]
+                     [--hak <file>[,<file>...]] [--module <file>]
+                     [--dirs <dir>[,<dir>...]] [--erfs <file>[,<file>...]]
+                     [--no-sysovr]
 """
 
 proc usage() =
   echo Usage.strip()
 
 proc takeOption(args: seq[string], i: var int): string =
-  ## Returns the value for a --flag that requires one, or "" if missing.
   if i + 1 < args.len:
     inc i
     return args[i]
   return ""
 
+proc addCsv(dest: var seq[string], value: string) =
+  if value.len > 0:
+    for item in value.split(","):
+      if item.len > 0:
+        dest.add item
+
 proc runResmanStats(args: seq[string]): int =
   var root = ""
   var language = "en"
+  var userDir = ""
+  var moduleFile = ""
+  var haks: seq[string] = @[]
   var extraDirs: seq[string] = @[]
-  var extraErfs: seq[string] = @[]
+  var loadSysOvr = true
 
   var i = 0
   while i < args.len:
     case args[i]
     of "--root": root = takeOption(args, i)
     of "--language": language = takeOption(args, i)
-    of "--dirs":
-      let v = takeOption(args, i)
-      if v.len > 0:
-        for d in v.split(","):
-          if d.len > 0: extraDirs.add d
-    of "--erfs":
-      let v = takeOption(args, i)
-      if v.len > 0:
-        for e in v.split(","):
-          if e.len > 0: extraErfs.add e
+    of "--userdir": userDir = takeOption(args, i)
+    of "--module": moduleFile = takeOption(args, i)
+    of "--hak": addCsv(haks, takeOption(args, i))
+    of "--erfs": addCsv(haks, takeOption(args, i))
+    of "--dirs": addCsv(extraDirs, takeOption(args, i))
+    of "--no-sysovr": loadSysOvr = false
     else:
       stderr.writeLine("unknown option: " & args[i])
       return 2
@@ -61,11 +68,11 @@ proc runResmanStats(args: seq[string]): int =
       return 2
 
   try:
-    let rm = buildResman(root, language, extraDirs, extraErfs)
-    let stats = collectStats(rm)
+    let stack = buildDefaultStack(root, language, userDir, haks,
+      moduleFile, extraDirs, loadSysOvr)
     echo "root: ", root
-    stdout.write(formatStats(stats))
-    stdout.write(formatContainers(rm))
+    stdout.write(formatLayers(stack))
+    stdout.write(formatStats(collectStats(stack.rm)))
     result = 0
   except CatchableError as e:
     stderr.writeLine("newnw: ", e.msg)

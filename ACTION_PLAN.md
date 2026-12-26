@@ -55,7 +55,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | Phase | WPs | Done | Gate (see ROADMAP) |
 |---|---:|---:|---|
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
-| M0 — content root | 6 | 1 | full corpus import zero failures; spot checks; PRC8 query |
+| M0 — content root | 6 | 2 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 0 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
@@ -77,6 +77,9 @@ Session log:
   needed before V0), P0.5 (`formats/oracle-log.md`; pinned nwnxee image
   digest; `tools/oracle/run_smoke.sh` booted `PRC8_Tester` headless; two runs
   normalized to identical 4-event stream).
+- 2026-12-26 S1c — M0.2 (layered resman stack, signatures/dates, priority
+  tests, `formats/resman.md`; base + 10 PRC8 haks + `PRC8_Tester.mod` =
+  126,289 resources).
 
 ## 2. Proposed source layout
 
