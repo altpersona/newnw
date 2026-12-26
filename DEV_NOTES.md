@@ -42,6 +42,11 @@ workaround.
   key-authentication, Steam/GOG tickets) is an optional external auth
   provider — never a core-play dependency; server-local accounts remain the
   baseline.
+- **Graphics modernization = future fork; core systems first.** Focus is the
+  core systems upgrade for the prime target (engine limits gone, sim/content
+  fidelity, MP/PW). Regenerated/improved art, raytracing and "look 2027" are
+  parked as a future fork to scope after the core works; v1 visuals stay
+  classic-parity + additive lighting/shadows (AV law).
 
 ## Relationship to prior work
 - `../nwn/` — Nim, self-contained neverwinter.nim merge: GFF/ERF/KEY/2DA/TLK,

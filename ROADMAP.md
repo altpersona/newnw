@@ -78,6 +78,10 @@ shrinks or dies; say so and I'll re-cut.
     EE-compatible `cdkey.ini`; online ownership verification (Beamdog
     key-authentication, Steam/GOG tickets) is a pluggable external auth
     provider, never a core-play dependency.
+15. **[DECIDED 2026-12-26, user]** *Graphics modernization is a future fork*:
+    concentrate on the core systems upgrade for the prime target. Regenerated
+    art, raytracing and "look 2027" are parked until after the core works;
+    v1 visuals remain classic-parity + additive lighting/shadows (§8/§9).
 
 ## 2. Guidelines (project law)
 
@@ -312,13 +316,16 @@ Goal: T3.
 ## 8. Out of scope for v1 (explicit)
 
 - newnw-native module toolset (authoring stays in EE toolset; import).
-- Asset/art modernization (re-meshing, new tile paradigm, HD packs).
+- Asset/art modernization (re-meshing, new tile paradigm, HD packs) — future
+  fork, see §9 (user 2026-12-26).
 - NWNX plugin compatibility. nwsync compatibility. macOS client.
 - NWN2 / other Aurora games. Multiplayer mod-list serving.
 
 ## 9. Post-production candidates (parking lot, not commitments)
 
-newnw-native authoring tools · script debugger/IDE · asset upgrades behind
-feature flags · the prc9 "unlimited virtual classes" idea revisited as
-*native* unlimited classes (no cap left to fight) · content-market/distribution
-story for other PWs.
+newnw-native authoring tools · script debugger/IDE · **graphics modernization
+future fork** (asset upgrades behind feature flags, regenerated/improved art,
+raytracing, "look 2027" — scoped only after core systems; user 2026-12-26) ·
+the prc9 "unlimited virtual classes" idea revisited as *native* unlimited
+classes (no cap left to fight) · content-market/distribution story for other
+PWs.
