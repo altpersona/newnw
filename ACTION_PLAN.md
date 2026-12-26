@@ -97,7 +97,7 @@ reports/                       # generated audits (counts, feature audit, covera
 | P0.3 | PRC8 artifacts | PRC8 hak(s)/TLK/2DAs produced locally (ported build or extraction), listed with counts; importable by `../nwn erf` |
 | P0.4 | Asset baseline | Resource-type census of full EE data vs `data/base`; missing audio/SEF/VIS/movies located; docs corrected; V0 asset feasibility confirmed |
 | P0.5 | Oracle instrumentation + determinism spec | `formats/oracle-log.md` + pinned nwnxee docker image + prototype plugin emitting JSONL for a toy script; a 2-line `newnw verify`-shaped diff run works |
-| P0.6 | Legacy protocol spike (fixed session budget, parallel) | Against local docker stock `nwserver`: Noise/LibHydrogen handshake → login → enter module → move → chat → one dialog; report with message coverage + auth findings; go/no-go for M3.5 |
+| P0.6 | Legacy protocol spike (fixed session budget, parallel) | Against local docker stock `nwserver`: Noise/LibHydrogen handshake → login → enter module → move → chat → one dialog; query the legacy server-listing service; report with message coverage + auth/listing findings; go/no-go for M3.5 |
 
 Details pinned 2026-12-26 (user accepted the defaults; two DBs total):
 
@@ -226,15 +226,18 @@ a `formats/` spec where newnw-invented data is involved:
   accounts (server-local accounts/vaults in server-state DB; legacy
   `cdkey.ini` key/public-key identity import; pluggable external auth).
 - **M3.2** Login/char select/create, area state replication, movement, chat,
-  DM commands; client disconnect/reconnect; headless docker deploy.
+  DM commands; client disconnect/reconnect; headless docker deploy. Server
+  browser uses the legacy listing service when the bridge is active, direct
+  connect otherwise.
 - **M3.3** Soak harness (72 h) + metrics/logs baseline.
 - **Gate:** two clients co-op fixture over LAN; reconnect keeps state; 72 h
   clean headless soak.
 - **M3.5 protocol bridge** — planned, spike-gated (P0.6). On pass: implement
   stock-server UDP transport (Noise/LibHydrogen handshake, framing, message
-  tables pinned to one EE build), priority direction newnw client ↔ legacy
-  EE server; EE client ↔ newnw server second. On fail: record blocker, stay
-  protocol-only.
+  tables pinned to one EE build), legacy listing-service query/registration
+  (existing NWN:EE master server; direct connect fallback), priority
+  direction newnw client ↔ legacy EE server; EE client ↔ newnw server second.
+  On fail: record blocker, stay protocol-only.
 
 ## 8. Visuals track (V0 after P0.4; 3 work packages, interleaved; renderer =
 bgfx-lean decided, Windows builds via GitHub Actions)
@@ -247,7 +250,8 @@ bgfx-lean decided, Windows builds via GitHub Actions)
   lighting/shadows/post as opt-in; LOD/widescreen; positional audio mixer.
 - **V2** — UI shell: radial, HUD, dialogs, inventory, chat, content/session
   selector (signatures/dates), character creation, level-up/feat-spell
-  selection, journal, map, options, server browser/character select.
+  selection, journal, map, options, server browser (legacy listing service
+  when bridge active, direct connect otherwise), character select.
 - **Gates:** as ROADMAP V0–V2; user sign-off on classic parity first, modern
   modes judged additive only.
 

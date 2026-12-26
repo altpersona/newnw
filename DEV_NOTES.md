@@ -56,6 +56,12 @@ workaround.
   migrations; schema change = re-import); two DBs — one content SQLite +
   one server-state DB (user left the count to us); generic 2DA cells + typed
   views; resman priority verified against the real engine.
+- **Server listing follows legacy (user 2026-12-26).** Compatible with the
+  legacy nwserver means using the existing NWN:EE server listing service
+  (Beamdog master server) the way the original does: newnw client queries it
+  for the server browser; newnw server registers there when compatible/
+  authorized (server key). Direct connect remains the fallback. No newnw-run
+  listing service unless the legacy one disappears (external-service risk).
 - **Renderer stack: bgfx-lean via C bindings (user 2026-12-26).** Scope is
   classic-parity + additive lighting only (no raytracing/asset modernization
   before the graphics future fork). Firewalled fallback: C++ render core if

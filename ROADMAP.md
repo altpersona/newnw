@@ -223,6 +223,10 @@ newnw client ↔ legacy EE nwserver; both directions share the protocol work:
   while M2 matures.
 - **EE client ↔ newnw server** = the PW strangler path: players keep the
   client they own while the server migrates under them.
+- **Listing:** reuse the existing NWN:EE server listing service (Beamdog
+  master server) like the original — newnw client queries it for the server
+  browser; newnw server registers there when compatible/authorized (server
+  key); direct connect is the fallback.
 - **Spike first (fixed session budget, local docker stock nwserver):** Noise /
   LibHydrogen handshake, login, enter module, move, chat, one dialog; message
   tables from `../nwserver_re` + community protocol RE (EE message index
@@ -244,8 +248,10 @@ newnw client ↔ legacy EE nwserver; both directions share the protocol work:
   mixer (3D listeners, ambient/reverb mapping for the dead-EAX presets —
   DSP choice, never asset changes).
 - **V2 UI shell**: radial menu, HUD, dialogs, inventory, chat, content/session
-  selector (enable/disable imported content, signature + date shown) — the
-  look-and-feel gate. Needs your eyes, repeatedly.
+  selector (enable/disable imported content, signature + date shown), server
+  browser (legacy listing service when the bridge is active, direct connect
+  otherwise), character creation, level-up/feat-spell selection, journal,
+  map, options — the look-and-feel gate. Needs your eyes, repeatedly.
 - **Gate (each)**: V0 renders N fixtures from the corpus with round-trip
   fixtures green; V1 walks an area at target fps **side-by-side with the EE
   client rendering the same area** — classic-parity mode judged faithful by
