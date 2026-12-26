@@ -18,6 +18,18 @@ workaround.
   get imported/converted into newnw's native schema; drop-in byte-compat of
   .mod files is NOT a requirement. Behavioral fidelity of the content IS.
 
+## User decisions (2026-12-26)
+- **Override/dev folders remain live content.** Players can drop files (e.g.
+  a .2da) into override/ or the dev folder and have the game use them during
+  play, as the original engine does — these are resman layers, not import-only
+  inputs. With the SQL content DB: session-start scan/refresh imports changed
+  layers into the session view; original files stay canonical.
+- **Session content menu.** A player-facing menu section lets players choose
+  which imported content is active in a given session.
+- **Content signatures + dates.** Imported content is tracked by signature
+  (content hash) + source date to organize imports and detect change/staleness
+  (provenance surfaced in the menu).
+
 ## Relationship to prior work
 - `../nwn/` — Nim, self-contained neverwinter.nim merge: GFF/ERF/KEY/2DA/TLK,
   NCS compile + disassemble. newnw's importers build on it. Built binary at

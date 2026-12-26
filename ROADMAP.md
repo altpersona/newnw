@@ -64,6 +64,12 @@ shrinks or dies; say so and I'll re-cut.
     no asset redistribution in any repo or release; PRC8 license
     (`../prc/PRC8/LICENSE`) respected — its content imports but its files
     don't enter our source tree beyond the working data dir.
+13. **[DECIDED 2026-12-26, user]** *Override/development folders stay live
+    content, and players choose content per session*: files dropped in
+    `override/` or the dev dir are used during play like the original engine
+    (resman layers, scanned/refreshed at session start, never import-only).
+    Imported content carries a signature (hash) + date; a menu section lets
+    players pick which imported content is active for a session.
 
 ## 2. Guidelines (project law)
 
@@ -129,13 +135,18 @@ Goal: everything static converts; corpus becomes data we can query.
   2DA loader (no row caps, real BioWare quirks: quotes/defaults/`****`);
   TLK loader incl. custom/PRC8 TLK.
 - Resman stack: key+bif, erf/hak, override dirs — priority-ordered, matching
-  engine semantics.
+  engine semantics. `override/` and the dev dir are live layers: scanned at
+  session start (and on refresh), changed files imported automatically so
+  drops work during play like the original engine. Every content layer
+  records a signature (content hash) + source date for provenance/staleness.
 - `newnw import <module>` → content DB. **[DECIDED 2026-10-08, user: SQL.]**
   SQLite as the content DB — modern, fast, queryable, schema-versioned with
   migrations. PW-scale server *state* (players, vaults, campaign vars) gets
   its own DB: SQLite first, Postgres option when ops demand it. Bounded by
   the AV direct-import law: art/audio *bytes* never enter the DB — rows
   reference resrefs; derived data (navmesh etc.) is disposable cache.
+  Content rows keep source-layer provenance; the runtime plays a session view
+  composed from the layers selected in the player content menu.
 - PRC8 ingestion: prc8 haks + 2DAs + TLK into the same DB.
 - **Corpus feature audit**: scan all ~80 modules for EE-specific client
   features (NUI usage, portrait/texture expectations) → feeds visuals track
@@ -203,7 +214,8 @@ Goal: the "reuse the EE server" stretch — both directions are useful:
   classic-parity mode as reference**, LOD, widescreen; positional audio
   mixer (3D listeners, ambient/reverb mapping for the dead-EAX presets —
   DSP choice, never asset changes).
-- **V2 UI shell**: radial menu, HUD, dialogs, inventory, chat — the
+- **V2 UI shell**: radial menu, HUD, dialogs, inventory, chat, content/session
+  selector (enable/disable imported content, signature + date shown) — the
   look-and-feel gate. Needs your eyes, repeatedly.
 - **Gate (each)**: V0 renders N fixtures from the corpus with round-trip
   fixtures green; V1 walks an area at target fps **side-by-side with the EE
