@@ -1,0 +1,139 @@
+{
+  "userdir": "/home/default/.local/share/Neverwinter Nights",
+  "required_ok": true,
+  "missing": [],
+  "required": [
+    {
+      "kind": "hak",
+      "name": "prc8_2das",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_2das.hak",
+      "size_bytes": 46852976,
+      "sha256": "4bee92e3fd38c60c9fd7afc4f6a95732a5671f33dd5831978e149c0d2ccb2a3a"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_scripts",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_scripts.hak",
+      "size_bytes": 80793444,
+      "sha256": "72bbf7115e3832895abe9461f128d74aaa5af7f9495aa87858f2bcc5149e72cb"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_nsb",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_nsb.hak",
+      "size_bytes": 158285193,
+      "sha256": "1d9dc551c28dc2ec1b2b493b06684a0ca0c79884f6aff6c5c42eb5b7b04988c3"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_spells",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_spells.hak",
+      "size_bytes": 196167520,
+      "sha256": "4bb0b3067b8d59a4beac5a593264b6650f3579144f17c976dd691629570567c8"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_epicspells",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_epicspells.hak",
+      "size_bytes": 17521507,
+      "sha256": "0c2ed4c50573b23d9b9e84c41d041b00f2ea167b70da03ba0bbef8c1f228924d"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_psionics",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_psionics.hak",
+      "size_bytes": 105639378,
+      "sha256": "bfc7d4a67e81d7d741120cc8ea93e12907893a3fccecc42a4c5949feca44827f"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_race",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_race.hak",
+      "size_bytes": 6280445,
+      "sha256": "055e3c84c69cb7017573560bc7b26f805fd60d1fcd0b037cf34a478a374a2291"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_textures",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_textures.hak",
+      "size_bytes": 32158658,
+      "sha256": "f8e891d3b8b0059a7b20cca85ddadc206a8ac645f0ed2a67a13b36c463d67d5a"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_misc",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_misc.hak",
+      "size_bytes": 136890351,
+      "sha256": "929d17074e6bd9582552e2447195e571bb63ddf76fbdd2ce3e9ebd69953e1772"
+    },
+    {
+      "kind": "hak",
+      "name": "prc8_craft2das",
+      "path": "/home/default/.local/share/Neverwinter Nights/hak/prc8_craft2das.hak",
+      "size_bytes": 571900,
+      "sha256": "9e5a1c1af31f83b2d683ef12fcc4f7a54f31037167ea1fbb3e648648b04af524"
+    },
+    {
+      "kind": "tlk",
+      "name": "prc8_consortium",
+      "path": "/home/default/.local/share/Neverwinter Nights/tlk/prc8_consortium.tlk",
+      "size_bytes": 6319199,
+      "sha256": "10527bf3596c89b75e19573b883b3fd0b5b5e5e1b867919b20a10652a1fb8344"
+    }
+  ],
+  "required_total_bytes": 787480571,
+  "other_prc8_files_present": [
+    {
+      "name": "prc8_ancordia.hak",
+      "size_bytes": 16805616
+    },
+    {
+      "name": "prc8_battle_top.hak",
+      "size_bytes": 7510342
+    },
+    {
+      "name": "prc8_cep1_merge.hak",
+      "size_bytes": 754610
+    },
+    {
+      "name": "prc8_cep269_mrg.hak",
+      "size_bytes": 868051
+    },
+    {
+      "name": "prc8_cep271_mrg.hak",
+      "size_bytes": 5454420
+    },
+    {
+      "name": "prc8_cep3_merge.hak",
+      "size_bytes": 6233840
+    },
+    {
+      "name": "prc8_en6_top.hak",
+      "size_bytes": 4758723
+    },
+    {
+      "name": "prc8_ht_top.hak",
+      "size_bytes": 19073223
+    },
+    {
+      "name": "prc8_id_merge .hak",
+      "size_bytes": 11417527
+    },
+    {
+      "name": "prc8_id_merge.hak",
+      "size_bytes": 15355364
+    },
+    {
+      "name": "prc8_include.hak",
+      "size_bytes": 6740474
+    },
+    {
+      "name": "prc8_newspellbook.hak",
+      "size_bytes": 101051291
+    },
+    {
+      "name": "prc8_pq31_merge.hak",
+      "size_bytes": 13206215
+    }
+  ]
+}

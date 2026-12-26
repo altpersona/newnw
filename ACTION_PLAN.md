@@ -54,7 +54,7 @@ Scored at session close. A phase is complete when its gate check passes.
 
 | Phase | WPs | Done | Gate (see ROADMAP) |
 |---|---:|---:|---|
-| P0 — unblockers | 6 | 2 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
+| P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 1 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 0 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
@@ -71,6 +71,12 @@ Session log:
 - 2026-12-26 S1 — P0.1 (decisions recorded), P0.2 (manifest for 77 corpus
   dirs; `PRC8_Tester.mod` deps verified), M0.1 (skeleton + `resman stats`
   parity: 99,857 resources / 25 types vs `../nwn`).
+- 2026-12-26 S1b — P0.3 (`reports/prc8-artifacts.json`: 10 haks + TLK present,
+  787.5 MB, sha256 recorded), P0.4 (`reports/asset-census.md`: data/base has
+  art but no audio/VFX; local GOG archive key/bif mismatch; full EE data
+  needed before V0), P0.5 (`formats/oracle-log.md`; pinned nwnxee image
+  digest; `tools/oracle/run_smoke.sh` booted `PRC8_Tester` headless; two runs
+  normalized to identical 4-event stream).
 
 ## 2. Proposed source layout
 

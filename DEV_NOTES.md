@@ -114,13 +114,17 @@ workaround.
 - **Classes / races / spells are data.** No 255 cap, no chassis hack, no ELC
   war — the entire class of problems prc9 exists to fight does not exist here.
 - **Verification oracle = dual-run**: same module, headless, local docker
-  nwnxee server vs newnw; diff event logs. Starts paying at M1.
+  nwnxee server vs newnw; diff event logs. Starts paying at M1. Spec:
+  `formats/oracle-log.md`; pinned `nwnxee/unified:build8193.37.17`
+  (digest 47bc9e7e…); `PRC8_Tester` smoke + deterministic 4-event diff
+  verified 2026-12-26 (`tools/oracle/`).
 - **Base game data: `data/base/`** (extracted 2026-10-08 from local
   nwnxee/unified:latest image: `data/nwn_base.key` + pkg0–19.bif, `lang/en`,
   `bin/linux-amd64` binaries). Verified readable via
-  `../nwn/bin/nwn resman grep --root data/base classes` → resolves
-  `classes.2da`. Caveat: server-image asset set (209 MB) may lack client art —
-  check completeness against a full EE install before M4.
+  `../nwn/bin/nwn resman grep --root data/base -p classes` → resolves
+  `classes.2da`. Census 2026-12-26 (`reports/asset-census.md`): 236 MB, 99,857
+  resources, art present (mdl/tga/dds/wok/plt) but **0 audio, movies, SEF,
+  VIS, MDB** — a consistent full EE data set is needed before V0, not M4.
 
 ## What falls away / what stays
 - Falls away: class/level/2DA caps, area size limits, script VM speed and

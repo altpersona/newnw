@@ -55,9 +55,11 @@ its ops-heavy back third shrinks to what a friends server needs.
    where the sim actually needs them (prc9-style hooks shouldn't exist here).
 9. **[ASSUMPTION]** *Client platforms*: develop on Linux (this box), ship
    Windows (PW players are overwhelmingly Windows). macOS not in v1.
-10. **[ASSUMPTION]** *Base asset completeness*: `data/base/` (209 MB server
-    image set) suffices through M3; before M4 we verify against a full EE
-    install and backfill client art.
+10. **[DECIDED 2026-12-26, from P0.4 census]** *Base asset completeness*:
+    `data/base/` (236 MB, 99,857 resources) has art data but **no audio /
+    movies / SEF / VIS / MDB**; it suffices through M3, but a consistent full
+    EE data set (audio etc.) is required **before V0** (the local GOG archive
+    is inconsistent: key/bif mismatch; see `reports/asset-census.md`).
 11. **[DECIDED]** *.22 stays untouched* without explicit named per-action
     approval; all dev/testing on local docker. Production deployment on .22
     (or its successor) is a named-approval event at M5, not a default.
