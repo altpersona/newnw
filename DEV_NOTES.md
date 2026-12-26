@@ -56,6 +56,12 @@ workaround.
   migrations; schema change = re-import); two DBs — one content SQLite +
   one server-state DB (user left the count to us); generic 2DA cells + typed
   views; resman priority verified against the real engine.
+- **Renderer stack: bgfx-lean via C bindings (user 2026-12-26).** Scope is
+  classic-parity + additive lighting only (no raytracing/asset modernization
+  before the graphics future fork). Firewalled fallback: C++ render core if
+  Nim binding pain exceeds build cost.
+- **Windows builds: GitHub Actions (user 2026-12-26).** Windows-hosted runner
+  builds the client; Linux dev local.
 - **Graphics modernization = future fork; core systems first.** Focus is the
   core systems upgrade for the prime target (engine limits gone, sim/content
   fidelity, MP/PW). Regenerated/improved art, raytracing and "look 2027" are

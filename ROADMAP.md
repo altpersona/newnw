@@ -27,10 +27,11 @@ its ops-heavy back third shrinks to what a friends server needs.
    not calendar dates; a team changes everything.
 2. **[ASSUMPTION]** *Canonical asset version*: NWN:EE 8193.x data (what the
    docker images and your installs carry). Original 2002 data is not a target.
-3. **[ASSUMPTION]** *Language*: Nim for all core code, reusing `../nwn` as the
-   data-format layer. Renderer via C bindings (bgfx lean) decided at the
-   visuals-track kickoff. If binding pain exceeds building cost, the client
-   render core may go C++ — that's a firewalled decision, not a rewrite.
+3. **[DECIDED 2026-12-26, user]** *Language*: Nim for all core code, reusing
+   `../nwn` as the data-format layer. Renderer = **bgfx via C bindings**
+   (lean), classic-parity + additive lighting scope only since graphics
+   upgrades are a future fork. If binding pain exceeds building cost, the
+   client render core may go C++ — firewalled decision, not a rewrite.
 4. **[DECIDED]** *Content fidelity is the bar, format freedom* — importers own
    the schema; re-import is the workflow; schema is versioned with migrations.
 5. **[DECIDED]** *NCS/NWScript is the content language forever* — existing
@@ -297,10 +298,11 @@ Goal: solid T2 friends-server deployment; T3 optional/later (user 2026-12-26).
 5. **Corpus fixture — RESOLVED 2026-12-26, user: PRC8_Tester.mod**
    (`../prc/PRC8/nwn/nwnprc/trunk/CompiledResources/PRC8_Tester.mod`);
    dependency check in P0.2 (fallback: smallest nasher-packable module).
-6. **Renderer stack**: confirm bgfx-lean at V0 kickoff, or pre-decide
-   OpenGL/Vulkan direct?
-7. **Windows client build**: cross-compile from Linux CI vs Windows VM
-   builds — decide at V1, listed so it doesn't surprise us.
+6. **Renderer stack — RESOLVED 2026-12-26, user: bgfx-lean** via C bindings
+   (classic-parity + additive lighting only; no graphics-upgrade work before
+   the future fork).
+7. **Windows client build — RESOLVED 2026-12-26, user: GitHub Actions.**
+   GitHub-hosted Windows runner builds the client; Linux dev stays local.
 
 ## 7. Risks & mitigations
 

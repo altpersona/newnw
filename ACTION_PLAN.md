@@ -236,7 +236,8 @@ a `formats/` spec where newnw-invented data is involved:
   EE server; EE client ↔ newnw server second. On fail: record blocker, stay
   protocol-only.
 
-## 8. Visuals track (V0 after P0.4; 3 work packages, interleaved)
+## 8. Visuals track (V0 after P0.4; 3 work packages, interleaved; renderer =
+bgfx-lean decided, Windows builds via GitHub Actions)
 
 - **V0** — greenfield parsers MDL/WOK/PLT/SEF, TGA/DDS, BMU/WAV decode;
   round-trip fixtures; asset viewer window; runs on full EE client assets
@@ -265,7 +266,8 @@ a `formats/` spec where newnw-invented data is involved:
 ## 10. Gaps folded in from the 2026-12-26 review
 
 - Open items settle by phase: fixture = `PRC8_Tester.mod` (done 2026-12-26);
-  renderer stack at V0; Windows build at V1; target = T1/T2 friends server.
+  renderer = bgfx-lean and Windows builds = GitHub Actions (done 2026-12-26);
+  target = T1/T2 friends server.
 - Corpus prep and PRC8 artifact build are P0 tasks; corpus is source
   projects, not 80 built modules.
 - Oracle instrumentation/determinism gets a spec + prototype before M1 work.
