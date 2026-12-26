@@ -33,3 +33,6 @@ Full plan-of-record: ROADMAP.md (workshop draft — see its §6 open decisions).
 - PRC8 2DA inventory: which tables the class system actually reads
    (cls_feat_*, classes.2da, spell tables) → schema coverage list.
 - Asset completeness check: data/base vs full EE install (M4 dependency).
+- **Legacy protocol bridge spike (timeboxed):** handshake/login/enter/move/
+  chat + one dialog against local docker stock nwserver; message tables from
+  RE; exit criteria scope M3.5.

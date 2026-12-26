@@ -29,6 +29,19 @@ workaround.
 - **Content signatures + dates.** Imported content is tracked by signature
   (content hash) + source date to organize imports and detect change/staleness
   (provenance surfaced in the menu).
+- **Maximum legacy compatibility; legacy-server connect is the prize.** Be as
+  compatible with the NWN:EE ecosystem as possible. The big win (user,
+  2026-12-26) is newnw client ↔ legacy EE nwserver; the reverse direction
+  (EE client ↔ newnw server) stays the PW-strangler path. M3.5 protocol
+  bridge is promoted from optional stretch to a planned compatibility track,
+  gated on a timeboxed protocol spike.
+- **Legacy key identity imported directly; verification pluggable.** Read the
+  EE-compatible `cdkey.ini` (key + public-key derivation, duplicate-key rule,
+  script-visible public key) so a newnw client can present the player's owned
+  key to legacy servers. Online ownership verification (Beamdog master-server
+  key-authentication, Steam/GOG tickets) is an optional external auth
+  provider — never a core-play dependency; server-local accounts remain the
+  baseline.
 
 ## Relationship to prior work
 - `../nwn/` — Nim, self-contained neverwinter.nim merge: GFF/ERF/KEY/2DA/TLK,
@@ -41,7 +54,7 @@ workaround.
 - `../prc/` — ~80 PRC8-merged modules: the fidelity test corpus.
 - `../prc/PRC8/` — full source (3.0 GB SVN trunk): 2das, tlk, gfx, scripts.
 - `../nwserver_re/` + `../ghidra/` — server binary RE groundwork; material for
-  the optional protocol bridge only.
+  the protocol bridge (planned compatibility track, ROADMAP M3.5).
 - **Hard rule (carried from prc9): nothing on .22 without explicit named
   per-action approval. All dev/testing on local docker (lan-124).**
 
@@ -90,9 +103,11 @@ workaround.
 Authoritative plan-of-record: **ROADMAP.md** (workshop draft v1, 2026-10-08).
 Summary: M0 content root → two parallel tracks (runtime: M1 NCS VM + oracle,
 M2 d20 sim, M3 server/MP; visuals: V0 asset viewer → V1 renderer → V2 UI) →
-M4 integration → M5 production hardening. M3.5 protocol bridge = optional
-parallel stretch. Continuous threads: PRC8-native completion, oracle/corpus
-regression, native-surface growth. Fact baked in from the 2026-10-08 audit:
+M4 integration → M5 production hardening. M3.5 protocol bridge = planned
+legacy-compatibility track (newnw client ↔ legacy nwserver priority;
+spike-gated, see ROADMAP). Continuous threads: PRC8-native completion,
+oracle/corpus regression, native-surface growth. Fact baked in from the
+2026-10-08 audit:
 `../nwn` covers data formats only — MDL/WOK/PLT art-format parsers are
 greenfield (V0 exists to kill that risk early).
 

@@ -70,6 +70,14 @@ shrinks or dies; say so and I'll re-cut.
     (resman layers, scanned/refreshed at session start, never import-only).
     Imported content carries a signature (hash) + date; a menu section lets
     players pick which imported content is active for a session.
+14. **[DECIDED 2026-12-26, user]** *Maximum legacy compatibility*: connecting
+    a newnw client to the legacy NWN:EE nwserver is the headline win; the
+    reverse direction (EE client ↔ newnw server) remains the PW-strangler
+    path. M3.5 bridge is a planned compatibility track (spike-gated), not an
+    optional stretch. Legacy key identity is imported directly from the
+    EE-compatible `cdkey.ini`; online ownership verification (Beamdog
+    key-authentication, Steam/GOG tickets) is a pluggable external auth
+    provider, never a core-play dependency.
 
 ## 2. Guidelines (project law)
 
@@ -191,18 +199,33 @@ Goal: headless T2.
   multiplayer *feel* including its quirks).
 - Client sessions, char selection/vaults, basic DM commands, headless docker
   deployment.
+- Legacy-compatible identity/auth: read EE `cdkey.ini` (key/public-key
+  derivation, duplicate-key rule, script-visible public key,
+  `GetPCPublicCDKey` behavior) so newnw clients present a real owned key;
+  auth policy pluggable — server-local accounts baseline, optional external
+  verifier (Beamdog master-server key-auth `if-reachable`-style, Steam/GOG
+  tickets).
 - Long-run soak tests (memory, uptime) begin here and never stop.
 - **Gate**: two clients co-op the fixture module over LAN; reconnect
   mid-session preserves state; 72h headless soak clean.
 
-### M3.5 — Protocol bridge (stretch, parallel, blocks nothing) `[?]`
-Goal: the "reuse the EE server" stretch — both directions are useful:
-- **EE client ↔ newnw server** = the PW strangler path: your players stay on
-  the client they own while the server migrates under them.
-- **newnw client ↔ EE server** = early-client play against a known-good
-  server while M2 matures.
-- Depends on `../nwserver_re` + community protocol RE (encryption handshake
-  is publicly documented to a degree). **[OPEN]** priority vs M4 — see §6 Q2.
+### M3.5 — Protocol bridge (legacy compatibility; planned, spike-gated) `[?]`
+Goal: maximum compatibility with the NWN:EE ecosystem — the headline win is
+newnw client ↔ legacy EE nwserver; both directions share the protocol work:
+- **newnw client ↔ EE server** (priority direction): play on the servers
+  people already run; also early-client play against a known-good server
+  while M2 matures.
+- **EE client ↔ newnw server** = the PW strangler path: players keep the
+  client they own while the server migrates under them.
+- **Spike first (timeboxed, 1–2 wk, local docker stock nwserver):** Noise /
+  LibHydrogen handshake, login, enter module, move, chat, one dialog; message
+  tables from `../nwserver_re` + community protocol RE (EE message index
+  exists for 37.17). Exit criteria decide scope: pass → minimal bridge
+  scoped; fail → record the blocker, stay protocol-only.
+- Measure in the spike: version lock (target one EE build; protocol drifts),
+  key-auth / player-auth settings on target servers, CD-key identity.
+- Depends on `../nwserver_re` + community protocol RE. Priority resolved
+  2026-12-26; full bridge after M3 core, spike may run alongside M1.
 
 ### Visuals track V0–V2 `[runs parallel, ~6–10 mo total]`
 - **V0 asset viewer** (start anytime after M0): MDL/WOK/PLT/SEF parsers and
@@ -256,9 +279,10 @@ Goal: T3.
 
 1. **Tier target**: is T3 (PW) really the bar, or is this T1 personal-play
    with MP as a bonus? Recuts the back third.
-2. **Bridge priority**: M3.5 early (PW strangler — EE client keeps working
-   while you swap servers under it) or never (both-sides-new, cleaner, slower
-   to first player)? This is the biggest sequencing fork in the doc.
+2. **Bridge priority — RESOLVED 2026-12-26, user: pursue compatibility.**
+   Legacy-server connect is the big win (newnw client ↔ EE server first);
+   M3.5 promoted to a planned track, gated on a timeboxed protocol spike
+   (see M3.5). Remaining: schedule the spike early vs after M3.
 3. **Content DB medium — RESOLVED 2026-10-08, user: SQL.** SQLite content DB
    + separate server-state DB (Postgres option at PW scale); art/audio bytes
    stay canonical files, DB rows reference them.
