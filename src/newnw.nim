@@ -6,7 +6,7 @@ import newnw/layers
 import newnw/resman_cmd
 
 const AppName = "newnw"
-const AppVersion = "0.2.0"
+const AppVersion = "0.3.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)

@@ -1,5 +1,18 @@
 # CHANGELOG — newnw
 
+## 0.3.0 — 2026-12-26
+- M0.3 content DB schema v0 (`src/newnw/contentdb.nim`, `formats/content-db.md`):
+  SQLite with WAL/foreign_keys, `schema_version = 1`, `content_layers`,
+  `resources`, `gff_objects` + typed core tables (`module_ifo`, `area_are`,
+  `area_git`, `utc`, `uti`, `utp`, `utd`, `utm`, `ute`, `uts`, `utw`, `dlg`,
+  `jrl`, `fac`), `twoda_sheets`/`twoda_cells` keeping original row indices and
+  column names, `tlk_strings`, `session_layers`.
+- Session views: `effective_resources`, `effective_twoda_sheets`,
+  `v_classes`, `v_classes_bab` (highest-priority enabled layer wins).
+- Tests (`tests/contentdb_tests.nim`): init/integrity/version mismatch,
+  classes→`cls_atk_1` BAB join, override priority + session toggle, GFF
+  typed/TLK roundtrip, cascade deletes.
+
 ## 0.2.0 — 2026-12-26
 - M0.2 layered resman stack (`src/newnw/layers.nim`): base key/bif, haks
   (listed order, later wins), module, system ovr (root + lang), user

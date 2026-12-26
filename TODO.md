@@ -32,8 +32,9 @@ Execution plan: ACTION_PLAN.md.
 3. **M0.2 resman stack v1** — done 0.2.0: layers, priority tests,
    signatures/dates (`formats/resman.md`); engine-verify layer order at M0
    gate.
-4. **M0.3 content DB schema v0** (`formats/content-db.md`, tests).
-5. **M0.4 importers** (GFF/2DA/TLK + module pipeline).
+4. **M0.3 content DB schema v0** — done 0.3.0 (`formats/content-db.md`).
+5. **M0.4 importers** (GFF/2DA/TLK + module pipeline) → fill `resources`,
+   `twoda_*`, `tlk_strings`, `gff_objects`/typed tables by layer.
 6. **M0.5 CLI + query surface**, **M0.6 corpus prep/import + feature audit**.
 
 ## Later
