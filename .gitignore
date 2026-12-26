@@ -4,3 +4,6 @@ data/
 bin/
 nimcache/
 *.rod
+
+# test binaries
+tests/all

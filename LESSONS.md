@@ -1,0 +1,8 @@
+# LESSONS — newnw
+
+- Nim compiler switches (`--path`, `--warning[...]`) belong in `nim.cfg`, not
+  in `config.nims` (NimScript config rejects raw `--` flag lines).
+- `../nwn/bin/nwn` output lines carry a trailing `\r` (CRLF); strip CR before
+  diffing its output against newnw's.
+- `nwn erf -x -f <file>` extracts into the current directory; do it in a temp
+  dir, never in the repo.

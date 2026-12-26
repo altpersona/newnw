@@ -15,19 +15,21 @@ Execution plan: ACTION_PLAN.md.
 ## Done
 - 2026-10-08: base game data extracted to `data/base/` and verified readable
   via `../nwn/bin/nwn resman grep`. Charter in DEV_NOTES.md.
+- 2026-12-26: newnw 0.1.0 skeleton + `resman stats` parity (99,857 / 25
+  types); corpus manifest (`reports/corpus-manifest.json`, 77 dirs);
+  `PRC8_Tester.mod` deps verified (`reports/fixture-check.md`).
 
-## Next build items (M0 — content import)
-1. **Wire `../nwn/` as dependency** (or vendor the parsing subset) so newnw
-   code reads key/erf/gff/twoda/tlk directly; hello-world binary loads
-   data/base resman.
-2. **Typed schema v0**: module.ifo / ARE / UTC structs from GFF; 2DA + TLK
-   loaders, no row caps.
-3. **`newnw import <module>`**: resman stack = data/base + PRC8 haks
-   (../prc/PRC8) + module ERFs + live override/dev layers → typed content DB;
-   content signatures + source dates per layer; session view from selected
-   layers; dump counts + spot-check against `../nwn` toolchain output.
-4. **Corpus fixture**: `PRC8_Tester.mod` chosen as M0/M1 regression target
-   (verify hak/TLK deps in P0.2) + assertion set.
+## Next build items (P0 remaining → M0)
+1. **P0.3 PRC8 artifacts**: all 10 required `prc8_*.hak` + `prc8_consortium.tlk`
+   exist in `~/.local/share/Neverwinter Nights/{hak,tlk}` — record artifact
+   paths/sizes in a manifest for the import stack.
+2. **P0.4 asset census**: `data/base` vs local EE data (audio/SEF/VIS/movies)
+   → report; correct docs.
+3. **P0.5 oracle instrumentation spec** + pin nwnxee docker image.
+4. **P0.6 legacy protocol spike** (fixed session budget, parallel).
+5. **M0.2 resman stack v1**: layers (base, hak, module, override,
+   development), priority tests, layer signatures/dates.
+6. **M0.3 content DB schema v0** (`formats/content-db.md`, tests).
 
 ## Later
 - M1 NCS executor design — start from `../nwn` asm/disassembler semantics.

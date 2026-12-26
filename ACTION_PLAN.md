@@ -54,8 +54,8 @@ Scored at session close. A phase is complete when its gate check passes.
 
 | Phase | WPs | Done | Gate (see ROADMAP) |
 |---|---:|---:|---|
-| P0 — unblockers | 6 | 0 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
-| M0 — content root | 6 | 0 | full corpus import zero failures; spot checks; PRC8 query |
+| P0 — unblockers | 6 | 2 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
+| M0 — content root | 6 | 1 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 0 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
@@ -66,6 +66,11 @@ Scored at session close. A phase is complete when its gate check passes.
 
 Overall progress = completed work packages / total planned; report per-phase
 counts and gate status, not elapsed time.
+
+Session log:
+- 2026-12-26 S1 — P0.1 (decisions recorded), P0.2 (manifest for 77 corpus
+  dirs; `PRC8_Tester.mod` deps verified), M0.1 (skeleton + `resman stats`
+  parity: 99,857 resources / 25 types vs `../nwn`).
 
 ## 2. Proposed source layout
 

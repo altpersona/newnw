@@ -1,0 +1,1206 @@
+{
+  "corpus_root": "/home/default/projects/projects/prc",
+  "generated_by": "tools/corpus/manifest.py",
+  "project_count": 77,
+  "projects": [
+    {
+      "name": "_nwsync",
+      "size_bytes": 83305348,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": null,
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "_shared_tlk",
+      "size_bytes": 93883083,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": null,
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "AccursedTower_PRC8",
+      "size_bytes": 146654393,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "AHttD_PRC8",
+      "size_bytes": 557174150,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Aielund_PRC8",
+      "size_bytes": 541683642,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "AL1_SoSEE_PRC8",
+      "size_bytes": 38787363,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "AL2_CToTEE_PRC8",
+      "size_bytes": 110243810,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "Alangara_PRC8",
+      "size_bytes": 556056778,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "Amon_PRC8",
+      "size_bytes": 588944722,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "Ancordia_PRC8",
+      "size_bytes": 335774502,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "Anphillia_PRC8",
+      "size_bytes": 416923085,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "AOC_PRC8",
+      "size_bytes": 121010397,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "Aschbourne_PRC8",
+      "size_bytes": 393374099,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "ATfH_PRC8",
+      "size_bytes": 78719011,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "AtG_PRC8",
+      "size_bytes": 77806128,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Battledale_PRC8",
+      "size_bytes": 469115365,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "BeyondTheCage",
+      "size_bytes": 4741037136,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Bloodright_PRC8",
+      "size_bytes": 256666511,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "DItDotE_PRC8",
+      "size_bytes": 60875181,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "DotFC_PRC8",
+      "size_bytes": 86706251,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "EN3_PRC8",
+      "size_bytes": 87832735,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "EN4_PRC8",
+      "size_bytes": 330949485,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "EN5_PRC8",
+      "size_bytes": 126150122,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "FaerunTimeline_PRC8",
+      "size_bytes": 31457646618,
+      "status": "built_mod",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [
+        "Faerun Timeline [PRC8-CEP3].mod",
+        "_release/probe/probe/probe.mod",
+        "_release/modules/Faerun Timeline [PRC8-CEP3].mod"
+      ],
+      "hak_files": 62,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Greyhawk_PRC8",
+      "size_bytes": 560730353,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "HAT_PRC8",
+      "size_bytes": 89005130,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "HeroesStone_PRC8",
+      "size_bytes": 339336028,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": true
+    },
+    {
+      "name": "HoS_PRC8",
+      "size_bytes": 636451269,
+      "status": "built_mod",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "_mod/_module/20241125_RTS - Harvest of Souls [PRC8-CEP2].mod"
+      ],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "HoW_PRC8",
+      "size_bytes": 42758110,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "ISoA_PRC8",
+      "size_bytes": 133067852,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Lankhmar_PRC8",
+      "size_bytes": 599505469,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": true
+    },
+    {
+      "name": "LoD_PRC8",
+      "size_bytes": 210245004,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "LordOfTerror_PRC8",
+      "size_bytes": 613965864,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "LordsOfDarkness_PRC8",
+      "size_bytes": 30293628,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "LoT_PRC8",
+      "size_bytes": 287422451,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "Luremaster_PRC8",
+      "size_bytes": 34905492,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "MMD_PRC8",
+      "size_bytes": 1010762061,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "MoM_PRC8",
+      "size_bytes": 35651494,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "PGCC_PRC8",
+      "size_bytes": 38514228,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": true
+    },
+    {
+      "name": "Pharoah_PRC8",
+      "size_bytes": 144784216,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "PoA_PRC8",
+      "size_bytes": 1371857671,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "PotSC_PRC8",
+      "size_bytes": 147549166,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "PRC8",
+      "size_bytes": 3158874661,
+      "status": "prc8-source",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": true
+    },
+    {
+      "name": "PRC8 Manual",
+      "size_bytes": 54195805,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": null,
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "prc8-docs",
+      "size_bytes": 5301997,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": null,
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "prc8-npc-usability",
+      "size_bytes": 1919255,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "PRC8_Builds",
+      "size_bytes": 242434,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "probe",
+      "size_bytes": 4096,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": null,
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "PWE_PRC8",
+      "size_bytes": 726763777,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "RATDOG",
+      "size_bytes": 3805737783,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "RDG_PRC8",
+      "size_bytes": 48609069,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "RoT2_PRC8",
+      "size_bytes": 177478822,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "Rune_PRC8",
+      "size_bytes": 457372869,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "Shadohaunt_PRC8",
+      "size_bytes": 3950330,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Shargast_PRC8",
+      "size_bytes": 1390012855,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "SJVFX_PRC8",
+      "size_bytes": 15743285,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "SotSL_PRC8",
+      "size_bytes": 51223731,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Swordflight_PRC8",
+      "size_bytes": 634020877,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TalesOfArterra_PRC8",
+      "size_bytes": 198031872,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TenTowns_PRC8",
+      "size_bytes": 77829788,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TFoD_PRC8",
+      "size_bytes": 122665801,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TGoFP_PRC8",
+      "size_bytes": 135328223,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TGToI_PRC8",
+      "size_bytes": 382390680,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TheHordeOrcs_PRC8",
+      "size_bytes": 67436317,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": true
+    },
+    {
+      "name": "TheHordeUndead_PRC8",
+      "size_bytes": 72492858,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": false,
+      "has_license": true
+    },
+    {
+      "name": "THSoT_PRC8",
+      "size_bytes": 35026990,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "ToH_PRC8",
+      "size_bytes": 64681123,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TorturedHearts_PRC8",
+      "size_bytes": 160463605,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TRoTC_PRC8",
+      "size_bytes": 158418498,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TSoR_PRC8",
+      "size_bytes": 116224558,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "TSSoS_PRC8",
+      "size_bytes": 309322211,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "Underworld 2 [PRC8-CEP3]",
+      "size_bytes": 301658892,
+      "status": "built_mod",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Underworld 2 [PRC8-CEP3].mod"
+      ],
+      "hak_files": 7,
+      "readme": null,
+      "mentions_cep": false,
+      "has_license": false
+    },
+    {
+      "name": "UW2_PRC8",
+      "size_bytes": 522311566,
+      "status": "built_mod",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "_module/Underworld 2 [PRC8-CEP3].mod"
+      ],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "Vethboro_PRC8",
+      "size_bytes": 26809377,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "VotD_PRC8",
+      "size_bytes": 73848441,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    },
+    {
+      "name": "WoR_PRC8",
+      "size_bytes": 493284583,
+      "status": "source_only",
+      "nasher_cfgs": [],
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": true
+    },
+    {
+      "name": "WPM_PRC8",
+      "size_bytes": 61131051,
+      "status": "nasher_project",
+      "nasher_cfgs": [
+        "nasher.cfg"
+      ],
+      "windows_include_paths": true,
+      "windows_cfgs": [
+        "nasher.cfg"
+      ],
+      "mod_files": [],
+      "hak_files": 0,
+      "readme": "README.md",
+      "mentions_cep": true,
+      "has_license": false
+    }
+  ]
+}
