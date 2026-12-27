@@ -7,7 +7,7 @@ import newnw/resman_cmd
 import newnw/[contentdb, importer, dbcli]
 
 const AppName = "newnw"
-const AppVersion = "0.8.0"
+const AppVersion = "0.9.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)

@@ -8,6 +8,7 @@ import importer_tests
 import dbcli_tests
 import ncs_tests
 import vm_tests
+import natives_tests
 
 proc newTempDir(tag: string): string =
   result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())

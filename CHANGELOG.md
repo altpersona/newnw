@@ -1,5 +1,22 @@
 # CHANGELOG — newnw
 
+## 0.9.0 — 2026-12-27
+- M1.3 native surface v1 (`src/newnw/natives.nim`): `EngineCtx` object
+  registry (module/area/creature/placeable/door/trigger/waypoint/item),
+  event context + `runEvent`, 31 builtin natives keyed by nwscript.nss IDs:
+  PrintString/Float/Integer/Object logging, GetArea/GetModule/GetTag/GetName/
+  GetResRef/GetIsPC/GetIsObjectValid/GetObjectType/GetFirstPC/GetNextPC,
+  GetEntering/Exiting/SpellTarget/PCSpeaker/LastAttacker/LastOpenedBy/
+  ClosedBy, object locals (int/float/string/object get/set), IntToString/
+  StringToInt.
+- M1.3 builtin miner (`tools/miner/mine_builtins.nim` →
+  `reports/builtin-frequency.csv`): scans 44,608 corpus `.ncs` + 4,573 PRC8
+  hak `.ncs` (49,181 files, 0 failures), 14,774,293 ACTION calls, 975 distinct
+  builtins; top: GetHasFeat, GetLevelByClass, IntToString, GetLocalInt,
+  SetLocalInt; logging natives: PrintString #246, PrintInteger #936.
+- Tests (`tests/natives_tests.nim`): logging natives, object queries, locals
+  get/set/defaults, event dispatch + event-arg natives, conversions. 33/33.
+
 ## 0.8.0 — 2026-12-27
 - M1.2 NWScript VM core (`src/newnw/nwvm.nim`): 4-byte-slot stack with
   SP/BP relative offsets, values (int/float/string/object/location/vector),
