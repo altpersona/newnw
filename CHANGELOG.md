@@ -1,5 +1,17 @@
 # CHANGELOG — newnw
 
+## 0.7.0 — 2026-12-27
+- M1.1 NCS bytecode loader + typed instruction decode (`src/newnw/ncs.nim`):
+  `loadNcs`/`loadNcsFile` frame instructions via neverwinter `nwasm` (optional
+  `NCS V1.0` header, 13-byte body offset), decode every opcode into `NcsOp`
+  (constants I/F/S/O/ENGST2/ENGST7, jumps, STORE_STATE, MOVSP, ACTION command
+  + param, stack copy/assign, INC/DEC, DESTRUCT, struct-compare, simple ops);
+  truncation raises `ValueError`.
+- Tests (`tests/ncs_tests.nim`): synthetic per-opcode coverage over all 45
+  opcodes, constants/control/stack/struct operand checks, header/truncation
+  errors, and all 51 `.ncs` from the local PRC8_Tester extract load cleanly.
+  20/20 tests total.
+
 ## 0.6.0 — 2026-12-27
 - M0.6 corpus prep + full-corpus import + feature audit; **M0 complete**.
 - Fixed manifest Windows-path regex (URLs were counted; real count 10 cfg

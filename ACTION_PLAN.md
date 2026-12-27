@@ -56,7 +56,7 @@ Scored at session close. A phase is complete when its gate check passes.
 |---|---:|---:|---|
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
-| M1 — NCS VM + oracle | 5 | 0 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
+| M1 — NCS VM + oracle | 5 | 1 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
@@ -101,6 +101,9 @@ Session log:
   Get2DAString 63, NWNX refs 55, assets 60,809 mdl/26,136 tga/2,022 wav;
   `reports/import-report.md`, `reports/m0-gate-prc8.md`). **M0 complete
   (6/6); progress 11/39 WPs.**
+- 2026-12-27 S2 — M1.1 (NCS loader + typed decode for all 45 opcodes;
+  `src/newnw/ncs.nim`, `tests/ncs_tests.nim`; 51 tester `.ncs` load clean;
+  20/20 tests. **Progress 12/39 WPs.**)
 
 ## 2. Proposed source layout
 
