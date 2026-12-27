@@ -1,5 +1,18 @@
 # CHANGELOG — newnw
 
+## 0.8.0 — 2026-12-27
+- M1.2 NWScript VM core (`src/newnw/nwvm.nim`): 4-byte-slot stack with
+  SP/BP relative offsets, values (int/float/string/object/location/vector),
+  full opcode execution (arithmetic/comparison/logic/shifts, stack
+  copy/assign/MOVSP/INC/DEC/SAVEBP/RESTOREBP/DESTRUCT, jumps/JSR/RET,
+  STORE_STATE, ACTION dispatch), globals/locals script state, entry-offset
+  execution, injected engine clock, explicit native registry (arg kinds /
+  return kinds), and sandbox resource limits (step/stack/call-depth).
+- Tests (`tests/vm_tests.nim`): arithmetic/logic/shifts, stack ops,
+  branches/subroutines, native dispatch + return kinds + injected clock,
+  limit enforcement, state globals/locals/STORE_STATE, and a real compiled
+  script (`clickforgold.ncs`) running against stub natives. 28/28 tests.
+
 ## 0.7.0 — 2026-12-27
 - M1.1 NCS bytecode loader + typed instruction decode (`src/newnw/ncs.nim`):
   `loadNcs`/`loadNcsFile` frame instructions via neverwinter `nwasm` (optional

@@ -56,7 +56,7 @@ Scored at session close. A phase is complete when its gate check passes.
 |---|---:|---:|---|
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
-| M1 — NCS VM + oracle | 5 | 1 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
+| M1 — NCS VM + oracle | 5 | 2 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
@@ -104,6 +104,11 @@ Session log:
 - 2026-12-27 S2 — M1.1 (NCS loader + typed decode for all 45 opcodes;
   `src/newnw/ncs.nim`, `tests/ncs_tests.nim`; 51 tester `.ncs` load clean;
   20/20 tests. **Progress 12/39 WPs.**)
+- 2026-12-27 S2b — M1.2 (VM core: stack SP/BP, values incl. vectors, all
+  opcodes, state globals/locals, entry offsets, native registry, injected
+  clock, step/stack/call limits; `src/newnw/nwvm.nim`, `tests/vm_tests.nim`;
+  real `clickforgold.ncs` runs against stub natives; 28/28 tests.
+  **Progress 13/39 WPs.**)
 
 ## 2. Proposed source layout
 
