@@ -5,6 +5,7 @@ import newnw/layers
 import newnw/resman_cmd
 import contentdb_tests
 import importer_tests
+import dbcli_tests
 
 proc newTempDir(tag: string): string =
   result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())

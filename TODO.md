@@ -35,8 +35,9 @@ Execution plan: ACTION_PLAN.md.
 4. **M0.3 content DB schema v0** — done 0.3.0 (`formats/content-db.md`).
 5. **M0.4 importers** — done 0.4.0 (`newnw import`; GFF/2DA/TLK + module
    pipeline; `reports/import-check-2026-12-26.md`).
-6. **M0.5 CLI + query surface** (query/dump helpers); **M0.6 corpus prep/
-   full-corpus import + feature audit**.
+6. **M0.5 CLI + query surface** — done 0.5.0 (`formats/cli.md`:
+   query/db info/layers/dump).
+7. **M0.6 corpus prep + full-corpus import + feature audit** (remaining M0).
 
 ## Later
 - M1 NCS executor design — start from `../nwn` asm/disassembler semantics.

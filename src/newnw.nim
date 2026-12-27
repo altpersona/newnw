@@ -4,10 +4,10 @@ import std/[os, strutils]
 
 import newnw/layers
 import newnw/resman_cmd
-import newnw/[contentdb, importer]
+import newnw/[contentdb, importer, dbcli]
 
 const AppName = "newnw"
-const AppVersion = "0.4.0"
+const AppVersion = "0.5.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -19,10 +19,18 @@ Usage:
                      [--hak <file>[,<file>...]] [--module <file>]
                      [--dirs <dir>[,<dir>...]] [--erfs <file>[,<file>...]]
                      [--no-sysovr]
-  newnw import --root <dir> [--db <path>] [--force] [--language <lang>]
+  newnw import --root <dir> [--db <path>] [--force|--rebuild] [--language <lang>]
                [--userdir <dir>] [--hak <file>[,<file>...]] [--module <file>]
                [--dirs <dir>[,<dir>...]] [--erfs <file>[,<file>...]]
                [--no-sysovr]
+  newnw query [--db <path>] "<sql>"
+  newnw db info [--db <path>]
+  newnw layers list [--db <path>]
+  newnw layers show <id|key> [--db <path>]
+  newnw layers enable|disable <id|key> [--session <id>] [--db <path>]
+  newnw dump twoda <sheet> [--session <id>] [--db <path>]
+  newnw dump tlk <strref> [--language <lang>] [--db <path>]
+  newnw dump gff <resref> [--kind <kind>] [--session <id>] [--db <path>]
 """
 
 proc usage() =
@@ -106,7 +114,7 @@ proc runImport(args: seq[string]): int =
     of "--erfs": addCsv(haks, takeOption(args, i))
     of "--dirs": addCsv(extraDirs, takeOption(args, i))
     of "--no-sysovr": loadSysOvr = false
-    of "--force": force = true
+    of "--force", "--rebuild": force = true
     else:
       stderr.writeLine("unknown option: " & args[i])
       return 2
@@ -157,6 +165,14 @@ proc main(): int =
     return runResmanStats(args[2 .. ^1])
   if args[0] == "import":
     return runImport(args[1 .. ^1])
+  if args[0] == "query":
+    return runQuery(args[1 .. ^1])
+  if args[0] == "db" and args.len >= 2 and args[1] == "info":
+    return runDbInfo(args[2 .. ^1])
+  if args[0] == "layers":
+    return runLayers(args[1 .. ^1])
+  if args[0] == "dump":
+    return runDump(args[1 .. ^1])
   stderr.writeLine("unknown command; try --help")
   return 2
 

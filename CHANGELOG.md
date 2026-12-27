@@ -1,5 +1,15 @@
 # CHANGELOG — newnw
 
+## 0.5.0 — 2026-12-26
+- M0.5 CLI + query surface (`src/newnw/dbcli.nim`, `formats/cli.md`):
+  `query`, `db info`, `layers list|show|enable|disable`, `dump
+  twoda|tlk|gff`; `import --rebuild` alias; session-effective dump views.
+- Tests (`tests/dbcli_tests.nim`): layer ref resolution, counts, 2DA TSV
+  reconstruction with `****`, disabled-layer exclusion (15/15 total).
+- Verified on base+module DB and TLK DB: schema 1/integrity ok, 100,149
+  resources / 6,787 GFF, v_classes query, 2DA dump matches nwn, TLK strref
+  12336 text, GFF JSON dump, enable/disable session toggle.
+
 ## 0.4.0 — 2026-12-26
 - M0.4 importers (`src/newnw/importer.nim`): `importStack` fills resources,
   `twoda_sheets`/`twoda_cells`, `tlk_strings`, `gff_objects` + typed core
