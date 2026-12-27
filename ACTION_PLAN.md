@@ -55,7 +55,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | Phase | WPs | Done | Gate (see ROADMAP) |
 |---|---:|---:|---|
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
-| M0 — content root | 6 | 5 | full corpus import zero failures; spot checks; PRC8 query |
+| M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 0 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
@@ -91,6 +91,16 @@ Session log:
   list/show/enable/disable`, `dump twoda/tlk/gff`, `import --rebuild`;
   `formats/cli.md`; 15/15 tests; verified on real DBs). Next: M0.6 corpus
   prep + full-corpus import + feature audit (and P0.6 spike).
+- 2026-12-27 S1g — M0.6 (manifest fixed: 10 Windows path cfgs, not 47;
+  65 buildable targets; 61 modules built from 41 projects = 1,505.5 MB,
+  4 source failures missing Mod_StartArea, 10 configs patched; 63 modules
+  imported into `data/db/corpus.sqlite` with 0 errors → 324,022 resources,
+  96,032 GFF, 42,677 TLK; PRC8 gate DB `data/db/prc8.sqlite` 128,494 res /
+  18,905 GFF / 26,431 TLK / 0 errors, 255-class BAB query verified;
+  feature audit `reports/corpus-feature-audit.md`: NUI 50 projects,
+  Get2DAString 63, NWNX refs 55, assets 60,809 mdl/26,136 tga/2,022 wav;
+  `reports/import-report.md`, `reports/m0-gate-prc8.md`). **M0 complete
+  (6/6); progress 11/39 WPs.**
 
 ## 2. Proposed source layout
 

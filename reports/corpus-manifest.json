@@ -7,7 +7,10 @@
       "name": "_nwsync",
       "size_bytes": 83305348,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -20,7 +23,10 @@
       "name": "_shared_tlk",
       "size_bytes": 93883083,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -31,16 +37,24 @@
     },
     {
       "name": "AccursedTower_PRC8",
-      "size_bytes": 146654393,
-      "status": "nasher_project",
+      "size_bytes": 273483194,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "The Accursed Tower [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "The Accursed Tower [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": false,
@@ -48,16 +62,54 @@
     },
     {
       "name": "AHttD_PRC8",
-      "size_bytes": 557174150,
-      "status": "nasher_project",
+      "size_bytes": 791151798,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "chapter0",
+          "file": "A Hunt Through the Dark - Ch 0 [PRC8].mod"
+        },
+        {
+          "name": "chapter1",
+          "file": "A Hunt Through the Dark - Ch 1 [PRC8].mod"
+        },
+        {
+          "name": "chapter2",
+          "file": "A Hunt Through the Dark - Ch 2 [PRC8].mod"
+        },
+        {
+          "name": "chapter3",
+          "file": "A Hunt Through the Dark - Ch 3 [PRC8].mod"
+        },
+        {
+          "name": "chapter4",
+          "file": "A Hunt Through the Dark - Ch 4 [PRC8].mod"
+        },
+        {
+          "name": "chapter5",
+          "file": "A Hunt Through the Dark - Ch 5 [PRC8].mod"
+        },
+        {
+          "name": "chapter6",
+          "file": "A Hunt Through the Dark - Ch 6 [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "A Hunt Through the Dark - Ch 2 [PRC8].mod",
+        "A Hunt Through the Dark - Ch 4 [PRC8].mod",
+        "A Hunt Through the Dark - Ch 5 [PRC8].mod",
+        "A Hunt Through the Dark - Ch 1 [PRC8].mod",
+        "A Hunt Through the Dark - Ch 3 [PRC8].mod",
+        "A Hunt Through the Dark - Ch 6 [PRC8].mod",
+        "A Hunt Through the Dark - Ch 0 [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -65,16 +117,54 @@
     },
     {
       "name": "Aielund_PRC8",
-      "size_bytes": 541683642,
-      "status": "nasher_project",
+      "size_bytes": 939762778,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "act1",
+          "file": "The Aielund Saga Act I - Nature Abhors a Vacuum [PRC8].mod"
+        },
+        {
+          "name": "act2",
+          "file": "The Aielund Saga Act II - Defender of the Crown [PRC8].mod"
+        },
+        {
+          "name": "act3",
+          "file": "The Aielund Saga Act III - Return of the Ironlord [PRC8].mod"
+        },
+        {
+          "name": "act4a",
+          "file": "The Aielund Saga Act IV - The Fall of Aielund Pt1 [PRC8].mod"
+        },
+        {
+          "name": "act4b",
+          "file": "The Aielund Saga Act IV - The Fall of Aielund Pt2 [PRC8].mod"
+        },
+        {
+          "name": "act4c",
+          "file": "The Aielund Saga Act IV - The Fall of Aielund Pt3 [PRC8].mod"
+        },
+        {
+          "name": "act4d",
+          "file": "The Aielund Saga Act IV - Aielund Finale [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "The Aielund Saga Act IV - The Fall of Aielund Pt2 [PRC8].mod",
+        "The Aielund Saga Act I - Nature Abhors a Vacuum [PRC8].mod",
+        "The Aielund Saga Act IV - The Fall of Aielund Pt3 [PRC8].mod",
+        "The Aielund Saga Act III - Return of the Ironlord [PRC8].mod",
+        "The Aielund Saga Act II - Defender of the Crown [PRC8].mod",
+        "The Aielund Saga Act IV - The Fall of Aielund Pt1 [PRC8].mod",
+        "The Aielund Saga Act IV - Aielund Finale [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -82,16 +172,24 @@
     },
     {
       "name": "AL1_SoSEE_PRC8",
-      "size_bytes": 38787363,
-      "status": "nasher_project",
+      "size_bytes": 90354541,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "AL1 - Siege of Shadowdale EE [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "AL1 - Siege of Shadowdale EE [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": false,
@@ -99,16 +197,24 @@
     },
     {
       "name": "AL2_CToTEE_PRC8",
-      "size_bytes": 110243810,
-      "status": "nasher_project",
+      "size_bytes": 214552472,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "AL2 - Crimson Tides of Tethyr EE [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "AL2 - Crimson Tides of Tethyr EE [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": false,
@@ -116,15 +222,21 @@
     },
     {
       "name": "Alangara_PRC8",
-      "size_bytes": 556056778,
+      "size_bytes": 661036357,
       "status": "nasher_project",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "alangara rising [prc8-cep2]",
+          "file": "Alangara Rising [PRC8-CEP2].mod"
+        }
       ],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
       "mod_files": [],
       "hak_files": 0,
       "readme": "README.md",
@@ -135,7 +247,10 @@
       "name": "Amon_PRC8",
       "size_bytes": 588944722,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -146,15 +261,21 @@
     },
     {
       "name": "Ancordia_PRC8",
-      "size_bytes": 335774502,
+      "size_bytes": 374199152,
       "status": "nasher_project",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "ancordia [prc8-cep2]",
+          "file": "Ancordia [PRC8-CEP2].mod"
+        }
       ],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
       "mod_files": [],
       "hak_files": 0,
       "readme": "README.md",
@@ -165,7 +286,10 @@
       "name": "Anphillia_PRC8",
       "size_bytes": 416923085,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -176,15 +300,21 @@
     },
     {
       "name": "AOC_PRC8",
-      "size_bytes": 121010397,
+      "size_bytes": 132135229,
       "status": "nasher_project",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "the arena of champions [prc8-cep3]",
+          "file": "The Arena of Champions [PRC8-CEP3].mod"
+        }
       ],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
       "mod_files": [],
       "hak_files": 0,
       "readme": "README.md",
@@ -195,7 +325,10 @@
       "name": "Aschbourne_PRC8",
       "size_bytes": 393374099,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -206,16 +339,24 @@
     },
     {
       "name": "ATfH_PRC8",
-      "size_bytes": 78719011,
-      "status": "nasher_project",
+      "size_bytes": 142050390,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "A Time For Heroes [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "A Time For Heroes [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -223,16 +364,24 @@
     },
     {
       "name": "AtG_PRC8",
-      "size_bytes": 77806128,
-      "status": "nasher_project",
+      "size_bytes": 137717674,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "G1-3 Against The Giants [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "G1-3 Against The Giants [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -242,7 +391,10 @@
       "name": "Battledale_PRC8",
       "size_bytes": 469115365,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -253,15 +405,21 @@
     },
     {
       "name": "BeyondTheCage",
-      "size_bytes": 4741037136,
+      "size_bytes": 4904614864,
       "status": "nasher_project",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "beyond the cage [prc8]",
+          "file": "Beyond the Cage [PRC8].mod"
+        }
       ],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
       "mod_files": [],
       "hak_files": 0,
       "readme": "README.md",
@@ -270,16 +428,24 @@
     },
     {
       "name": "Bloodright_PRC8",
-      "size_bytes": 256666511,
-      "status": "nasher_project",
+      "size_bytes": 380470730,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Bloodright - The Blood Royal [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Bloodright - The Blood Royal [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -287,16 +453,24 @@
     },
     {
       "name": "DItDotE_PRC8",
-      "size_bytes": 60875181,
-      "status": "nasher_project",
+      "size_bytes": 124625182,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "D1-2 Descent Into the Depths of the Earth [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "D1-2 Descent Into the Depths of the Earth [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -304,16 +478,24 @@
     },
     {
       "name": "DotFC_PRC8",
-      "size_bytes": 86706251,
-      "status": "nasher_project",
+      "size_bytes": 145429817,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "I1 - Dwellers Of The Forbidden City [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "I1 - Dwellers Of The Forbidden City [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -321,16 +503,24 @@
     },
     {
       "name": "EN3_PRC8",
-      "size_bytes": 87832735,
-      "status": "nasher_project",
+      "size_bytes": 160931553,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Endless Nights III [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Endless Nights III [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -340,7 +530,10 @@
       "name": "EN4_PRC8",
       "size_bytes": 330949485,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -351,16 +544,24 @@
     },
     {
       "name": "EN5_PRC8",
-      "size_bytes": 126150122,
-      "status": "nasher_project",
+      "size_bytes": 228150597,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Endless Nights V [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Endless Nights V [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -370,13 +571,19 @@
       "name": "FaerunTimeline_PRC8",
       "size_bytes": 31457646618,
       "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Faerun Timeline [PRC8-CEP3].mod"
+        }
       ],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
       "mod_files": [
         "Faerun Timeline [PRC8-CEP3].mod",
         "_release/probe/probe/probe.mod",
@@ -389,16 +596,24 @@
     },
     {
       "name": "Greyhawk_PRC8",
-      "size_bytes": 560730353,
-      "status": "nasher_project",
+      "size_bytes": 946318682,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "World of Greyhawk [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "World of Greyhawk [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -406,16 +621,24 @@
     },
     {
       "name": "HAT_PRC8",
-      "size_bytes": 89005130,
-      "status": "nasher_project",
+      "size_bytes": 174703206,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Honor Among Thieves [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Honor Among Thieves [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -425,7 +648,10 @@
       "name": "HeroesStone_PRC8",
       "size_bytes": 339336028,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -438,7 +664,10 @@
       "name": "HoS_PRC8",
       "size_bytes": 636451269,
       "status": "built_mod",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [
@@ -451,16 +680,24 @@
     },
     {
       "name": "HoW_PRC8",
-      "size_bytes": 42758110,
-      "status": "nasher_project",
+      "size_bytes": 84071677,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Heart of Winter [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Heart of Winter [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -468,16 +705,24 @@
     },
     {
       "name": "ISoA_PRC8",
-      "size_bytes": 133067852,
-      "status": "nasher_project",
+      "size_bytes": 234077828,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "B1-12 - In Search of Adventure [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "B1-12 - In Search of Adventure [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -487,7 +732,10 @@
       "name": "Lankhmar_PRC8",
       "size_bytes": 599505469,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -500,7 +748,10 @@
       "name": "LoD_PRC8",
       "size_bytes": 210245004,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -511,16 +762,24 @@
     },
     {
       "name": "LordOfTerror_PRC8",
-      "size_bytes": 613965864,
-      "status": "nasher_project",
+      "size_bytes": 787955818,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "The Lord of Terror [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "The Lord of Terror [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -530,13 +789,19 @@
       "name": "LordsOfDarkness_PRC8",
       "size_bytes": 30293628,
       "status": "nasher_project",
+      "has_src": false,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Default Module.mod"
+        }
       ],
+      "buildable": false,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
       "mod_files": [],
       "hak_files": 0,
       "readme": "README.md",
@@ -547,7 +812,10 @@
       "name": "LoT_PRC8",
       "size_bytes": 287422451,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -558,16 +826,24 @@
     },
     {
       "name": "Luremaster_PRC8",
-      "size_bytes": 34905492,
-      "status": "nasher_project",
+      "size_bytes": 75554986,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Trials of the Luremaster [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Trials of the Luremaster [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -577,7 +853,10 @@
       "name": "MMD_PRC8",
       "size_bytes": 1010762061,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -588,16 +867,24 @@
     },
     {
       "name": "MoM_PRC8",
-      "size_bytes": 35651494,
-      "status": "nasher_project",
+      "size_bytes": 68117909,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "EQ2 - Mountain of Mirrors [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "EQ2 - Mountain of Mirrors [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -607,7 +894,10 @@
       "name": "PGCC_PRC8",
       "size_bytes": 38514228,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -618,16 +908,24 @@
     },
     {
       "name": "Pharoah_PRC8",
-      "size_bytes": 144784216,
-      "status": "nasher_project",
+      "size_bytes": 232704877,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Pharaoh SE [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Pharaoh SE [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -637,7 +935,10 @@
       "name": "PoA_PRC8",
       "size_bytes": 1371857671,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -648,16 +949,24 @@
     },
     {
       "name": "PotSC_PRC8",
-      "size_bytes": 147549166,
-      "status": "nasher_project",
+      "size_bytes": 235834366,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Pirates of the Sword Coast [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Pirates of the Sword Coast [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": false,
@@ -667,7 +976,10 @@
       "name": "PRC8",
       "size_bytes": 3158874661,
       "status": "prc8-source",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -680,7 +992,10 @@
       "name": "PRC8 Manual",
       "size_bytes": 54195805,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -693,7 +1008,10 @@
       "name": "prc8-docs",
       "size_bytes": 5301997,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -706,7 +1024,10 @@
       "name": "prc8-npc-usability",
       "size_bytes": 1919255,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -719,7 +1040,10 @@
       "name": "PRC8_Builds",
       "size_bytes": 242434,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -732,7 +1056,10 @@
       "name": "probe",
       "size_bytes": 4096,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -745,7 +1072,10 @@
       "name": "PWE_PRC8",
       "size_bytes": 726763777,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -758,7 +1088,10 @@
       "name": "RATDOG",
       "size_bytes": 3805737783,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -769,16 +1102,24 @@
     },
     {
       "name": "RDG_PRC8",
-      "size_bytes": 48609069,
-      "status": "nasher_project",
+      "size_bytes": 88452381,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Random Dungeon Generator 9f [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Random Dungeon Generator 9f [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -786,16 +1127,24 @@
     },
     {
       "name": "RoT2_PRC8",
-      "size_bytes": 177478822,
-      "status": "nasher_project",
+      "size_bytes": 300267113,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Realms of Trinity II [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Realms of Trinity II [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": false,
@@ -805,7 +1154,10 @@
       "name": "Rune_PRC8",
       "size_bytes": 457372869,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -818,13 +1170,19 @@
       "name": "Shadohaunt_PRC8",
       "size_bytes": 3950330,
       "status": "nasher_project",
+      "has_src": false,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Default Module.mod"
+        }
       ],
+      "buildable": false,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
       "mod_files": [],
       "hak_files": 0,
       "readme": "README.md",
@@ -835,7 +1193,10 @@
       "name": "Shargast_PRC8",
       "size_bytes": 1390012855,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -846,16 +1207,24 @@
     },
     {
       "name": "SJVFX_PRC8",
-      "size_bytes": 15743285,
-      "status": "nasher_project",
+      "size_bytes": 27776048,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Sunjammers VFX Browser [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Sunjammers VFX Browser [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": false,
@@ -863,16 +1232,24 @@
     },
     {
       "name": "SotSL_PRC8",
-      "size_bytes": 51223731,
-      "status": "nasher_project",
+      "size_bytes": 90254073,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "A1-4 Scourge of the Slave Lords [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "A1-4 Scourge of the Slave Lords [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -880,16 +1257,44 @@
     },
     {
       "name": "Swordflight_PRC8",
-      "size_bytes": 634020877,
-      "status": "nasher_project",
+      "size_bytes": 1034534345,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "chapter1",
+          "file": "Swordflight - Ch 1 [PRC8].mod"
+        },
+        {
+          "name": "chapter2",
+          "file": "Swordflight - Ch 2 [PRC8].mod"
+        },
+        {
+          "name": "chapter3",
+          "file": "Swordflight - Ch 3 [PRC8].mod"
+        },
+        {
+          "name": "chapter4",
+          "file": "Swordflight - Ch 4 [PRC8].mod"
+        },
+        {
+          "name": "chapter5",
+          "file": "Swordflight - Ch 5 [PRC8].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Swordflight - Ch 5 [PRC8].mod",
+        "Swordflight - Ch 2 [PRC8].mod",
+        "Swordflight - Ch 4 [PRC8].mod",
+        "Swordflight - Ch 1 [PRC8].mod",
+        "Swordflight - Ch 3 [PRC8].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -897,16 +1302,34 @@
     },
     {
       "name": "TalesOfArterra_PRC8",
-      "size_bytes": 198031872,
-      "status": "nasher_project",
+      "size_bytes": 354584020,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "lost",
+          "file": "ToA - The Lost [PRC8-CEP3].mod"
+        },
+        {
+          "name": "awakening1",
+          "file": "ToA - The Awakening - Ch1 [PRC8-CEP3].mod"
+        },
+        {
+          "name": "awakening2",
+          "file": "ToA - The Awakening - Ch2 [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "ToA - The Awakening - Ch2 [PRC8-CEP3].mod",
+        "ToA - The Lost [PRC8-CEP3].mod",
+        "ToA - The Awakening - Ch1 [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -914,16 +1337,24 @@
     },
     {
       "name": "TenTowns_PRC8",
-      "size_bytes": 77829788,
-      "status": "nasher_project",
+      "size_bytes": 128677817,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Terror in Ten Towns [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Terror in Ten Towns [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -931,16 +1362,24 @@
     },
     {
       "name": "TFoD_PRC8",
-      "size_bytes": 122665801,
-      "status": "nasher_project",
+      "size_bytes": 243863812,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "GK1 - The Fate of Daggerdale [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "GK1 - The Fate of Daggerdale [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -948,16 +1387,24 @@
     },
     {
       "name": "TGoFP_PRC8",
-      "size_bytes": 135328223,
-      "status": "nasher_project",
+      "size_bytes": 246668861,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "The Gates of Firestorm Peak EE [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "The Gates of Firestorm Peak EE [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -965,16 +1412,24 @@
     },
     {
       "name": "TGToI_PRC8",
-      "size_bytes": 382390680,
-      "status": "nasher_project",
+      "size_bytes": 412812236,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "C2 - The Ghost Tower of Inverness [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "C2 - The Ghost Tower of Inverness [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -984,7 +1439,10 @@
       "name": "TheHordeOrcs_PRC8",
       "size_bytes": 67436317,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -997,7 +1455,10 @@
       "name": "TheHordeUndead_PRC8",
       "size_bytes": 72492858,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -1008,16 +1469,24 @@
     },
     {
       "name": "THSoT_PRC8",
-      "size_bytes": 35026990,
-      "status": "nasher_project",
+      "size_bytes": 70559060,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "C1 - The Hidden Shrine of Tamoachan [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "C1 - The Hidden Shrine of Tamoachan [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1025,16 +1494,24 @@
     },
     {
       "name": "ToH_PRC8",
-      "size_bytes": 64681123,
-      "status": "nasher_project",
+      "size_bytes": 128038775,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "S1 - Tomb of Horrors [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "S1 - Tomb of Horrors [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1042,16 +1519,34 @@
     },
     {
       "name": "TorturedHearts_PRC8",
-      "size_bytes": 160463605,
-      "status": "nasher_project",
+      "size_bytes": 269416826,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "Tortured Hearts I [PRC8-CEP3].mod"
+        },
+        {
+          "name": "epilogue1",
+          "file": "Tortured Hearts I - Epilogue 1 [PRC8-CEP3].mod"
+        },
+        {
+          "name": "epilogue2",
+          "file": "Tortured Hearts I - Epilogue 2 [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "Tortured Hearts I [PRC8-CEP3].mod",
+        "Tortured Hearts I - Epilogue 2 [PRC8-CEP3].mod",
+        "Tortured Hearts I - Epilogue 1 [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1059,16 +1554,24 @@
     },
     {
       "name": "TRoTC_PRC8",
-      "size_bytes": 158418498,
-      "status": "nasher_project",
+      "size_bytes": 298055329,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "SKS01 - The Ruins of Tcheou Cherng [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "SKS01 - The Ruins of Tcheou Cherng [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1076,16 +1579,24 @@
     },
     {
       "name": "TSoR_PRC8",
-      "size_bytes": 116224558,
-      "status": "nasher_project",
+      "size_bytes": 183462300,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "The Spires of Ravenloft [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "The Spires of Ravenloft [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1093,16 +1604,24 @@
     },
     {
       "name": "TSSoS_PRC8",
-      "size_bytes": 309322211,
-      "status": "nasher_project",
+      "size_bytes": 517394021,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "U1-3 - The Sinister Secret of Saltmarsh [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "U1-3 - The Sinister Secret of Saltmarsh [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1112,7 +1631,10 @@
       "name": "Underworld 2 [PRC8-CEP3]",
       "size_bytes": 301658892,
       "status": "built_mod",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [
@@ -1127,7 +1649,10 @@
       "name": "UW2_PRC8",
       "size_bytes": 522311566,
       "status": "built_mod",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [
@@ -1140,16 +1665,24 @@
     },
     {
       "name": "Vethboro_PRC8",
-      "size_bytes": 26809377,
-      "status": "nasher_project",
+      "size_bytes": 66542268,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "JHR1 - The Vethboro Dragon [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "JHR1 - The Vethboro Dragon [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1157,16 +1690,24 @@
     },
     {
       "name": "VotD_PRC8",
-      "size_bytes": 73848441,
-      "status": "nasher_project",
+      "size_bytes": 138526620,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "D3 - Vault of the Drow [PRC8-CEP3].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "D3 - Vault of the Drow [PRC8-CEP3].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,
@@ -1176,7 +1717,10 @@
       "name": "WoR_PRC8",
       "size_bytes": 493284583,
       "status": "source_only",
+      "has_src": false,
       "nasher_cfgs": [],
+      "mod_targets": [],
+      "buildable": false,
       "windows_include_paths": false,
       "windows_cfgs": [],
       "mod_files": [],
@@ -1187,16 +1731,24 @@
     },
     {
       "name": "WPM_PRC8",
-      "size_bytes": 61131051,
-      "status": "nasher_project",
+      "size_bytes": 114512969,
+      "status": "built_mod",
+      "has_src": true,
       "nasher_cfgs": [
         "nasher.cfg"
       ],
-      "windows_include_paths": true,
-      "windows_cfgs": [
-        "nasher.cfg"
+      "mod_targets": [
+        {
+          "name": "default",
+          "file": "S2 - White Plume Mountain [PRC8-CEP2].mod"
+        }
       ],
-      "mod_files": [],
+      "buildable": true,
+      "windows_include_paths": false,
+      "windows_cfgs": [],
+      "mod_files": [
+        "S2 - White Plume Mountain [PRC8-CEP2].mod"
+      ],
       "hak_files": 0,
       "readme": "README.md",
       "mentions_cep": true,

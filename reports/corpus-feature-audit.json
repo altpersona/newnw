@@ -1,0 +1,2029 @@
+{
+  "totals": {
+    "projects": 77,
+    "nss_files": 136435,
+    "ncs_files": 44608,
+    "assets": {
+      "mdl": 60809,
+      "tga": 26136,
+      "dds": 6284,
+      "plt": 3378,
+      "wav": 2022,
+      "bmu": 44,
+      "sef": 0
+    },
+    "patterns": {
+      "nui": 94672,
+      "nwnx": 100767,
+      "visual_transform": 186,
+      "json_parse": 942,
+      "hash_string": 0,
+      "get_object_uuid": 2389,
+      "get_2da_string": 12656
+    }
+  },
+  "projects": [
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "_nwsync",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "_shared_tlk",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 2501,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "AccursedTower_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 3352,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 308,
+        "tga": 258,
+        "dds": 44,
+        "plt": 16,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "AHttD_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 14029,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 333
+      },
+      "nui_files": 0,
+      "name": "Aielund_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 908,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 4,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 9
+      },
+      "nui_files": 0,
+      "name": "AL1_SoSEE_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 1185,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 1,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 7
+      },
+      "nui_files": 0,
+      "name": "AL2_CToTEE_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 2674,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3247,
+        "nwnx": 10,
+        "visual_transform": 1,
+        "json_parse": 40,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 562
+      },
+      "nui_files": 24,
+      "name": "Alangara_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 3410,
+      "ncs_files": 3233,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 4844,
+        "nwnx": 5489,
+        "visual_transform": 6,
+        "json_parse": 61,
+        "hash_string": 0,
+        "get_object_uuid": 10,
+        "get_2da_string": 578
+      },
+      "nui_files": 39,
+      "name": "Amon_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 2127,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 5,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 5479,
+        "visual_transform": 0,
+        "json_parse": 1,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 44
+      },
+      "nui_files": 0,
+      "name": "Ancordia_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1503,
+      "ncs_files": 1288,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3202,
+        "nwnx": 6395,
+        "visual_transform": 17,
+        "json_parse": 36,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 571
+      },
+      "nui_files": 25,
+      "name": "Anphillia_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1983,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 13
+      },
+      "nui_files": 0,
+      "name": "AOC_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1504,
+      "ncs_files": 1313,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3247,
+        "nwnx": 5441,
+        "visual_transform": 8,
+        "json_parse": 41,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 670
+      },
+      "nui_files": 24,
+      "name": "Aschbourne_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 964,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 2,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3978,
+        "nwnx": 10,
+        "visual_transform": 3,
+        "json_parse": 43,
+        "hash_string": 0,
+        "get_object_uuid": 65,
+        "get_2da_string": 539
+      },
+      "nui_files": 37,
+      "name": "ATfH_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 609,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "AtG_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 3029,
+      "ncs_files": 2947,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 18
+      },
+      "nui_files": 0,
+      "name": "Battledale_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1884,
+      "ncs_files": 1,
+      "assets": {
+        "mdl": 42600,
+        "tga": 12408,
+        "dds": 2923,
+        "plt": 2335,
+        "wav": 113,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3247,
+        "nwnx": 13,
+        "visual_transform": 1,
+        "json_parse": 40,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 559
+      },
+      "nui_files": 24,
+      "name": "BeyondTheCage",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1932,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 4,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "Bloodright_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1462,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "DItDotE_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 662,
+      "ncs_files": 1,
+      "assets": {
+        "mdl": 4,
+        "tga": 4,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "DotFC_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 968,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 36
+      },
+      "nui_files": 9,
+      "name": "EN3_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1375,
+      "ncs_files": 1260,
+      "assets": {
+        "mdl": 38,
+        "tga": 4,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 694,
+        "nwnx": 5479,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 58,
+        "get_2da_string": 60
+      },
+      "nui_files": 9,
+      "name": "EN4_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1060,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 43
+      },
+      "nui_files": 9,
+      "name": "EN5_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 462,
+      "ncs_files": 27,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 709,
+        "nwnx": 10,
+        "visual_transform": 4,
+        "json_parse": 7,
+        "hash_string": 0,
+        "get_object_uuid": 62,
+        "get_2da_string": 49
+      },
+      "nui_files": 10,
+      "name": "FaerunTimeline_PRC8",
+      "status": "built_mod",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 3157,
+      "ncs_files": 65,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 13,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 154
+      },
+      "nui_files": 9,
+      "name": "Greyhawk_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1574,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 29
+      },
+      "nui_files": 9,
+      "name": "HAT_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 3462,
+      "ncs_files": 3156,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 5416,
+        "visual_transform": 0,
+        "json_parse": 1,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 194
+      },
+      "nui_files": 0,
+      "name": "HeroesStone_PRC8",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 2378,
+      "ncs_files": 2279,
+      "assets": {
+        "mdl": 1395,
+        "tga": 280,
+        "dds": 2,
+        "plt": 0,
+        "wav": 20,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 30
+      },
+      "nui_files": 0,
+      "name": "HoS_PRC8",
+      "status": "built_mod",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 710,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "HoW_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1099,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 33
+      },
+      "nui_files": 9,
+      "name": "ISoA_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 4118,
+      "ncs_files": 4108,
+      "assets": {
+        "mdl": 571,
+        "tga": 4,
+        "dds": 0,
+        "plt": 313,
+        "wav": 0,
+        "bmu": 16,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "Lankhmar_PRC8",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 1106,
+      "ncs_files": 1034,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3247,
+        "nwnx": 3,
+        "visual_transform": 1,
+        "json_parse": 40,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 523
+      },
+      "nui_files": 24,
+      "name": "LoD_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 2750,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 1618,
+        "tga": 977,
+        "dds": 192,
+        "plt": 28,
+        "wav": 519,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3907,
+        "nwnx": 11,
+        "visual_transform": 3,
+        "json_parse": 38,
+        "hash_string": 0,
+        "get_object_uuid": 66,
+        "get_2da_string": 516
+      },
+      "nui_files": 37,
+      "name": "LordOfTerror_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "LordsOfDarkness_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1418,
+      "ncs_files": 1305,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3247,
+        "nwnx": 11608,
+        "visual_transform": 7,
+        "json_parse": 40,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 555
+      },
+      "nui_files": 24,
+      "name": "LoT_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 629,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 30
+      },
+      "nui_files": 9,
+      "name": "Luremaster_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1355,
+      "ncs_files": 1226,
+      "assets": {
+        "mdl": 5882,
+        "tga": 4869,
+        "dds": 319,
+        "plt": 4,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 4855,
+        "nwnx": 5479,
+        "visual_transform": 4,
+        "json_parse": 60,
+        "hash_string": 0,
+        "get_object_uuid": 11,
+        "get_2da_string": 566
+      },
+      "nui_files": 42,
+      "name": "MMD_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1013,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 29
+      },
+      "nui_files": 9,
+      "name": "MoM_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1055,
+      "ncs_files": 1023,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 44
+      },
+      "nui_files": 0,
+      "name": "PGCC_PRC8",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 952,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 50
+      },
+      "nui_files": 9,
+      "name": "Pharoah_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 3376,
+      "ncs_files": 3174,
+      "assets": {
+        "mdl": 240,
+        "tga": 380,
+        "dds": 158,
+        "plt": 0,
+        "wav": 15,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3254,
+        "nwnx": 6340,
+        "visual_transform": 3,
+        "json_parse": 41,
+        "hash_string": 0,
+        "get_object_uuid": 9,
+        "get_2da_string": 559
+      },
+      "nui_files": 25,
+      "name": "PoA_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1664,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 15
+      },
+      "nui_files": 0,
+      "name": "PotSC_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 5486,
+      "ncs_files": 1,
+      "assets": {
+        "mdl": 1759,
+        "tga": 3584,
+        "dds": 60,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3570,
+        "nwnx": 5679,
+        "visual_transform": 24,
+        "json_parse": 7,
+        "hash_string": 0,
+        "get_object_uuid": 81,
+        "get_2da_string": 129
+      },
+      "nui_files": 64,
+      "name": "PRC8",
+      "status": "prc8-source",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "PRC8 Manual",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "prc8-docs",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 4,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "prc8-npc-usability",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "PRC8_Builds",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "probe",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 3887,
+      "ncs_files": 3713,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3247,
+        "nwnx": 5467,
+        "visual_transform": 1,
+        "json_parse": 41,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 545
+      },
+      "nui_files": 24,
+      "name": "PWE_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 2103,
+      "ncs_files": 1934,
+      "assets": {
+        "mdl": 6310,
+        "tga": 3248,
+        "dds": 2465,
+        "plt": 682,
+        "wav": 1355,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 4839,
+        "nwnx": 5516,
+        "visual_transform": 28,
+        "json_parse": 56,
+        "hash_string": 0,
+        "get_object_uuid": 71,
+        "get_2da_string": 548
+      },
+      "nui_files": 42,
+      "name": "RATDOG",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 532,
+      "ncs_files": 1,
+      "assets": {
+        "mdl": 0,
+        "tga": 2,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3923,
+        "nwnx": 10,
+        "visual_transform": 3,
+        "json_parse": 38,
+        "hash_string": 0,
+        "get_object_uuid": 65,
+        "get_2da_string": 524
+      },
+      "nui_files": 36,
+      "name": "RDG_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1645,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 2,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 4704,
+        "nwnx": 10,
+        "visual_transform": 3,
+        "json_parse": 65,
+        "hash_string": 0,
+        "get_object_uuid": 78,
+        "get_2da_string": 541
+      },
+      "nui_files": 42,
+      "name": "RoT2_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 2590,
+      "ncs_files": 2482,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 3,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 34
+      },
+      "nui_files": 0,
+      "name": "Rune_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "Shadohaunt_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 4248,
+      "ncs_files": 3994,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 20350,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 125
+      },
+      "nui_files": 0,
+      "name": "Shargast_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 260,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 34
+      },
+      "nui_files": 9,
+      "name": "SJVFX_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 483,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "SotSL_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 6967,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 5
+      },
+      "nui_files": 0,
+      "name": "Swordflight_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 3409,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "TalesOfArterra_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 702,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 14,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 29
+      },
+      "nui_files": 9,
+      "name": "TenTowns_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 2128,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 2,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 29
+      },
+      "nui_files": 9,
+      "name": "TFoD_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1093,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "TGoFP_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 633,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "TGToI_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 478,
+      "ncs_files": 456,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3257,
+        "nwnx": 360,
+        "visual_transform": 1,
+        "json_parse": 40,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 510
+      },
+      "nui_files": 26,
+      "name": "TheHordeOrcs_PRC8",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 475,
+      "ncs_files": 452,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3300,
+        "nwnx": 165,
+        "visual_transform": 1,
+        "json_parse": 40,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 511
+      },
+      "nui_files": 28,
+      "name": "TheHordeUndead_PRC8",
+      "status": "source_only",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 630,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "THSoT_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 972,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 30
+      },
+      "nui_files": 9,
+      "name": "ToH_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 3156,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 31
+      },
+      "nui_files": 9,
+      "name": "TorturedHearts_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 2654,
+      "ncs_files": 17,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 3,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 45
+      },
+      "nui_files": 9,
+      "name": "TRoTC_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 878,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 66,
+        "tga": 89,
+        "dds": 119,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 29
+      },
+      "nui_files": 9,
+      "name": "TSoR_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 2503,
+      "ncs_files": 7,
+      "assets": {
+        "mdl": 18,
+        "tga": 23,
+        "dds": 2,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 13,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 122
+      },
+      "nui_files": 9,
+      "name": "TSSoS_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 0,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 0,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "Underworld 2 [PRC8-CEP3]",
+      "status": "built_mod",
+      "mentions_cep": false
+    },
+    {
+      "nss_files": 2513,
+      "ncs_files": 2359,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3192,
+        "nwnx": 5488,
+        "visual_transform": 1,
+        "json_parse": 36,
+        "hash_string": 0,
+        "get_object_uuid": 4,
+        "get_2da_string": 542
+      },
+      "nui_files": 23,
+      "name": "UW2_PRC8",
+      "status": "built_mod",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 762,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "Vethboro_PRC8",
+      "status": "built_mod",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 951,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 2,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 3978,
+        "nwnx": 10,
+        "visual_transform": 3,
+        "json_parse": 43,
+        "hash_string": 0,
+        "get_object_uuid": 65,
+        "get_2da_string": 539
+      },
+      "nui_files": 37,
+      "name": "VotD_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1805,
+      "ncs_files": 1752,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 0,
+        "nwnx": 240,
+        "visual_transform": 0,
+        "json_parse": 0,
+        "hash_string": 0,
+        "get_object_uuid": 0,
+        "get_2da_string": 0
+      },
+      "nui_files": 0,
+      "name": "WoR_PRC8",
+      "status": "source_only",
+      "mentions_cep": true
+    },
+    {
+      "nss_files": 1089,
+      "ncs_files": 0,
+      "assets": {
+        "mdl": 0,
+        "tga": 0,
+        "dds": 0,
+        "plt": 0,
+        "wav": 0,
+        "bmu": 0,
+        "sef": 0
+      },
+      "patterns": {
+        "nui": 678,
+        "nwnx": 10,
+        "visual_transform": 2,
+        "json_parse": 3,
+        "hash_string": 0,
+        "get_object_uuid": 61,
+        "get_2da_string": 28
+      },
+      "nui_files": 9,
+      "name": "WPM_PRC8",
+      "status": "nasher_project",
+      "mentions_cep": true
+    }
+  ]
+}

@@ -1,5 +1,25 @@
 # CHANGELOG — newnw
 
+## 0.6.0 — 2026-12-27
+- M0.6 corpus prep + full-corpus import + feature audit; **M0 complete**.
+- Fixed manifest Windows-path regex (URLs were counted; real count 10 cfg
+  files, not 47); manifest adds `has_src`, `mod_targets`, `buildable`.
+- `tools/corpus/build_modules.py` → `reports/corpus-build.json`: 61 modules
+  built from 41 projects (1,505.5 MB), 10 nasher.cfg Windows include paths
+  patched to the local PRC8 include dir, 4 source failures (missing
+  `Mod_StartArea`: Alangara, Ancordia, AOC, BeyondTheCage).
+- `tools/corpus/import_corpus.py` → `reports/corpus-import.json`:
+  63 modules imported (61 built + HoS_PRC8 + Underworld 2), 0 failures,
+  0 resource errors. `data/db/corpus.sqlite`: 324,022 resources, 96,032 GFF
+  objects, 42,677 TLK strings, 601 2DA sheets (base), integrity ok.
+- PRC8 fixture gate DB `data/db/prc8.sqlite`: 128,494 resources, 18,905 GFF,
+  26,431 TLK strings, 0 errors; 255 classes (matches `nwn`), Hexblade
+  hit die 10 / BAB 1..6 from `v_classes_bab` (`reports/m0-gate-prc8.md`).
+- `tools/corpus/feature_audit.py` → `reports/corpus-feature-audit.{md,json}`:
+  136,435 nss; NUI in 50 projects (94,672 refs), NWNX_* 55, Get2DAString 63;
+  corpus assets 60,809 mdl / 26,136 tga / 6,284 dds / 3,378 plt / 2,022 wav /
+  44 bmu. Findings in `reports/import-report.md`.
+
 ## 0.5.0 — 2026-12-26
 - M0.5 CLI + query surface (`src/newnw/dbcli.nim`, `formats/cli.md`):
   `query`, `db info`, `layers list|show|enable|disable`, `dump
@@ -59,7 +79,8 @@
 - Tests: `tests/all.nim` (synthetic resman fixture + `data/base` parity).
 - Tools: `tools/corpus/manifest.py` → `reports/corpus-manifest.json`
   (77 corpus dirs classified: 4 built_mod, 46 nasher_project, 26 source_only,
-  1 prc8-source; 47 Windows include paths; 57 READMEs mention CEP).
+  1 prc8-source; 10 Windows include paths — earlier count of 47 was a regex
+  false-positive on URLs, fixed in 0.6.0; 57 READMEs mention CEP).
 - Reports: `reports/fixture-check.md` — `PRC8_Tester.mod` deps verified
   (10 PRC8 haks + `prc8_consortium.tlk` present in local EE user data).
 - `tools/corpus/prc8_artifacts.py` → `reports/prc8-artifacts.json`: 11/11

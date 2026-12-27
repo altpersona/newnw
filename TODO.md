@@ -22,22 +22,27 @@ Execution plan: ACTION_PLAN.md.
   P0.4 asset census (`reports/asset-census.md`); P0.5 oracle spec + pinned
   image + smoke prototype (`formats/oracle-log.md`, `tools/oracle/`).
 
-## Next build items (P0 remaining → M0)
+## Next build items (M0 complete; M1 + P0.6 next)
+M0 is done (6/6): content pipeline, DB schema/importers, CLI/query surface,
+corpus prep/import, feature audit (2026-12-27; `reports/import-report.md`,
+`reports/m0-gate-prc8.md`).
+
 1. **P0.6 legacy protocol spike** (fixed session budget, parallel):
    handshake/login/enter/move/chat/dialog against local stock nwserver;
    query legacy listing; go/no-go for M3.5.
 2. **Full EE data set** for V0 audio/VFX: local GOG archive is inconsistent
    (key/bif mismatch); get/refresh a consistent EE data tree (Steam
    8193.37.17 or repaired GOG) — P0.4 finding, blocks V0 only.
-3. **M0.2 resman stack v1** — done 0.2.0: layers, priority tests,
-   signatures/dates (`formats/resman.md`); engine-verify layer order at M0
-   gate.
-4. **M0.3 content DB schema v0** — done 0.3.0 (`formats/content-db.md`).
-5. **M0.4 importers** — done 0.4.0 (`newnw import`; GFF/2DA/TLK + module
-   pipeline; `reports/import-check-2026-12-26.md`).
-6. **M0.5 CLI + query surface** — done 0.5.0 (`formats/cli.md`:
-   query/db info/layers/dump).
-7. **M0.6 corpus prep + full-corpus import + feature audit** (remaining M0).
+3. **M1 NCS executor + oracle**: start from `../nwn` asm/disassembler;
+   M1.1 bytecode loader/decode, M1.2 VM core, M1.3 native surface v1 + builtin
+   miner, M1.4 oracle harness (`formats/oracle-log.md`), M1.5 fixture
+   assertions (`PRC8_Tester`).
+4. **M1 priorities from feature audit**: 2DA lookup natives (Get2DAString in
+   63 projects), NWNX_* call handling (55 projects), EE builtins (NUI 50
+   projects, GetObjectUUID, JsonParse, VisualTransform).
+5. **Corpus issues to revisit**: 4 projects fail pack (missing Mod_StartArea:
+   Alangara, Ancordia, AOC, BeyondTheCage), 2 nasher projects lack src
+   (LordsOfDarkness, Shadohaunt), 26 source_only dirs.
 
 ## Later
 - M1 NCS executor design — start from `../nwn` asm/disassembler semantics.

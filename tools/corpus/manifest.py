@@ -17,8 +17,32 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-WINPATH = re.compile(r"[A-Za-z]:[\\/]")
+WINPATH = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/](?!/)")
 CEP_HINT = re.compile(r"\bCEP\b|CEP[0-9]|cep[0-9]", re.IGNORECASE)
+
+
+def parse_targets(cfg_path: Path):
+    """Parse [target] blocks: returns list of {name, file}."""
+    targets = []
+    cur = None
+    try:
+        lines = cfg_path.read_text(errors="replace").splitlines()
+    except OSError:
+        return targets
+    for line in lines:
+        s = line.strip()
+        if s.lower() == "[target]":
+            if cur: targets.append(cur)
+            cur = {}
+            continue
+        if cur is not None and "=" in s and not s.startswith((";", "#")):
+            k, v = s.split("=", 1)
+            k = k.strip().lower()
+            v = v.strip().strip('"')
+            if k in ("name", "file"):
+                cur[k] = v
+    if cur: targets.append(cur)
+    return targets
 
 
 def dir_size_bytes(path: Path) -> int:
@@ -42,11 +66,13 @@ def dir_size_bytes(path: Path) -> int:
 def scan_project(project: Path) -> dict:
     nasher_cfgs = []
     windows_paths = []
+    mod_targets = []
     mod_files = []
     hak_files = 0
     readme = None
     mentions_cep = False
     has_license = False
+    has_src = (project / "src").is_dir()
 
     for root, dirs, files in os.walk(project):
         rel_root = Path(root).relative_to(project)
@@ -68,6 +94,10 @@ def scan_project(project: Path) -> dict:
                         windows_paths.append(rel)
                 except OSError:
                     pass
+                if str(rel) == "nasher.cfg":
+                    for t in parse_targets(p):
+                        if t.get("file", "").lower().endswith(".mod"):
+                            mod_targets.append(t)
             elif lf.endswith(".mod"):
                 mod_files.append(rel)
             elif lf.endswith(".hak"):
@@ -95,7 +125,10 @@ def scan_project(project: Path) -> dict:
         "name": project.name,
         "size_bytes": dir_size_bytes(project),
         "status": status,
+        "has_src": has_src,
         "nasher_cfgs": nasher_cfgs,
+        "mod_targets": mod_targets,
+        "buildable": bool(nasher_cfgs) and has_src and bool(mod_targets),
         "windows_include_paths": bool(windows_paths),
         "windows_cfgs": windows_paths,
         "mod_files": mod_files,
@@ -138,6 +171,7 @@ def main() -> int:
     print(f"projects: {len(projects)}")
     for k in sorted(counts):
         print(f"  {k}: {counts[k]}")
+    print(f"buildable (src + mod target): {sum(1 for p in projects if p['buildable'])}")
     print(f"windows_include_paths: {sum(1 for p in projects if p['windows_include_paths'])}")
     print(f"mentions_cep: {sum(1 for p in projects if p['mentions_cep'])}")
     print(f"wrote {out}")
