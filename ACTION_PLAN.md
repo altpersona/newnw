@@ -56,7 +56,7 @@ Scored at session close. A phase is complete when its gate check passes.
 |---|---:|---:|---|
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
-| M1 — NCS VM + oracle | 5 | 3 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
+| M1 — NCS VM + oracle | 5 | 4 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
@@ -115,6 +115,10 @@ Session log:
   49,181 ncs incl PRC8 haks, 0 failures, 14.77M calls, 975 distinct, top
   GetHasFeat/GetLevelByClass/IntToString/GetLocalInt; 33/33 tests.
   **Progress 14/39 WPs.**)
+- 2026-12-27 S2d — M1.4 (oracle harness: `oracle.nim` normalize/annotations/
+  LCS diff, `runner.nim`, CLI `script run` + `verify`; clean/mismatch/
+  annotation verified on synthetic logs and real oracle smoke log; 37/37
+  tests; `formats/oracle-log.md` updated. **Progress 15/39 WPs.**)
 
 ## 2. Proposed source layout
 

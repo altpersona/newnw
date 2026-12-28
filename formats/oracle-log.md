@@ -62,6 +62,31 @@ the same lines a second time / with shell noise and are ignored.
   file (`tests/corpus/<fixture>/annotations.jsonl`, format defined with M1
   harness: expected side, seq/regex, reason).
 
+## Harness (M1.4)
+
+- Newnw side: `newnw script run <file.ncs> [--jsonl] [--module-name N]
+  [--module-tag T] [--area-name N] [--area-tag T]` runs an NCS image in the
+  VM with V1 natives and default module + area objects, emitting captured
+  log events (`ctx.logs`) as lines or `{"seq","event"}` JSONL.
+- Normalization (`src/newnw/oracle.nim`, mirrors `tools/oracle/normalize.py`):
+  oracle side keeps only NWNX_ServerLogRedirector lines, strips the prefix,
+  drops headers (`Messages for:`, date lines, dashes) and load-time noise,
+  collapses consecutive duplicates; newnw side strips surrounding whitespace
+  and drops empty lines (`normalizeEvents`).
+- Diff: `newnw verify --ncs <file.ncs> --oracle-log <path>
+  [--annotations <path>] [module/area options]` prints oracle/newnw event
+  counts, `status: clean|DIFF`, and an LCS report (`- oracle:` / `+ newnw:`);
+  exit 0 clean, 1 diff, 2 usage. `newnw script run --jsonl` gives the same
+  events as JSONL for tooling.
+- Annotation file: JSONL, one object per tolerated event:
+  `{"contains": "<substring>", "side": "oracle|newnw|both", "reason": "..."}`.
+  Matching events are dropped from that side before the diff (e.g. float
+  formatting differences while parity work is pending).
+- Verified 2026-12-27: synthetic clean match → exit 0; missing-event mismatch
+  → `status: DIFF` exit 1; same mismatch + annotations → clean exit 0; real
+  captured oracle smoke log vs a toy script shows expected startup-event
+  diff (4 oracle events vs 4 newnw print events). 37/37 tests total.
+
 ## Prototype result (2026-12-26)
 
 - Container booted build 8193.37-17, loaded `PRC8_Tester` with the 10 PRC8

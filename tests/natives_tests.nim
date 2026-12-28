@@ -1,4 +1,4 @@
-import std/[unittest, strutils]
+import std/unittest
 
 import neverwinter/nwscript/nwasm
 import newnw/[ncs, nwvm, natives]

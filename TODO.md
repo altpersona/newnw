@@ -33,12 +33,11 @@ corpus prep/import, feature audit (2026-12-27; `reports/import-report.md`,
 2. **Full EE data set** for V0 audio/VFX: local GOG archive is inconsistent
    (key/bif mismatch); get/refresh a consistent EE data tree (Steam
    8193.37.17 or repaired GOG) — P0.4 finding, blocks V0 only.
-3. **M1 NCS executor + oracle**: M1.1 loader/decode + M1.2 VM core +
-   M1.3 native surface v1 + builtin miner done (`src/newnw/{ncs,nwvm,natives}.nim`,
-   `reports/builtin-frequency.csv`). Next: **M1.4 oracle harness**
-   (`formats/oracle-log.md`: dual-run wrapper + normalized diff, `newnw
-   verify`), **M1.5 fixture assertions** (`PRC8_Tester` OnModuleLoad chain),
-   and grow natives on demand from the miner ranking.
+3. **M1 NCS executor + oracle**: M1.1–M1.4 done (loader/decode, VM core,
+   native surface v1 + miner, oracle harness + `newnw verify`). Next:
+   **M1.5 fixture assertions** — extract fixture scripts from
+   `PRC8_Tester.mod`, run its OnModuleLoad chain incl. one real PRC8 script,
+   build assertion events + oracle run, clean diff on covered events.
 4. **M1 priorities from feature audit**: 2DA lookup natives (Get2DAString in
    63 projects), NWNX_* call handling (55 projects), EE builtins (NUI 50
    projects, GetObjectUUID, JsonParse, VisualTransform).

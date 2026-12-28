@@ -1,5 +1,18 @@
 # CHANGELOG — newnw
 
+## 0.10.0 — 2026-12-27
+- M1.4 oracle harness: `src/newnw/oracle.nim` (NWNX redirector log
+  normalization mirroring normalize.py, JSONL annotations
+  `{contains,side,reason}`, LCS event diff), `src/newnw/runner.nim`
+  (`runNcs*` with default module/area + V1 natives, `eventsJsonl`).
+- CLI: `newnw script run <file.ncs> [--jsonl]` and
+  `newnw verify --ncs <file.ncs> --oracle-log <path> [--annotations <path>]`
+  (status clean/DIFF, exit 0/1/2).
+- Verified: synthetic clean verifies exit 0; mismatch reports `- oracle:`/
+  `+ newnw:` and exit 1; annotations filter tolerated diffs; normalized
+  real oracle smoke log diff shown. Tests (`tests/oracle_tests.nim`):
+  normalization, annotations, diff, runner end-to-end. 37/37 total.
+
 ## 0.9.0 — 2026-12-27
 - M1.3 native surface v1 (`src/newnw/natives.nim`): `EngineCtx` object
   registry (module/area/creature/placeable/door/trigger/waypoint/item),

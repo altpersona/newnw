@@ -3,7 +3,7 @@
 ## Builtin IDs/arg counts are from nwscript.nss (base 8193.37-17) and the
 ## mined corpus (reports/builtin-frequency.csv).
 
-import std/[tables, strutils, options, sequtils]
+import std/[tables, strutils]
 
 import newnw/[ncs, nwvm]
 
