@@ -9,7 +9,7 @@ import newnw/[oracle, runner]
 import newnw/fixture
 
 const AppName = "newnw"
-const AppVersion = "0.11.1"
+const AppVersion = "0.12.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -39,7 +39,7 @@ Usage:
                [--module-name N] [--module-tag T] [--area-name N] [--area-tag T]
   newnw fixture run --assertions <json> [--root data/base] [--hak-dir <dir>]
                     [--module <path>] [--entry <script>] [--two-da-db <path>]
-                    [--oracle-log <path>] [--jsonl]
+                    [--oracle-log <path>] [--rounds N] [--jsonl]
 """
 
 proc usage() =
@@ -300,9 +300,14 @@ proc runFixtureCmd(args: seq[string]): int =
   var twoDaDb = "data/db/prc8.sqlite"
   var oracleLog = ""
   var jsonl = false
+  var rounds = 0
   var i = 1
   while i < args.len:
     case args[i]
+    of "--rounds":
+      inc i
+      if i < args.len: rounds = parseInt(args[i])
+      else: return 2
     of "--assertions":
       inc i
       if i < args.len: assertionsPath = args[i]
@@ -367,7 +372,7 @@ proc runFixtureCmd(args: seq[string]): int =
     return 1
   try:
     let run = runModuleFixture(root, haks, moduleFile, entry,
-                               "PRC8 Tester", twoDaDb)
+                               "PRC8 Tester", twoDaDb, rounds)
     if jsonl:
       stdout.write(eventsJsonl(run.events))
     else:

@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 1 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -125,6 +125,20 @@ Session log:
   `PersonalSwitch Running`; oracle covered diff 1=1 clean exit 0; next
   missing native DelayCommand #7; 38/38 tests). **M1 complete (5/5);
   progress 16/39 WPs (~41%).**
+- 2026-12-28 S2f (ocgo, adopted segment #1's uncommitted M2.1 tree) — M2.1
+  world/time foundation: `world.nim` (game clock + calendar/dawn/dusk/rate
+  from `module.ifo`, 6 s rounds, deterministic event loop: delayed commands
+  → action queues → heartbeats at each event timestamp, burst guard, sim
+  clock injected into VM/objects, module + area load), natives for clock/time,
+  DelayCommand #7, AssignCommand #6, ActionDoCommand #294, commandability,
+  area residency/tag indexes, GetFirst/NextObjectInArea, GetObjectByTag;
+  VM action fix: STORE_STATE no longer pushes; actions travel in VM state and
+  are consumed by nkAction native params (verified against official compiler
+  bytecode `tests/fixtures/compiler_actions.ncs`); fixture runner loads
+  module + `--rounds N`; `formats/world.md`; `tests/world_tests.nim`;
+  PRC8_Tester loads 21 areas / 2 round ticks (next unimplemented on that path:
+  1151, 513, 197, 599, missing scripts mod_events/hd_o0_heartbeat);
+  59/59 tests. **Progress 17/39 WPs (~44%).** Next: M2.2 characters/classes.
 
 ## 2. Proposed source layout
 

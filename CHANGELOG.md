@@ -1,5 +1,27 @@
 # CHANGELOG — newnw
 
+## 0.12.0 — 2026-12-28
+- M2.1 world/time foundation: `src/newnw/world.nim` (game clock with
+  module.ifo calendar/dawn/dusk/rate, rounds of 6 s, deterministic event loop
+  with delayed commands, per-object action queues and heartbeats, sim clock
+  injected into VM and object model, module/area load from `module.ifo`),
+  world object model additions in `natives.nim` (area residency and tag
+  indexes, destroy/move, commandable action queues, area iteration,
+  GetFirst/NextObjectInArea, GetObjectByTag fix, invalid-object raw fix),
+  clock/time natives (SetCalendar/SetTime/GetTime*/GetIsDay/Night/Dawn/Dusk)
+  and DelayCommand (#7), AssignCommand (#6), ActionDoCommand (#294),
+  Set/GetCommandable (#162/#163).
+- VM actions now match the official compiler: `STORE_STATE` does not push a
+  value on the stack; it saves the action frame in the VM and the native
+  with an `nkAction` parameter consumes it (`compile-time` action params
+  "aren't stored on the stack"). Nested `ActionDoCommand(DelayCommand(...))`
+  and capture-time locals verified against official-compiler bytecode
+  (`tests/fixtures/compiler_actions.ncs`).
+- Fixture runner loads the module and advances `--rounds N`; real PRC8_Tester
+  module loads 21 areas and ticks two rounds. `formats/world.md` documents
+  the newnw-defined event-loop order. Tests: `tests/world_tests.nim`
+  (59/59 total).
+
 ## 0.11.1 — 2026-12-28
 - Ported cyber_game scripted-session scheduling to `Tools/`:
   `session_chain.sh`, `session_due.sh`, `session_run.sh`, `session_stop.sh`,

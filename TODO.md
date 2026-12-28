@@ -22,7 +22,7 @@ open decisions). Execution plan: ACTION_PLAN.md.
   assertions (`newnw fixture run`, covered event clean against oracle smoke).
 
 ## Open work packages
-- [ ] **M2.1 World/time foundation**: world object model, area residency,
+- [x] **M2.1 World/time foundation**: world object model, area residency,
   clock/rounds/heartbeat, event loop; engine clock injected into VM; tests.
 - [ ] **M2.2 Characters/classes**: abilities, races, classes as data (PRC8
   native, no caps), levels, skills/feats, spells/powers.
@@ -41,8 +41,9 @@ open decisions). Execution plan: ACTION_PLAN.md.
 - [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,
   XP totals with annotated tolerance; PRC8 class levels 1→20.
 - [ ] **Grow natives on demand** from `reports/builtin-frequency.csv` and
-  fixture chain stops (next: DelayCommand #7, Get2DAString #710 wired to
-  content DB, event/module scripts).
+  fixture chain stops (DelayCommand #7 and Get2DAString #710 wired; next
+  from PRC8_Tester round ticks: #1151, #513, #197, #599; scripts
+  mod_events, hd_o0_heartbeat missing).
 - [ ] **P0.6 legacy protocol spike** (fixed session budget, parallel):
   handshake/login/enter/move/chat/dialog against local stock nwserver; query
   legacy listing; go/no-go for M3.5.

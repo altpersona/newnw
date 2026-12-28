@@ -20,10 +20,12 @@ type
 proc execScript*(host: ScriptHost, name: string, targetRaw: uint32)
 
 proc newScriptHost*(resolver: proc (name: string): Option[string],
-                    moduleName = "Module", moduleTag = "module"): ScriptHost =
+                    moduleName = "Module", moduleTag = "module",
+                    withPlaceholderArea = true): ScriptHost =
   let ctx = newEngineCtx()
   discard ctx.addObject(okModule, moduleTag, moduleName, "module")
-  discard ctx.addObject(okArea, "area", "Area", "area")
+  if withPlaceholderArea:
+    discard ctx.addObject(okArea, "area", "Area", "area")
   let vm = newVm()
   installV1Natives(vm, ctx)
   let host = ScriptHost(ctx: ctx, vm: vm, resolver: resolver, errors: @[],
@@ -112,6 +114,25 @@ proc execScript*(host: ScriptHost, name: string, targetRaw: uint32) =
   finally:
     dec host.depth
     host.ctx.events = saved
+
+proc runNamed*(host: ScriptHost, name: string): bool =
+  ## Runs a script by resref as a fresh script run under the current event
+  ## context. False when the script does not exist.
+  let bytesOpt = host.resolver(name.toLowerAscii)
+  if bytesOpt.isNone:
+    host.errors.add("script not found: " & name)
+    return false
+  discard host.runBytes(bytesOpt.get(), name)
+  result = true
+
+proc runAction*(host: ScriptHost, a: VmAction): VmValue =
+  ## Runs a captured action (delayed or assigned) on its frame snapshot.
+  try:
+    result = executeAction(host.vm, a)
+  except VmError as e:
+    host.errors.add("action@" & $a.entryOffset & ": " & e.msg)
+    host.stoppedAt = "action@" & $a.entryOffset
+    result = vmInt(0)
 
 proc runEntry*(host: ScriptHost, scriptName: string,
                selfId: uint32 = 0): VmValue =

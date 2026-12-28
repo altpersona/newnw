@@ -6,7 +6,7 @@ import std/[os, options, strutils, json]
 import db_connector/db_sqlite
 
 import neverwinter/[resman, resref]
-import newnw/[layers, contentdb, host]
+import newnw/[layers, contentdb, host, natives, world]
 
 const Prc8HakNames* = [
   "prc8_2das", "prc8_scripts", "prc8_nsb", "prc8_spells",
@@ -24,6 +24,7 @@ type
 
   FixtureRun* = object
     host*: ScriptHost
+    world*: World
     events*: seq[string]
     errors*: seq[string]
     stoppedAt*: string
@@ -56,11 +57,14 @@ proc scriptResolver*(rm: ResMan): proc (name: string): Option[string] =
 
 proc runModuleFixture*(root: string, haks: seq[string], moduleFile,
                        entryScript: string, moduleName = "PRC8 Tester",
-                       twoDaDb = ""): FixtureRun =
+                       twoDaDb = "", rounds = 0): FixtureRun =
+  ## Loads the module (module.ifo + areas) into a world, runs the entry
+  ## script chain on the module, then advances `rounds` whole rounds.
   let stack = buildDefaultStack(root, language = "en", userDir = "",
                                 haks = haks, moduleFile = moduleFile)
   let resolver = scriptResolver(stack.rm)
-  let host = newScriptHost(resolver, moduleName)
+  let world = newWorld(resolver, moduleName = moduleName)
+  let host = world.host
   var db: DbConn
   var haveDb = false
   if twoDaDb.len > 0 and fileExists(twoDaDb):
@@ -74,8 +78,10 @@ proc runModuleFixture*(root: string, haks: seq[string], moduleFile,
           AND lower(c.col) = lower(?) AND c.row_idx = ?""",
         sheet.toLowerAscii, col, row)
   try:
+    discard loadModule(world, resourceResolver(stack.rm))
     discard host.runEntry(entryScript, host.ctx.moduleId)
+    for i in 0 ..< rounds: world.advance(RoundMs)
   finally:
     if haveDb: closeContentDb(db)
-  FixtureRun(host: host, events: host.ctx.logs, errors: host.errors,
-             stoppedAt: host.stoppedAt)
+  FixtureRun(host: host, world: world, events: host.ctx.logs,
+             errors: host.errors, stoppedAt: host.stoppedAt)

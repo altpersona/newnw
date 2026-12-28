@@ -14,6 +14,8 @@ const
   ObjInvalidRaw2* = 0x7F000000'u32
   ObjInvalidRaw3* = 0xFFFFFFFF'u32
 
+const RoundMs* = 6_000'i64   # one combat round = 6 s = heartbeat interval
+
 type
   ObjKind* = enum
     okInvalid, okModule, okArea, okCreature, okPlaceable, okDoor, okTrigger,
@@ -27,6 +29,10 @@ type
     resref*: string
     areaId*: uint32
     isPC*: bool
+    commandable*: bool       # action stack accepts AssignCommand
+    onHeartbeat*: string     # script resref run once per round
+    queue*: seq[VmValue]     # assigned actions, front first
+    nextHeartbeatMs*: int64  # sim time of the next heartbeat
 
   EventKind* = enum
     evNone, evModuleLoad, evAreaEnter, evAreaExit, evCreatureSpawn,
@@ -48,12 +54,21 @@ type
     logs*: seq[string]
     locals*: Table[uint32, Table[string, VmValue]]
     pcs*: seq[uint32]
+    now*: proc (): int64                       # injected sim clock (ms)
+    areas*: seq[uint32]                        # areas in creation order
+    residents*: Table[uint32, seq[uint32]]     # area id -> objects, arrival order
+    tags*: Table[string, seq[uint32]]          # tag -> objects in creation order
+    areaCursor*: Table[uint32, int]            # GetFirst/NextObjectInArea position
 
 proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
                      objects: initTable[uint32, WorldObject](),
                      locals: initTable[uint32, Table[string, VmValue]](),
-                     logs: @[], pcs: @[])
+                     now: proc (): int64 = 0,
+                     residents: initTable[uint32, seq[uint32]](),
+                     tags: initTable[string, seq[uint32]](),
+                     areaCursor: initTable[uint32, int](),
+                     logs: @[], pcs: @[], areas: @[])
 
 proc addObject*(ctx: EngineCtx, kind: ObjKind, tag = "", name = "",
                 resref = "", areaId: uint32 = 0,
@@ -61,10 +76,16 @@ proc addObject*(ctx: EngineCtx, kind: ObjKind, tag = "", name = "",
   let id = ctx.nextId
   inc ctx.nextId
   ctx.objects[id] = WorldObject(id: id, kind: kind, tag: tag, name: name,
-                                resref: resref, areaId: areaId, isPC: isPC)
+                                resref: resref, areaId: areaId, isPC: isPC,
+                                commandable: true,
+                                nextHeartbeatMs: ctx.now() + RoundMs)
   if kind == okModule: ctx.moduleId = id
-  if kind == okArea: ctx.areaId = id
+  if kind == okArea:
+    ctx.areaId = id
+    ctx.areas.add id
   if kind == okCreature and isPC: ctx.pcs.add id
+  if areaId != 0: ctx.residents.mgetOrPut(areaId, @[]).add id
+  if tag.len > 0: ctx.tags.mgetOrPut(tag, @[]).add id
   if ctx.events.selfId == 0: ctx.events.selfId = id
   result = id
 
@@ -82,6 +103,39 @@ proc validId(ctx: EngineCtx, raw: uint32): uint32 =
   let id = resolveObj(ctx, raw)
   if ctx.objects.hasKey(id): id else: 0
 
+proc removeId(list: var seq[uint32], id: uint32) =
+  let idx = list.find(id)
+  if idx >= 0: list.delete(idx)
+
+proc destroyObject*(ctx: EngineCtx, objRaw: uint32): bool =
+  ## Removes an object from the world; its handle becomes invalid and its
+  ## locals go with it. Returns false when the object is already invalid.
+  let id = resolveObj(ctx, objRaw)
+  if not ctx.objects.hasKey(id): return false
+  let o = ctx.objects[id]
+  if ctx.residents.hasKey(o.areaId): removeId(ctx.residents[o.areaId], id)
+  if ctx.tags.hasKey(o.tag): removeId(ctx.tags[o.tag], id)
+  ctx.objects.del id
+  ctx.locals.del id
+  removeId(ctx.pcs, id)
+  true
+
+proc moveToArea*(ctx: EngineCtx, objRaw, areaRaw: uint32): bool =
+  ## Changes an object's area residency (arrival order = end of the list).
+  ## Returns false for an invalid object, an invalid target area, or when
+  ## the object is itself a module or area.
+  let id = validId(ctx, objRaw)
+  let areaId = resolveObj(ctx, areaRaw)
+  if id == 0 or not ctx.objects.hasKey(areaId): return false
+  if ctx.objects[areaId].kind != okArea: return false
+  if ctx.objects[id].kind in [okModule, okArea]: return false
+  let old = ctx.objects[id].areaId
+  if old == areaId: return true
+  if ctx.residents.hasKey(old): removeId(ctx.residents[old], id)
+  ctx.objects[id].areaId = areaId
+  ctx.residents.mgetOrPut(areaId, @[]).add id
+  true
+
 proc objectTypeBits(kind: ObjKind): int32 =
   case kind
   of okCreature: 1
@@ -91,6 +145,27 @@ proc objectTypeBits(kind: ObjKind): int32 =
   of okWaypoint: 32
   of okPlaceable: 64
   else: 0
+
+proc areaOf(ctx: EngineCtx, raw: uint32): uint32 =
+  ## Area for the area-iteration natives: the given area, else the caller's.
+  let o = ctx.getObj(raw)
+  if o.kind == okArea: return o.id
+  ctx.getObj(ObjSelfRaw).areaId
+
+proc nextInArea(ctx: EngineCtx, areaId: uint32, filter: int32,
+                fromIdx: int): uint32 =
+  result = ObjInvalidRaw2             # 0 would read as OBJECT_SELF
+  var i = max(0, fromIdx)
+  if ctx.residents.hasKey(areaId):
+    let list = ctx.residents[areaId]
+    while i < list.len:
+      let id = list[i]
+      inc i
+      if ctx.objects.hasKey(id) and
+         (objectTypeBits(ctx.objects[id].kind) and filter) != 0:
+        result = id
+        break
+  ctx.areaCursor[areaId] = i
 
 proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
   ## Logging: PrintString (1), PrintFloat (2), PrintInteger (4), PrintObject (5)
@@ -121,7 +196,7 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
   vm.defineNative(24'u16, "GetArea", @[nkObject], nrObject,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let o = ctx.getObj(args[0].objVal)
-      if o.kind == okInvalid: return vmObject(0)
+      if o.kind == okInvalid: return vmObject(ObjInvalidRaw2)
       if o.kind == okArea: return vmObject(o.id)
       vmObject(o.areaId))
   vm.defineNative(42'u16, "GetIsObjectValid", @[nkObject], nrInt,
@@ -148,13 +223,13 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
       vmString(ctx.getObj(args[0].objVal).resref))
   vm.defineNative(548'u16, "GetFirstPC", @[], nrObject,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
-      vmObject(if ctx.pcs.len > 0: ctx.pcs[0] else: 0))
+      vmObject(if ctx.pcs.len > 0: ctx.pcs[0] else: ObjInvalidRaw2))
   vm.defineNative(549'u16, "GetNextPC", @[nkObject], nrObject,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let cur = resolveObj(ctx, args[0].objVal)
       let idx = ctx.pcs.find(cur)
       if idx >= 0 and idx + 1 < ctx.pcs.len: vmObject(ctx.pcs[idx + 1])
-      else: vmObject(0))
+      else: vmObject(ObjInvalidRaw2))
 
   # Event arguments: GetEnteringObject(25), GetExitingObject(26),
   # GetLastAttacker(36), GetSpellTargetObject(47), GetPCSpeaker(238),
@@ -215,7 +290,7 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
          ctx.locals[id].hasKey(args[1].strVal) and
          ctx.locals[id][args[1].strVal].kind == vkObject:
         return ctx.locals[id][args[1].strVal]
-      vmObject(0))
+      vmObject(ObjInvalidRaw2))
   proc setLocal(args: seq[VmValue], v: VmValue) =
     let id = validId(ctx, args[0].objVal)
     if id == 0: return
@@ -237,6 +312,57 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
     @[nkObject, nkString, nkObject], nrVoid,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       setLocal(args, vmObject(args[2].objVal)); vmInt(0))
+
+  # Action stack: AssignCommand(6) queues on the subject's front,
+  # ActionDoCommand(294) queues on OBJECT_SELF's front; SetCommandable(162)
+  # / GetCommandable(163) gate it. Modules, areas and items have no stack.
+  proc queueFront(ctx: EngineCtx, id: uint32, a: VmValue) =
+    ctx.objects[id].queue.insert a, 0
+  proc canQueue(ctx: EngineCtx, id: uint32): bool =
+    id != 0 and ctx.objects[id].commandable and
+      ctx.objects[id].kind notin [okModule, okArea, okItem]
+  vm.defineNative(6'u16, "AssignCommand", @[nkObject, nkAction], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[0].objVal)
+      if canQueue(ctx, id): queueFront(ctx, id, args[1])
+      vmInt(0))
+  vm.defineNative(294'u16, "ActionDoCommand", @[nkAction], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, ObjSelfRaw)
+      if canQueue(ctx, id): queueFront(ctx, id, args[0])
+      vmInt(0))
+  vm.defineNative(162'u16, "SetCommandable", @[nkInt, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[1].objVal)
+      if id != 0: ctx.objects[id].commandable = args[0].intVal != 0
+      vmInt(0))
+  vm.defineNative(163'u16, "GetCommandable", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[0].objVal)
+      vmInt(if id != 0 and ctx.objects[id].commandable: 1 else: 0))
+
+  # Area residency: GetFirstObjectInArea(93), GetNextObjectInArea(94) share
+  # one cursor per area; GetObjectByTag(200) never returns the module.
+  vm.defineNative(93'u16, "GetFirstObjectInArea", @[nkObject, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let areaId = areaOf(ctx, args[0].objVal)
+      if areaId == 0: return vmObject(ObjInvalidRaw2)
+      vmObject(nextInArea(ctx, areaId, args[1].intVal, 0)))
+  vm.defineNative(94'u16, "GetNextObjectInArea", @[nkObject, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let areaId = areaOf(ctx, args[0].objVal)
+      if areaId == 0: return vmObject(ObjInvalidRaw2)
+      vmObject(nextInArea(ctx, areaId, args[1].intVal,
+                          ctx.areaCursor.getOrDefault(areaId, 0))))
+  vm.defineNative(200'u16, "GetObjectByTag", @[nkString, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      result = vmObject(ObjInvalidRaw2)
+      if int(args[1].intVal) >= 0 and ctx.tags.hasKey(args[0].strVal):
+        var seen = 0
+        for id in ctx.tags[args[0].strVal]:
+          if ctx.objects.hasKey(id) and ctx.objects[id].kind != okModule:
+            if seen == int(args[1].intVal): return vmObject(id)
+            inc seen)
 
   # Conversions: IntToString(92), StringToInt(232).
   vm.defineNative(92'u16, "IntToString", @[nkInt], nrString,

@@ -13,7 +13,16 @@ type
   VmError* = object of CatchableError
 
   VmValueKind* = enum
-    vkInt, vkFloat, vkString, vkObject, vkLocation, vkVector
+    vkInt, vkFloat, vkString, vkObject, vkLocation, vkVector, vkAction
+
+  VmAction* = ref object
+    ## An NWScript action: a code entry in a program plus a snapshot of the
+    ## frame that captured it, so delayed/assigned code reads the same locals.
+    program*: NcsProgram
+    entryOffset*: int         # STORE_STATE offset + aux (compiler contract)
+    stack*: seq[VmValue]      # captured frame, slots 0..sp
+    bp*: int
+    sp*: int
 
   VmValue* = object
     case kind*: VmValueKind
@@ -23,10 +32,12 @@ type
     of vkObject: objVal*: uint32
     of vkLocation: locVal*: uint32
     of vkVector: vecVal*: array[3, float32]
+    of vkAction: actVal*: VmAction
 
-  NativeKind* = enum nkInt, nkFloat, nkString, nkObject, nkVector, nkLocation
+  NativeKind* = enum nkInt, nkFloat, nkString, nkObject, nkVector, nkLocation,
+                    nkAction
   NativeRet* = enum nrVoid, nrInt, nrFloat, nrString, nrObject, nrVector,
-                    nrLocation
+                    nrLocation, nrAction
 
   Vm* = ref object
     natives*: Table[uint16, VmNative]
@@ -59,6 +70,7 @@ type
     retStack*: seq[int]
     finished*: bool
     result*: VmValue
+    savedAction*: VmAction   # action captured by the last STORE_STATE
 
 proc vmInt*(v: int32): VmValue = VmValue(kind: vkInt, intVal: v)
 proc vmFloat*(v: float32): VmValue = VmValue(kind: vkFloat, floatVal: v)
@@ -67,6 +79,7 @@ proc vmObject*(o: uint32): VmValue = VmValue(kind: vkObject, objVal: o)
 proc vmLocation*(l: uint32): VmValue = VmValue(kind: vkLocation, locVal: l)
 proc vmVector*(x, y, z: float32): VmValue =
   VmValue(kind: vkVector, vecVal: [x, y, z])
+proc vmAction*(a: VmAction): VmValue = VmValue(kind: vkAction, actVal: a)
 
 proc `$`*(v: VmValue): string =
   case v.kind
@@ -77,6 +90,7 @@ proc `$`*(v: VmValue): string =
   of vkLocation: "loc:" & $v.locVal
   of vkVector: "(" & $v.vecVal[0] & "," & $v.vecVal[1] & "," &
                $v.vecVal[2] & ")"
+  of vkAction: "action:" & $v.actVal.entryOffset
 
 proc newVm*(maxSteps: int64 = 1_000_000, maxStackSlots = 4096,
             maxCallDepth = 1024): Vm =
@@ -209,6 +223,7 @@ proc sameValue(a, b: VmValue): bool =
   of vkObject: a.objVal == b.objVal
   of vkLocation: a.locVal == b.locVal
   of vkVector: a.vecVal == b.vecVal
+  of vkAction: a.actVal == b.actVal
 
 proc auxIntInt(aux: Auxcode): bool = aux == TYPETYPE_INTEGER_INTEGER
 proc auxFloatFloat(aux: Auxcode): bool = aux == TYPETYPE_FLOAT_FLOAT
@@ -350,6 +365,10 @@ proc popForKind(s: VmScript, k: NativeKind): VmValue =
     if v.kind == vkLocation: return v
     if v.kind == vkInt: return vmLocation(cast[uint32](v.intVal))
     raise newException(VmError, "expected location on stack, got " & $v.kind)
+  of nkAction:
+    let v = s.popSlot()
+    if v.kind == vkAction: return v
+    raise newException(VmError, "expected action on stack, got " & $v.kind)
   of nkVector:
     let v = s.takeVector()
     vmVector(v.x, v.y, v.z)
@@ -363,6 +382,7 @@ proc pushReturn(s: VmScript, k: NativeRet, v: VmValue) =
   of nrObject: s.pushSlot(vmObject(v.objVal))
   of nrLocation: s.pushSlot(vmLocation(v.locVal))
   of nrVector: s.pushVector(v.vecVal[0], v.vecVal[1], v.vecVal[2])
+  of nrAction: s.pushSlot(v)
 
 proc runAction(s: VmScript, op: NcsOp) =
   let vm = s.vm
@@ -375,7 +395,17 @@ proc runAction(s: VmScript, op: NcsOp) =
       $op.commandParam & " vs " & $spec.argKinds.len)
   var args = newSeq[VmValue](spec.argKinds.len)
   for i in 0 ..< spec.argKinds.len:
-    args[i] = s.popForKind(spec.argKinds[i])
+    let kind = spec.argKinds[i]
+    if kind == nkAction:
+      # Action arguments are not stack values: the compiler emits
+      # STORE_STATE before the call and the action travels in its state.
+      if s.savedAction.isNil:
+        raise newException(VmError, "native " & spec.name &
+          " expects an action but no STORE_STATE was executed")
+      args[i] = vmAction(s.savedAction)
+      s.savedAction = nil
+    else:
+      args[i] = s.popForKind(kind)
   let ret = spec.handler(vm, args)
   s.pushReturn(spec.retKind, ret)
 
@@ -606,22 +636,38 @@ proc execOp(s: VmScript, op: NcsOp): int =
     if (sizeBP mod 4) != 0 or (sizeSP mod 4) != 0:
       raise newException(VmError, "STORE_STATE bad sizes")
     var st = ScriptState(entryOffset: op.offset + ord(op.aux))
+    # the saved windows never reach past the live stack
     var posBP = -4'i32
-    var n = sizeBP
+    var n = min(sizeBP, (s.bp + 1) * 4)
     while n > 0:
       st.globals.add s.getRelBP(posBP)
       posBP -= 4
       n -= 4
     var posSP = -4'i32
-    n = sizeSP
+    n = min(sizeSP, (s.sp + 1) * 4)
     while n > 0:
       st.locals.add s.getRelSP(posSP)
       posSP -= 4
       n -= 4
+    # Official compiler contract (verified 2026-12-28 against its output):
+    # an action site is `STORE_STATE 0,<frame bytes>` + aux 0x10, then a JMP
+    # over the inline action body; the body starts at offset + aux.
+    # Action values are not stack values (scriptcompfinalcode.cpp): the
+    # state stays in the VM and a native with an nkAction parameter takes
+    # it; the stack is left untouched.
+    if op.aux == Auxcode.NONE:
+      st.entryOffset = op.offset + op.byteLen
     s.vm.storedState = st
+    var frame: seq[VmValue] = @[]
+    if s.sp >= 0: frame = s.stack[0 .. s.sp]
+    s.savedAction = VmAction(program: s.program,
+                             entryOffset: st.entryOffset,
+                             stack: frame, bp: s.bp, sp: s.sp)
 
   of EXECUTE_COMMAND:
     s.runAction(op)
+
+proc runFrom(vm: Vm, s: VmScript, entryOffset: int): VmValue
 
 proc execute*(vm: Vm, s: VmScript, state: ScriptState,
               entryOffset = 0): VmValue =
@@ -631,14 +677,7 @@ proc execute*(vm: Vm, s: VmScript, state: ScriptState,
   s.sp = -1
   s.bp = -1
   s.retStack.setLen(0)
-  s.finished = false
-  s.result = vmInt(0)
   vm.steps = 0
-
-  if not s.offsetToPc.hasKey(entryOffset):
-    raise newException(VmError, "entry offset " & $entryOffset &
-      " is not an instruction boundary")
-  s.pc = s.offsetToPc[entryOffset]
 
   # Globals are pushed in reverse so globals[0] ends on top; BP is anchored
   # there, then locals are pushed in reverse (matches xoreos NCSFile::run).
@@ -647,6 +686,27 @@ proc execute*(vm: Vm, s: VmScript, state: ScriptState,
   s.setBasePtrBytes(s.getStackPtrBytes())
   for i in countdown(state.locals.high, 0):
     s.pushSlot(state.locals[i])
+
+  runFrom(vm, s, entryOffset)
+
+proc executeAction*(vm: Vm, a: VmAction): VmValue =
+  ## Runs a captured action on its own frame snapshot with an empty return
+  ## stack (its final RET ends the run).
+  let s = newScript(vm, a.program)
+  s.stack = a.stack
+  s.sp = a.sp
+  s.bp = a.bp
+  s.retStack.setLen(0)
+  vm.steps = 0
+  runFrom(vm, s, a.entryOffset)
+
+proc runFrom(vm: Vm, s: VmScript, entryOffset: int): VmValue =
+  s.finished = false
+  s.result = vmInt(0)
+  if not s.offsetToPc.hasKey(entryOffset):
+    raise newException(VmError, "entry offset " & $entryOffset &
+      " is not an instruction boundary")
+  s.pc = s.offsetToPc[entryOffset]
 
   while not s.finished:
     if vm.maxSteps > 0 and vm.steps >= vm.maxSteps:
