@@ -8,6 +8,7 @@ nimcache/
 # test binaries
 tests/all
 tests/world_tests
+tests/rules_tests
 
 # python cache
 __pycache__/

@@ -24,7 +24,7 @@ open decisions). Execution plan: ACTION_PLAN.md.
 ## Open work packages
 - [x] **M2.1 World/time foundation**: world object model, area residency,
   clock/rounds/heartbeat, event loop; engine clock injected into VM; tests.
-- [ ] **M2.2 Characters/classes**: abilities, races, classes as data (PRC8
+- [x] **M2.2 Characters/classes**: abilities, races, classes as data (PRC8
   native, no caps), levels, skills/feats, spells/powers.
 - [ ] **M2.3 Combat**: initiative, AB/AC, saves/DC, damage, crits, death,
   effects integration.

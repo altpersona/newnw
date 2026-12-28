@@ -34,6 +34,30 @@ type
     queue*: seq[VmValue]     # assigned actions, front first
     nextHeartbeatMs*: int64  # sim time of the next heartbeat
 
+  Ability* = enum
+    abStr, abDex, abCon, abInt, abWis, abCha
+
+  ClassLevel* = object
+    classId*: int32          # row in classes.2da
+    level*: int32
+
+  Character* = object
+    ## Character sheet attached to a creature object (M2.2). Class levels are
+    ## a seq: any number of classes and any class row id, no legacy caps.
+    race*: int32             # row in racialtypes.2da
+    subRace*: string
+    gender*: int32
+    alignment*: array[2, int32]   # [good/evil, law/chaos], 0..100
+    baseAbilities*: array[6, int32]    # ability order: STR DEX CON INT WIS CHA
+    abilityBonuses*: array[6, int32]   # non-base bonuses (items/effects)
+    classes*: seq[ClassLevel]
+    xp*: int32
+    currentHp*: int32
+    maxHp*: int32
+    baseSkills*: Table[int32, int32]   # skill id -> base ranks
+    feats*: seq[int32]
+    sizeCategory*: int32     # CREATURE_SIZE_* from appearance.2da
+
   EventKind* = enum
     evNone, evModuleLoad, evAreaEnter, evAreaExit, evCreatureSpawn,
     evCreatureDeath, evHeartbeat, evUserDefined
@@ -53,6 +77,7 @@ type
     events*: EventArgs
     logs*: seq[string]
     locals*: Table[uint32, Table[string, VmValue]]
+    chars*: Table[uint32, Character]
     pcs*: seq[uint32]
     now*: proc (): int64                       # injected sim clock (ms)
     areas*: seq[uint32]                        # areas in creation order
@@ -64,6 +89,7 @@ proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
                      objects: initTable[uint32, WorldObject](),
                      locals: initTable[uint32, Table[string, VmValue]](),
+                     chars: initTable[uint32, Character](),
                      now: proc (): int64 = 0,
                      residents: initTable[uint32, seq[uint32]](),
                      tags: initTable[string, seq[uint32]](),
@@ -117,6 +143,7 @@ proc destroyObject*(ctx: EngineCtx, objRaw: uint32): bool =
   if ctx.tags.hasKey(o.tag): removeId(ctx.tags[o.tag], id)
   ctx.objects.del id
   ctx.locals.del id
+  ctx.chars.del id
   removeId(ctx.pcs, id)
   true
 

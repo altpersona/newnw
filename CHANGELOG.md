@@ -1,5 +1,23 @@
 # CHANGELOG — newnw
 
+## 0.13.0 — 2026-12-28
+- M2.2 characters/classes: `src/newnw/rules.nim` loads races, classes,
+  skills, feats and spells from 2DA sheets through the live resman stack
+  (base + haks + module + override; no baked tables, no class-count or
+  class-id caps — PRC8's 255-row classes.2da and prestige spell columns work
+  as-is). Character sheets live in `EngineCtx.chars`; deterministic
+  level-up (`addClassLevel`) applies HP, skill points, skill/feat picks,
+  feat slots (normal, racial first-level, class bonus tables), auto-granted
+  racial/class feats, ability increases every 4th level, and spell
+  gain/known tables; XP thresholds `500*L*(L-1)` with `levelForXp`.
+- Character natives (IDs/arg counts from base nwscript.nss): hit points,
+  racial type/subrace/size, abilities/modifiers, alignment, class/level
+  queries, feats/skills, BAB and saves, XP, gender, death,
+  SetCurrentHitPoints; neutral defaults for sheet-less creatures.
+  `World` installs them with a `Rules` instance and the fixture runner
+  builds rules from its resman stack. `formats/characters.md`;
+  `tests/rules_tests.nim` (70/70 total).
+
 ## 0.12.0 — 2026-12-28
 - M2.1 world/time foundation: `src/newnw/world.nim` (game clock with
   module.ifo calendar/dawn/dusk/rate, rounds of 6 s, deterministic event loop

@@ -12,6 +12,7 @@ import natives_tests
 import oracle_tests
 import fixture_tests
 import world_tests
+import rules_tests
 
 proc newTempDir(tag: string): string =
   result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())

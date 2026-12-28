@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 1 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 2 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -139,6 +139,19 @@ Session log:
   PRC8_Tester loads 21 areas / 2 round ticks (next unimplemented on that path:
   1151, 513, 197, 599, missing scripts mod_events/hd_o0_heartbeat);
   59/59 tests. **Progress 17/39 WPs (~44%).** Next: M2.2 characters/classes.
+- 2026-12-28 S2g (ocgo, segment #3) — M2.2 characters/classes:
+  `rules.nim` (2DA sheets via resman stack: racialtypes/classes/appearance/
+  skills/spells/feat/cls_atk/cls_savthr/cls_skill/cls_feat/cls_bfeat/
+  cls_spgn/cls_spkn/race_feat; no class-count or class-id caps — PRC8 255-row
+  classes.2da + prestige spell columns verified; character sheets in
+  `EngineCtx.chars`; deterministic `addClassLevel` with HP, skill points,
+  skill/feat validation, feat slots, auto feats, 4th-level ability increase,
+  spell gain/known; `xpThreshold`/`levelForXp`; character natives: hit points,
+  racial/subrace/size, abilities, alignment, class/level queries, feats/
+  skills, BAB, saves, XP, gender, death, SetCurrentHitPoints; `World` takes
+  optional `Rules`, fixture runner builds rules from its stack);
+  `formats/characters.md`; `tests/rules_tests.nim`; 70/70 tests.
+  **Progress 18/39 WPs (~46%).** Next: M2.3 combat.
 
 ## 2. Proposed source layout
 

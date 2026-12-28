@@ -6,7 +6,7 @@ import std/[os, options, strutils, json]
 import db_connector/db_sqlite
 
 import neverwinter/[resman, resref]
-import newnw/[layers, contentdb, host, natives, world]
+import newnw/[layers, contentdb, host, natives, rules, world]
 
 const Prc8HakNames* = [
   "prc8_2das", "prc8_scripts", "prc8_nsb", "prc8_spells",
@@ -63,7 +63,8 @@ proc runModuleFixture*(root: string, haks: seq[string], moduleFile,
   let stack = buildDefaultStack(root, language = "en", userDir = "",
                                 haks = haks, moduleFile = moduleFile)
   let resolver = scriptResolver(stack.rm)
-  let world = newWorld(resolver, moduleName = moduleName)
+  let world = newWorld(resolver, moduleName = moduleName,
+                       rules = newRulesFromResman(stack.rm))
   let host = world.host
   var db: DbConn
   var haveDb = false

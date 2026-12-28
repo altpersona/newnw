@@ -7,7 +7,7 @@
 import std/[algorithm, math, options, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
-import newnw/[nwvm, natives, host]
+import newnw/[nwvm, natives, host, rules]
 
 type
   ResourceResolver* = proc (resref, ext: string): Option[string]
@@ -31,6 +31,7 @@ type
   World* = ref object
     host*: ScriptHost
     clock*: GameClock
+    rules*: Rules              # character rules tables (optional)
     simMs*: int64                # ms since module start
     round*: int64                # simMs div RoundMs
     delayed*: seq[TimedEvent]    # DelayCommand events, schedule order
@@ -132,16 +133,19 @@ proc isDusk*(c: GameClock): bool = parts(c).hour == c.duskHour
 proc installWorldNatives*(w: World)
 
 proc newWorld*(resolver: proc (name: string): Option[string],
-               moduleTag = "module", moduleName = "Module"): World =
+               moduleTag = "module", moduleName = "Module",
+               rules: Rules = nil): World =
   ## Module object only; loadModule adds areas. The sim clock is injected
-  ## into the object model (heartbeat scheduling) and the VM.
+  ## into the object model (heartbeat scheduling) and the VM. With `rules`,
+  ## the character/class natives are installed too.
   let w = World(host: newScriptHost(resolver, moduleName, moduleTag,
                                     withPlaceholderArea = false),
                 clock: newGameClock(), nextHbMs: high(int64),
-                maxBurst: 10_000, burstAt: -1, haltedAt: -1)
+                maxBurst: 10_000, burstAt: -1, haltedAt: -1, rules: rules)
   w.host.ctx.now = proc (): int64 = w.simMs
   w.host.vm.clock = proc (): int64 = w.simMs
   w.installWorldNatives()
+  if rules != nil: installCharacterNatives(w.host.vm, w.host.ctx, rules)
   result = w
 
 proc dispatch*(w: World, ev: EventArgs, run: proc ()) =
