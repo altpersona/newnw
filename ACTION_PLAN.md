@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 3 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 4 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -169,6 +169,21 @@ Session log:
   `SetBaseAttackBonus`, `SetIsDestroyable`); HP/death/BAB character natives
   consult combat state. `formats/combat.md`; `tests/combat_tests.nim`;
   81/81 tests. **Progress 19/39 WPs (~49%).** Next: M2.4 effects system.
+- 2026-12-28 S2i (ocgo, segment #5) — M2.4 effects system: `effects.nim`
+  (templates/applied effects, instant/temporary/permanent durations with
+  sim-time expiry, regeneration ticks, per-family stacking keys + subtype
+  priority, linked effect groups and link ids, rest/dispel subtype
+  persistence helpers, `effecticons.2da` icon resolution, mass effect
+  constructors/modifiers/query natives with EE signatures incl.
+  `GetEffectType(effect, bAllTypes)`); VM `vkEffect/nkEffect/nrEffect`
+  for `ENGINE_STRUCTURE_0`; derived aggregates in `CombatState`/`Character`
+  (AC/attack/damage/save/ability/skill, immunity gating/mask, resistance,
+  immunity %, DR, temp HP) consumed by combat/rules; instant effects drive
+  damage/heal/death/resurrection/visual events; event loop runs effect
+  expiries/ticks between combat and heartbeats and stops at effect event
+  times. `formats/effects.md`, `formats/world.md` and `formats/combat.md`
+  synced; `tests/effects_tests.nim`; 92/92 tests. **Progress 20/39 WPs
+  (~51%).** Next: M2.5 items/inventory.
 
 ## 2. Proposed source layout
 

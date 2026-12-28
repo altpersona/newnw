@@ -60,6 +60,8 @@ type
     baseSkills*: Table[int32, int32]   # skill id -> base ranks
     feats*: seq[int32]
     sizeCategory*: int32     # CREATURE_SIZE_* from appearance.2da
+    effectAbility*: array[6, int32]    # derived from active effects (M2.4)
+    effectSkills*: Table[int32, int32] # derived skill bonuses from effects
 
   Rng* = object
     state*: uint64
@@ -107,6 +109,55 @@ type
     totalDamageTaken*: int32
     damageReduction*: int32
     damageReductionPower*: int32
+    # Derived effect aggregates (M2.4), rebuilt by effects.recomputeEffects.
+    effectAc*, effectAttack*, effectDamage*: int32
+    effectFort*, effectReflex*, effectWill*: int32
+    effectImmunityMask*: uint64
+    effectDamageImmunity*: Table[int32, int32]  # DAMAGE_TYPE_* -> percent
+    effectResistance*: Table[int32, int32]      # DAMAGE_TYPE_* -> flat
+    effectDamageReduction*: int32
+    effectDamageReductionPower*: int32
+    tempHp*: int32           # temporary hit points (consumed before HP)
+
+  Effect* = object
+    ## Script-visible effect instance/template (M2.4). Plain value data so
+    ## save/load (M2.6) can serialize it directly.
+    id*: uint32
+    effectType*: int32
+    subtype*: int32
+    durationType*: int32     # -1 template; 0 instant; 1 temporary; 2 permanent
+    durationMs*: int64       # temporary duration requested in ms
+    creator*: uint32
+    spellId*: int32
+    tag*: string
+    ints*: seq[int32]
+    floats*: seq[float32]
+    strings*: seq[string]
+    objects*: seq[uint32]
+    iconId*: int32           # explicit EFFECT_ICON_* (0 = derive from type)
+    hideIcon*: bool
+    vsRace*: int32           # -1 = none
+    vsLawChaos*: int32       # -1 = none
+    vsGoodEvil*: int32       # -1 = none
+    vsTrap*: bool
+    links*: seq[uint32]      # template child handles (EffectLinkEffects)
+    children*: seq[uint32]   # applied child handles
+    parent*: uint32          # applied parent handle (0 = none)
+    applied*: bool
+    appliedTo*: uint32
+    expireMs*: int64         # high(int64) = never
+    nextTickMs*: int64       # next regeneration tick (high = none)
+    tickIntervalMs*: int64
+    tickAmount*: int32
+    linkId*: string          # effects applied as one linked group share it
+    seq*: int64              # application order
+
+  VisualEvent* = object
+    targetId*: uint32
+    vfxId*: int32
+    missEffect*: bool
+    scale*: float32
+    atSimMs*: int64
 
   EventKind* = enum
     evNone, evModuleLoad, evAreaEnter, evAreaExit, evCreatureSpawn,
@@ -135,6 +186,14 @@ type
     residents*: Table[uint32, seq[uint32]]     # area id -> objects, arrival order
     tags*: Table[string, seq[uint32]]          # tag -> objects in creation order
     areaCursor*: Table[uint32, int]            # GetFirst/NextObjectInArea position
+    effects*: Table[uint32, Effect]
+    nextEffectId*: uint32
+    nextEffectSeq*: int64
+    appliedEffects*: Table[uint32, seq[uint32]] # target -> applied handles
+    effectCursor*: Table[uint32, int]           # GetFirst/NextEffect position
+    visualEvents*: seq[VisualEvent]
+    lastRunScriptEffect*: uint32
+    lastRunScriptEffectType*: int32
 
 proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
@@ -146,6 +205,11 @@ proc newEngineCtx*(): EngineCtx =
                      residents: initTable[uint32, seq[uint32]](),
                      tags: initTable[string, seq[uint32]](),
                      areaCursor: initTable[uint32, int](),
+                     effects: initTable[uint32, Effect](),
+                     nextEffectId: 1'u32,
+                     appliedEffects: initTable[uint32, seq[uint32]](),
+                     effectCursor: initTable[uint32, int](),
+                     visualEvents: @[],
                      logs: @[], pcs: @[], areas: @[])
 
 proc addObject*(ctx: EngineCtx, kind: ObjKind, tag = "", name = "",
@@ -197,6 +261,12 @@ proc destroyObject*(ctx: EngineCtx, objRaw: uint32): bool =
   ctx.locals.del id
   ctx.chars.del id
   ctx.combat.del id
+  # Drop effects applied to the destroyed object.
+  if ctx.appliedEffects.hasKey(id):
+    for h in ctx.appliedEffects[id]:
+      ctx.effects.del h
+    ctx.appliedEffects.del id
+  ctx.effectCursor.del id
   removeId(ctx.pcs, id)
   true
 

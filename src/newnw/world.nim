@@ -7,7 +7,7 @@
 import std/[algorithm, math, options, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
-import newnw/[nwvm, natives, host, rules, combat]
+import newnw/[nwvm, natives, host, rules, combat, effects]
 
 type
   ResourceResolver* = proc (resref, ext: string): Option[string]
@@ -151,6 +151,7 @@ proc newWorld*(resolver: proc (name: string): Option[string],
   w.installWorldNatives()
   if rules != nil: installCharacterNatives(w.host.vm, w.host.ctx, rules)
   w.installCombatNatives()
+  installEffectNatives(w.host.vm, w.host.ctx)
   result = w
 
 proc dispatch*(w: World, ev: EventArgs, run: proc ()) =
@@ -236,6 +237,7 @@ proc pass(w: World) =
   for id in dueCombat:
     if not ctx.combat.hasKey(id) or not ctx.combat[id].inCombat: continue
     if spend(): w.combatTurn(id)
+  processEffectEvents(ctx, w.simMs)
   var nextHb = high(int64)
   var i = 0
   while i < w.hbIds.len:
@@ -267,6 +269,8 @@ proc advance*(w: World, deltaMs: int64) =
       if e.dueMs < t: t = e.dueMs     # earliest scheduled event
     for id, st in w.host.ctx.combat:
       if st.inCombat and st.nextAttackMs < t: t = st.nextAttackMs
+    let nextEffect = effectNextEventMs(w.host.ctx)
+    if nextEffect < t: t = nextEffect
     if w.nextHbMs < t: t = w.nextHbMs
     if t > w.simMs:
       w.simMs = t
@@ -457,7 +461,8 @@ proc startCombat*(w: World, attackerId, targetId: uint32) =
 proc performAttack(w: World, attackerId, targetId: uint32) =
   let ctx = w.host.ctx
   let weapon = ctx.effectiveWeapon(attackerId)
-  var dmgBonus = ctx.stateOf(attackerId).damageBonus
+  var dmgBonus = ctx.stateOf(attackerId).damageBonus +
+                 ctx.stateOf(attackerId).effectDamage
   if ctx.chars.hasKey(attackerId):
     let ch = ctx.chars[attackerId]
     let abil = if weapon.ranged: int32(abDex.ord) else: int32(abStr.ord)
@@ -583,7 +588,8 @@ proc installCombatNatives*(w: World) =
       let t = int(args[1].intVal)
       if t <= 0 or t >= 64: return vmInt(0)
       let st = ctx.stateOf(id)
-      vmInt(if (st.immunityMask and (1'u64 shl t)) != 0: 1 else: 0))
+      vmInt(if ((st.immunityMask or st.effectImmunityMask) and
+                (1'u64 shl t)) != 0: 1 else: 0))
 
   vm.defineNative(316'u16, "GetAttackTarget", @[nkObject], nrObject,
     proc (vm: Vm, args: seq[VmValue]): VmValue =

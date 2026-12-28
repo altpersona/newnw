@@ -27,14 +27,18 @@ Implementation: `src/newnw/world.nim`, `src/newnw/natives.nim`, `src/newnw/nwvm.
 
 ## Event loop (`advance`)
 
-Advancing sim time stops at every scheduled event time (delayed commands and
-the next heartbeat), in ascending time order. At one sim timestamp a **pass**
-runs in this newnw-defined order:
+Advancing sim time stops at every scheduled event time (delayed commands,
+combat turns, effect expiries/ticks and the next heartbeat), in ascending
+time order. At one sim timestamp a **pass** runs in this newnw-defined
+order:
 
 1. `DelayCommand` events due at or before `simMs`, in schedule order.
 2. Every object's action queue, in object-id order. Actions queued during a
    pass run in the *next* pass at the same timestamp.
-3. Heartbeats due, in object-id order (same pass as delayed work at that
+3. Combat turns due (initiative descending, then object id).
+4. Effect expiries and regeneration ticks due (expiries, then ticks, in
+   application order).
+5. Heartbeats due, in object-id order (same pass as delayed work at that
    timestamp).
 
 A pass drops all work once a per-timestamp burst budget (`maxBurst`,

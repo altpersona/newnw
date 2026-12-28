@@ -107,10 +107,11 @@ entry, and schedules its first turn at the next round boundary
 `startCombat` with `OBJECT_SELF` (passive currently ignored).
 
 Each event-loop pass runs in this order: delayed commands -> action queues
--> combat turns -> heartbeats. A pass processes active combatants whose
-`nextAttackMs <= simMs`, sorted by initiative descending then object id
-ascending. A turn makes the iterative attack sequence against its current
-target (stopping if either dies); then advances `nextAttackMs` by one round.
+-> combat turns -> effect timers -> heartbeats. A pass processes active
+combatants whose `nextAttackMs <= simMs`, sorted by initiative descending
+then object id ascending. A turn makes the iterative attack sequence against
+its current target (stopping if either dies); then advances `nextAttackMs`
+by one round.
 
 Per attack:
 
@@ -159,9 +160,10 @@ sheet-less creatures that have combat state (0 otherwise).
 
 ## Boundaries / next integration
 
-Effects (M2.4) will populate `CombatState` fields (AC/attack/damage/save
-bonuses, immunity mask, resistance/immunity tables, DR, weapon overrides)
-from active effects and implement `EffectDamage`, `EffectHeal`,
-`EffectDeath` and effect-handle values; this module already exposes
-`applyDamage` and `heal` for them. Items (M2.5) will resolve equipped
-weapons/armor into `state.weapon` and `state.ac`.
+Effects (M2.4, `formats/effects.md`) populate the derived effect fields on
+`CombatState`/`Character` (AC/attack/damage/save/skill/ability bonuses,
+immunity mask, resistance/immunity tables, DR, temporary HP) and supply
+`EffectDamage`/`EffectHeal`/`EffectDeath`/`EffectResurrection` through
+`applyDamage`/`heal`/`killCreature`/`raiseCreature`. Temporary hit points
+absorb damage before HP (`DamageResult.absorbed`). Items (M2.5) will resolve
+equipped weapons/armor into `state.weapon` and `state.ac`.

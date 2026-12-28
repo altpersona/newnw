@@ -13,7 +13,7 @@ type
   VmError* = object of CatchableError
 
   VmValueKind* = enum
-    vkInt, vkFloat, vkString, vkObject, vkLocation, vkVector, vkAction
+    vkInt, vkFloat, vkString, vkObject, vkLocation, vkVector, vkAction, vkEffect
 
   VmAction* = ref object
     ## An NWScript action: a code entry in a program plus a snapshot of the
@@ -33,11 +33,12 @@ type
     of vkLocation: locVal*: uint32
     of vkVector: vecVal*: array[3, float32]
     of vkAction: actVal*: VmAction
+    of vkEffect: effectVal*: uint32
 
   NativeKind* = enum nkInt, nkFloat, nkString, nkObject, nkVector, nkLocation,
-                    nkAction
+                    nkAction, nkEffect
   NativeRet* = enum nrVoid, nrInt, nrFloat, nrString, nrObject, nrVector,
-                    nrLocation, nrAction
+                    nrLocation, nrAction, nrEffect
 
   Vm* = ref object
     natives*: Table[uint16, VmNative]
@@ -80,6 +81,7 @@ proc vmLocation*(l: uint32): VmValue = VmValue(kind: vkLocation, locVal: l)
 proc vmVector*(x, y, z: float32): VmValue =
   VmValue(kind: vkVector, vecVal: [x, y, z])
 proc vmAction*(a: VmAction): VmValue = VmValue(kind: vkAction, actVal: a)
+proc vmEffect*(e: uint32): VmValue = VmValue(kind: vkEffect, effectVal: e)
 
 proc `$`*(v: VmValue): string =
   case v.kind
@@ -91,6 +93,7 @@ proc `$`*(v: VmValue): string =
   of vkVector: "(" & $v.vecVal[0] & "," & $v.vecVal[1] & "," &
                $v.vecVal[2] & ")"
   of vkAction: "action:" & $v.actVal.entryOffset
+  of vkEffect: "eff:" & $v.effectVal
 
 proc newVm*(maxSteps: int64 = 1_000_000, maxStackSlots = 4096,
             maxCallDepth = 1024): Vm =
@@ -224,6 +227,7 @@ proc sameValue(a, b: VmValue): bool =
   of vkLocation: a.locVal == b.locVal
   of vkVector: a.vecVal == b.vecVal
   of vkAction: a.actVal == b.actVal
+  of vkEffect: a.effectVal == b.effectVal
 
 proc auxIntInt(aux: Auxcode): bool = aux == TYPETYPE_INTEGER_INTEGER
 proc auxFloatFloat(aux: Auxcode): bool = aux == TYPETYPE_FLOAT_FLOAT
@@ -372,6 +376,11 @@ proc popForKind(s: VmScript, k: NativeKind): VmValue =
   of nkVector:
     let v = s.takeVector()
     vmVector(v.x, v.y, v.z)
+  of nkEffect:
+    let v = s.popSlot()
+    if v.kind == vkEffect: return v
+    if v.kind == vkInt: return vmEffect(cast[uint32](v.intVal))
+    raise newException(VmError, "expected effect on stack, got " & $v.kind)
 
 proc pushReturn(s: VmScript, k: NativeRet, v: VmValue) =
   case k
@@ -383,6 +392,7 @@ proc pushReturn(s: VmScript, k: NativeRet, v: VmValue) =
   of nrLocation: s.pushSlot(vmLocation(v.locVal))
   of nrVector: s.pushVector(v.vecVal[0], v.vecVal[1], v.vecVal[2])
   of nrAction: s.pushSlot(v)
+  of nrEffect: s.pushSlot(vmEffect(v.effectVal))
 
 proc runAction(s: VmScript, op: NcsOp) =
   let vm = s.vm
@@ -442,7 +452,9 @@ proc execOp(s: VmScript, op: NcsOp): int =
     of TYPE_FLOAT: s.pushSlot(vmFloat(0))
     of TYPE_STRING: s.pushSlot(vmString(""))
     of TYPE_OBJECT: s.pushSlot(vmObject(0))
-    of TYPE_ENGST0..TYPE_ENGST9:
+    of TYPE_ENGST0:
+      s.pushSlot(vmEffect(0))
+    of TYPE_ENGST1..TYPE_ENGST9:
       s.pushSlot(vmLocation(0))
     else:
       raise newException(VmError, "RSADD bad aux " & $op.aux)

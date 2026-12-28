@@ -28,8 +28,12 @@ open decisions). Execution plan: ACTION_PLAN.md.
   native, no caps), levels, skills/feats, spells/powers.
 - [x] **M2.3 Combat**: initiative, AB/AC, saves/DC, damage, crits, death,
   effects integration.
-- [ ] **M2.4 Effects system**: duration, stacking/priority/expiry, icons,
-  persistence (fidelity linchpin for PRC8).
+- [x] **M2.4 Effects system**: duration, stacking/priority/expiry, icons,
+  persistence (fidelity linchpin for PRC8) — `formats/effects.md`;
+  templates/applied instances, sim-time expiry + regeneration ticks,
+  subtype priority stacking, linked groups, rest/dispel subtype helpers,
+  effecticons.2da resolution, derived stat/immunity/mitigation/temp-HP
+  aggregates, instant damage/heal/death/resurrection/visual events.
 - [ ] **M2.5 Items/inventory**: equipment, properties, stores/merchants,
   gold.
 - [ ] **M2.6 Script bridge**: object handles, events→VM, locals, campaign DB

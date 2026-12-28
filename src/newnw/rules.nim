@@ -197,7 +197,8 @@ proc abilityFromName*(name: string): int32 =
 proc abilityScore*(ch: Character, ability: int32, base = false): int32 =
   if ability < 0 or ability > 5: return 0
   if base: ch.baseAbilities[ability]
-  else: ch.baseAbilities[ability] + ch.abilityBonuses[ability]
+  else: ch.baseAbilities[ability] + ch.abilityBonuses[ability] +
+        ch.effectAbility[ability]
 
 proc abilityScore*(ch: Character, ability: Ability, base = false): int32 =
   abilityScore(ch, int32(ability.ord), base)
@@ -388,7 +389,9 @@ proc skillRank*(r: Rules, ch: Character, skillId: int32,
   if base: return ranks
   let bonus = if si.get().keyAbility >= 0:
     abilityModifier(ch.abilityScore(si.get().keyAbility)) else: 0
-  ranks + bonus
+  let effBonus = if ch.effectSkills.len > 0:
+    ch.effectSkills.getOrDefault(skillId, 0) else: 0
+  ranks + bonus + effBonus
 
 proc hasSkill*(r: Rules, ch: Character, skillId: int32): bool =
   ## GetHasSkill: usable skill - trained (rank > 0) or usable untrained.
@@ -474,7 +477,8 @@ proc newCharacter*(r: Rules, race: int32 = 6,
   result = Character(race: race, gender: gender,
     alignment: [goodEvil, lawChaos],
     baseAbilities: abilities, sizeCategory: SizeMedium,
-    baseSkills: initTable[int32, int32](), feats: @[], classes: @[])
+    baseSkills: initTable[int32, int32](),
+    effectSkills: initTable[int32, int32](), feats: @[], classes: @[])
   let ri = r.raceInfo(race)
   if ri.isSome:
     for i in 0 ..< 6: result.baseAbilities[i] += ri.get().adjustments[i]

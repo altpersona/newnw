@@ -1,5 +1,25 @@
 # CHANGELOG — newnw
 
+## 0.15.0 — 2026-12-28
+- M2.4 effects system: `src/newnw/effects.nim` adds script-visible effect
+  handles (`vkEffect`/`nkEffect`/`nrEffect` VM value type for
+  `ENGINE_STRUCTURE_0`), template constructors and applied instances,
+  durations (instant/temporary/permanent, sim-time expiry), regeneration
+  ticks, stacking keys with subtype priority (Unyielding > Extraordinary >
+  Supernatural > Magical), linked effect groups with shared link ids,
+  subtype persistence helpers (rest removes Magical+Extraordinary, dispel
+  removes Magical), `effecticons.2da` icon resolution, and the EE effect
+  natives (constructors, modifiers, `ApplyEffectToObject`/
+  `ApplyEffectAtLocation`, `RemoveEffect`, iteration and queries through
+  `GetEffectType(effect, bAllTypes)` etc.).
+- Stat integration: `EngineCtx` derived effect aggregates feed `CombatState`/
+  `Character` (AC, attack, damage, saves, ability/skill bonuses, immunity
+  mask and gating, per-type resistance/immunity, DR, temporary hit points);
+  instant damage/heal/death/resurrection/visual outcomes execute through
+  combat helpers; event loop processes effect expiries/ticks between combat
+  and heartbeats (and stops at effect event times). `formats/effects.md`;
+  `tests/effects_tests.nim`; 92/92 tests.
+
 ## 0.14.0 — 2026-12-28
 - M2.3 combat core: `src/newnw/combat.nim` adds deterministic SplitMix64 RNG
   (`Random`, `d2`..`d100`), BAB/STR-or-DEX/size attack bonus, AC with armor/

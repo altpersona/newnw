@@ -63,6 +63,7 @@ type
   DamageResult* = object
     requested*: int32
     applied*: int32
+    absorbed*: int32         # damage taken by temporary hit points
     immune*: bool
     resisted*: int32
     killed*: bool
@@ -225,7 +226,7 @@ proc attackBonus*(ctx: EngineCtx, rules: Rules, id: uint32): int32 =
     let abil = if w.ranged: int32(abDex.ord) else: int32(abStr.ord)
     abilMod = abilityModifier(ch.abilityScore(abil))
   baseBab(ctx, rules, id) + abilMod + sizeModifier(ctx.creatureSize(id)) +
-    w.attackBonus + st.attackBonus
+    w.attackBonus + st.attackBonus + st.effectAttack
 
 proc armorClass*(ctx: EngineCtx, rules: Rules, id: uint32): int32 =
   ## AC = 10 + armor/shield/natural/deflection/dodge/misc + DEX (capped)
@@ -238,7 +239,8 @@ proc armorClass*(ctx: EngineCtx, rules: Rules, id: uint32): int32 =
     dexMod = abilityModifier(ctx.chars[id].abilityScore(abDex))
   if st.ac.maxDex >= 0 and dexMod > st.ac.maxDex: dexMod = st.ac.maxDex
   10 + st.ac.armor + st.ac.shield + st.ac.natural + st.ac.deflection +
-    st.ac.dodge + st.ac.misc + dexMod + sizeModifier(ctx.creatureSize(id))
+    st.ac.dodge + st.ac.misc + st.effectAc + dexMod +
+    sizeModifier(ctx.creatureSize(id))
 
 proc attackCount*(bab: int32): int32 =
   ## Iterative attacks per round: BAB 1-5 one, 6-10 two, 11-15 three, ...
@@ -260,9 +262,9 @@ proc savingThrowTotal*(ctx: EngineCtx, rules: Rules, id: uint32,
         of stWill: int32(abWis.ord)
       total = abilityModifier(ch.abilityScore(abil))
   let bonus = case kind
-    of stFort: st.fortBonus
-    of stReflex: st.reflexBonus
-    of stWill: st.willBonus
+    of stFort: st.fortBonus + st.effectFort
+    of stReflex: st.reflexBonus + st.effectReflex
+    of stWill: st.willBonus + st.effectWill
   total + bonus
 
 proc skillTotal*(ctx: EngineCtx, rules: Rules, id: uint32,
@@ -270,7 +272,9 @@ proc skillTotal*(ctx: EngineCtx, rules: Rules, id: uint32,
   ## GetSkillRank semantics: ranks + key-ability modifier (-1 unknown).
   if not ctx.chars.hasKey(id): return 0
   if rules != nil: return rules.skillRank(ctx.chars[id], skill)
-  ctx.chars[id].baseSkills.getOrDefault(skill, 0)
+  ctx.chars[id].baseSkills.getOrDefault(skill, 0) +
+    (if ctx.chars[id].effectSkills.len > 0:
+       ctx.chars[id].effectSkills.getOrDefault(skill, 0) else: 0)
 
 proc initiativeRoll*(rng: var Rng, ctx: EngineCtx, id: uint32): int32 =
   var dexMod = 0'i32
@@ -343,7 +347,8 @@ proc savingThrowNative*(rng: var Rng, ctx: EngineCtx, rules: Rules,
   let imm = synergySaveImmunity(saveType)
   if imm > 0:
     let st = ctx.stateOf(targetId)
-    if (st.immunityMask and (1'u64 shl imm)) != 0: return 2
+    if ((st.immunityMask or st.effectImmunityMask) and (1'u64 shl imm)) != 0:
+      return 2
   savingThrowCheck(rng, savingThrowTotal(ctx, rules, targetId, kind), dc)
 
 proc skillCheck*(rng: var Rng, total, dc: int32): bool =
@@ -360,36 +365,54 @@ proc applyDamage*(ctx: EngineCtx, targetId: uint32, amount: int32,
   if creatureDead(ctx, targetId): return
   var st = ctx.stateFor(targetId)
   var dmg = amount
-  let immPct = clamp(st.damageImmunity.getOrDefault(dtype, 0), 0, 100)
+  let immPct = clamp(max(st.damageImmunity.getOrDefault(dtype, 0),
+                         st.effectDamageImmunity.getOrDefault(dtype, 0)),
+                     0, 100)
   if immPct >= 100:
     result.immune = true
     dmg = 0
   elif immPct > 0:
     dmg = dmg * (100 - immPct) div 100
-  let resist = max(0'i32, st.damageResistance.getOrDefault(dtype, 0))
+  let resist = max(0'i32, max(st.damageResistance.getOrDefault(dtype, 0),
+                              st.effectResistance.getOrDefault(dtype, 0)))
   if resist > 0 and dmg > 0:
     let cut = min(resist, dmg)
     dmg -= cut
     result.resisted += cut
-  # Damage reduction applies to physical weapon damage only (3.5/NWN).
-  if st.damageReduction > 0 and power < st.damageReductionPower and dmg > 0 and
+  # Damage reduction applies to physical damage only (3.5/NWN). The
+  # applicable DR is the larger of the state's DR and active effect DR
+  # whose power is not bypassed by `power`.
+  if dmg > 0 and
      dtype in [DamageTypeBludgeoning, DamageTypePiercing, DamageTypeSlashing]:
-    let cut = min(st.damageReduction, dmg)
-    dmg -= cut
-    result.resisted += cut
+    var dr = 0'i32
+    if st.damageReduction > 0 and power < st.damageReductionPower:
+      dr = max(dr, st.damageReduction)
+    if st.effectDamageReduction > 0 and
+       power < st.effectDamageReductionPower:
+      dr = max(dr, st.effectDamageReduction)
+    if dr > 0:
+      let cut = min(dr, dmg)
+      dmg -= cut
+      result.resisted += cut
   result.applied = max(0'i32, dmg)
   if result.applied > 0:
     st.damageTaken[dtype] = st.damageTaken.getOrDefault(dtype, 0) + result.applied
     st.totalDamageTaken += result.applied
+    var hpLoss = result.applied
+    if st.tempHp > 0:
+      let absorbed = min(st.tempHp, hpLoss)
+      st.tempHp -= absorbed
+      hpLoss -= absorbed
+      result.absorbed = absorbed
     if ctx.chars.hasKey(targetId):
       var ch = ctx.chars[targetId]
-      ch.currentHp = max(0'i32, ch.currentHp - result.applied)
+      ch.currentHp = max(0'i32, ch.currentHp - hpLoss)
       ctx.chars[targetId] = ch
     else:
       if st.maxHp <= 0:
         st.maxHp = 1
         st.hp = 1
-      st.hp = max(0'i32, st.hp - result.applied)
+      st.hp = max(0'i32, st.hp - hpLoss)
   if ctx.chars.hasKey(targetId):
     if ctx.chars[targetId].currentHp <= 0:
       st.dead = true
@@ -413,3 +436,40 @@ proc heal*(ctx: EngineCtx, targetId: uint32, amount: int32): int32 =
   let before = currentHp(ctx, targetId)
   setCurrentHp(ctx, targetId, before + amount)
   currentHp(ctx, targetId)
+
+proc killCreature*(ctx: EngineCtx, targetId: uint32): bool =
+  ## Marks a creature dead (0 HP) and clears its combat targets. Returns
+  ## false when the target is not a living creature.
+  if not ctx.isCreature(targetId): return false
+  if creatureDead(ctx, targetId): return true
+  if ctx.chars.hasKey(targetId):
+    var ch = ctx.chars[targetId]
+    ch.currentHp = 0
+    ctx.chars[targetId] = ch
+  var st = ctx.stateFor(targetId)
+  if not ctx.chars.hasKey(targetId):
+    if st.maxHp <= 0: st.maxHp = 1
+    st.hp = 0
+  st.dead = true
+  st.inCombat = false
+  st.attackTarget = 0
+  st.attemptedTarget = 0
+  ctx.combat[targetId] = st
+  true
+
+proc raiseCreature*(ctx: EngineCtx, targetId: uint32, hp: int32 = 1): bool =
+  ## Raises a dead creature to `hp` HP (clamped to max). Returns false if
+  ## the target is not a creature; a living creature is left unchanged.
+  if not ctx.isCreature(targetId): return false
+  if not creatureDead(ctx, targetId): return true
+  if ctx.chars.hasKey(targetId):
+    var ch = ctx.chars[targetId]
+    ch.currentHp = min(max(1'i32, hp), max(1'i32, ch.maxHp))
+    ctx.chars[targetId] = ch
+  var st = ctx.stateFor(targetId)
+  if not ctx.chars.hasKey(targetId):
+    if st.maxHp <= 0: st.maxHp = 1
+    st.hp = min(max(1'i32, hp), max(1'i32, st.maxHp))
+  st.dead = false
+  ctx.combat[targetId] = st
+  true
