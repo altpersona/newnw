@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 6 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 7 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -234,6 +234,30 @@ Session log:
   `ActionRandomWalk`, door bash/knock/lockpick + timed door animation,
   trigger Z bounds, static GIC placeables, creature OnSpawn hooks at module
   load, full `.utc` character data.
+- 2026-12-28 S2m (ocgo, segment #9) — M2.8 interaction: `interact.nim`
+  (DLG/JRL parsers, conversation/quest state helpers, final-entry XP rules);
+  world integration (`World.journal/questLogs/convs/dlgCache/lastConversation/
+  restDue/followers/lastRestEventType/maxHenchmen` + module event script
+  slots; `chooseReply`, `startConversation`, `endConversation`, `respawnPC`,
+  `handleCreatureDeath`; event-loop follower + rest phases; `loadModule`
+  stores `resources`, module player-event scripts and `module.jrl`); natives
+  for dialogue (`ActionStartConversation`, `BeginConversation`,
+  pause/resume, `IsInConversation`, `GetLastSpeaker`,
+  `SpeakOneLinerConversation`, speak family), journal
+  (`Add/RemoveJournalQuestEntry`, `GetJournalQuestExperience`), rest
+  (`ActionRest`, `ForceRest`, `GetIsResting`, `GetLastPCRested`,
+  `GetLastRestEventType`), death/respawn queries, henchmen/familiars/summons
+  (`Add/Remove/GetHenchman`, `Get/SetMaxHenchmen`, `SummonAnimalCompanion`,
+  `SummonFamiliar`, `RemoveSummonedAssociate`, possession stubs), followers
+  (`ActionForceFollowObject`) and plot flags; `EngineCtx.onCreatureDied`
+  hook from `effects.nim`; save/load of quest logs, associate links, plot
+  flags, `maxHenchmen`, module event slots; `formats/interact.md` added,
+  `formats/world.md`/`formats/save.md` synced; `tests/interact_tests.nim`;
+  148/148 tests. **Progress 24/39 WPs (~62%).** Next: M2.9 oracle stat
+  comparison. Deferred: action-param script execution, full party model
+  (party flags apply to all PCs), familiar possession/name natives,
+  `ActionWait`/`ClearAllActions`, `EffectSummonCreature` spawning, associate
+  cleanup on master death/destroy, dialogue skill/class checks.
 
 ## 2. Proposed source layout
 

@@ -19,7 +19,7 @@ Top-level fields:
 | `simMs`, `round`, `maxBurst`, `rng` | event-loop clock anchor and deterministic RNG state (`rng` is the 64-bit state stored as a signed JSON integer bit-pattern) |
 | `clock` | `GameClock` fields (`hoursPerDay`, `daysPerMonth`, `monthsPerYear`, `dawnHour`, `duskHour`, `minPerHour`, `gameMs`, `simMs`, `baseSimMs`, `baseGameMs`) |
 | `nextId`, `moduleId`, `areaId`, `nextEffectId`, `nextEffectSeq`, `nextItemPropId`, `nextLocId` | object/effect/item-property/location handle counters |
-| `objects` | array in object-id order: `id`, `kind` (enum name), `tag`, `name`, `resref`, `areaId`, `isPC`, `commandable`, script slots (`onHeartbeat`, `onAttacked`, `onDamaged`, `onDeath`, `onUserDefined`, plus M2.7 `onOpen`, `onClosed`, `onUsed`, `onFailToOpen`, `onEnter`, `onExit`, `onConversation`, `onSpawn`, `onClick`), `eventScripts` (slot id string keys), M2.7 space state (`doorOpen`, `locked`, `keyRequired`, `keyTag`, `useable`, `transitionFlags`, `transitionTo`, `transitionTarget`, `triggerType`, `triggerPoly`, `placeableType`, `appearance`), position/facing, `nextHeartbeatMs` (new fields are optional when loading older saves) |
+| `objects` | array in object-id order: `id`, `kind` (enum name), `tag`, `name`, `resref`, `areaId`, `isPC`, `commandable`, script slots (`onHeartbeat`, `onAttacked`, `onDamaged`, `onDeath`, `onUserDefined`, plus M2.7 `onOpen`, `onClosed`, `onUsed`, `onFailToOpen`, `onEnter`, `onExit`, `onConversation`, `onSpawn`, `onClick`), `eventScripts` (slot id string keys), M2.7 space state (`doorOpen`, `locked`, `keyRequired`, `keyTag`, `useable`, `transitionFlags`, `transitionTo`, `transitionTarget`, `triggerType`, `triggerPoly`, `placeableType`, `appearance`), M2.8 `plot`, `masterId`, `associateType`, position/facing, `nextHeartbeatMs` (new fields are optional when loading older saves) |
 | `locals` | object id → `{name: {kind, v}}`; kinds `int`, `float`, `string`, `object`, `location`, `vector` (actions are not persisted) |
 | `chars` | object id → `Character` (race, subRace, gender, alignment[2], baseAbilities[6], abilityBonuses[6], xp, current/max HP, baseSkills, feats, sizeCategory, effect/item aggregates, classes `[{classId, level}]`) |
 | `combat` | object id → full `CombatState` including AC, bonuses, targets, dead/combat flags, weapon and equip weapon profiles, immunity mask, resistance/immunity/damage-taken maps, effect and equipment aggregates, temp HP |
@@ -28,6 +28,9 @@ Top-level fields:
 | `items`, `itemProps`, `inventory`, `gold`, `stores` | item sheets, six-field item properties (with duration/expiry/tag), possessor → item handle list in order, gold per object, merchant store state |
 | `locations` | location handle → `{areaId, x, y, z, facing}` |
 | `startLocation` | module entry location (`Mod_Entry_*`, optional) |
+| `questLogs` | object id → `{states: {plotID: state}, xpAwarded: [plotID...]}` (M2.8 journal state) |
+| `maxHenchmen` | `SetMaxHenchmen` value (default 1) |
+| `moduleEvents` | `{death, dying, rest, respawn}` module player-event script slots read from `module.ifo` (M2.8) |
 | `campaign` | `{databases: [[row...], ...]}` snapshot of in-memory campaign variables (see below) |
 
 ### Persistence boundaries
@@ -41,7 +44,13 @@ Top-level fields:
   area/tileset `.set`/`.wok` resources), VM programs/actions captured in
   locals, cursor positions for enumeration natives, visual events,
   `host.errors`, and `lastEquipped`/`lastUnequipped`/`lastLocation` scratch
-  fields.
+  fields. M2.8 interaction transients are also not persisted: active
+  conversations (`World.convs`), the dialogue transcript/`lastConversation`,
+  parsed dialogue cache, pending rests (`World.restDue`), follower rules
+  (`World.followers`), `lastSpeakerId`/`lastPCRested`/`lastRestEventType`/
+  `lastPlayerDied`/`lastRespawnPresser`, and the `module.jrl` journal
+  definitions (derived from the module resource). Associate links survive
+  through the object `masterId`/`associateType` fields.
 - On load, derived indexes (`areas`, `pcs`, `residents`, `tags`, `hbIds`,
   `nextHbMs`) are rebuilt in object-id order. Heartbeat scheduling resumes
   from each saved object's `nextHeartbeatMs`.

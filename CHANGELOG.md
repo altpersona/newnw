@@ -1,5 +1,31 @@
 # CHANGELOG — newnw
 
+## 0.19.0 — 2026-12-28
+- M2.8 interaction: `src/newnw/interact.nim` parses DLG (`StartingList`,
+  entries/replies, link conditions, node action/condition scripts, action
+  params, EE `Quest`/`QuestEntry` hooks, `EndConversation`/`EndConverAbort`)
+  and JRL (`module.jrl` categories/entries/`End` flag) GFF resources, with
+  journal state helpers (quest states, override rules, final-entry XP once).
+- World integration: dialogue runtime (`World.convs`, `chooseReply`,
+  condition/action scripts as speaker with `GetPCSpeaker`, pause/resume,
+  abort/end scripts, transcript + `lastConversation`, dialogue journal
+  hooks), journal natives (`Add/RemoveJournalQuestEntry`,
+  `GetJournalQuestExperience`), rest (`ActionRest` with 6 s schedule,
+  `ForceRest`, effect stripping, `GetIsResting`, `GetLastPCRested`,
+  `GetLastRestEventType`, module `Mod_OnPlrRest`), death/respawn (unified
+  `handleCreatureDeath` via combat/effect kills, `Mod_OnPlrDying`/
+  `Mod_OnPlrDeath`/`Mod_OnPlrRespawn`, `respawnPC`, `GetLastPlayerDied`,
+  `GetLastRespawnButtonPresser`), henchmen/companions/familiars/summons
+  (`Add/Remove/GetHenchman`, `Get/SetMaxHenchmen`, `SummonAnimalCompanion`,
+  `SummonFamiliar` from `.utc` templates, `RemoveSummonedAssociate`),
+  followers (`ActionForceFollowObject`, event-loop follower phase), plot
+  flags (`SetPlotFlag`/`GetPlotFlag`) and speak natives; `loadModule` loads
+  module player-event scripts and `module.jrl` and keeps the resource
+  resolver; save/load persists quest logs, associate links, plot flags,
+  `maxHenchmen` and module event slots. `formats/interact.md` added;
+  `formats/world.md`, `formats/save.md` synced; `tests/interact_tests.nim`;
+  148/148 tests.
+
 ## 0.18.0 — 2026-12-28
 - M2.7 space: `src/newnw/space.nim` adds ASCII WOK/PWK/DWK walkmesh parsing
   (binary `BMC ` rejected), tileset `.set` parsing, area walkmesh composition

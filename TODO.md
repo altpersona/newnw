@@ -60,8 +60,22 @@ open decisions). Execution plan: ACTION_PLAN.md.
   walkmesh reader, PWK/DWK obstacle volumes in pathfinding, `ActionRandomWalk`,
   door bash/knock/lockpick + timed animation, trigger Z bounds, static GIC
   placeables, creature OnSpawn at module load, full `.utc` character data.
-- [ ] **M2.8 Interaction**: dialogue runtime (DLG), quests/journal glue,
-  rest/death/respawn, henchmen/familiars/summons.
+- [x] **M2.8 Interaction**: dialogue runtime (DLG: conditions/actions,
+  reply selection via `World.chooseReply`, pause/resume, journal hooks, end
+  scripts), journal (JRL `module.jrl`, `Add/RemoveJournalQuestEntry`,
+  `GetJournalQuestExperience`, final-entry XP once), rest (`ActionRest` 6 s
+  schedule, `ForceRest`, `Mod_OnPlrRest`), death/respawn (unified
+  `handleCreatureDeath`, `Mod_OnPlrDying`/`Mod_OnPlrDeath`/`Mod_OnPlrRespawn`,
+  `respawnPC`), henchmen/familiars/summons (`Summon*` templates from master
+  locals `newnw_animal_companion`/`newnw_familiar`, replace same kind,
+  follow at 2 m), followers (`ActionForceFollowObject`), plot flags —
+  `formats/interact.md`. Deferred: action params execution, party model
+  (party flags apply to all PCs), familiar possession/name natives,
+  `ActionWait`/`ClearAllActions`, summon effects from `EffectSummonCreature`,
+  associate cleanup on master death/destroy, dialogue skill/class checks
+  beyond script conditions.
+- [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,
+  XP totals with annotated tolerance; PRC8 class levels 1→20.
 - [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,
   XP totals with annotated tolerance; PRC8 class levels 1→20.
 - [ ] **Grow natives on demand** from `reports/builtin-frequency.csv` and

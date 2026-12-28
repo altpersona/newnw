@@ -77,6 +77,9 @@ type
     triggerPoly*: seq[array[2, float32]]  # trigger polygon, offsets from pos
     placeableType*: int32
     appearance*: int32
+    plot*: bool              # SetPlotFlag/GetPlotFlag (M2.8)
+    masterId*: uint32        # associate master (M2.8)
+    associateType*: int32    # Assoc* kind (0 = none, M2.8)
     queue*: seq[VmValue]     # assigned actions, front first
     nextHeartbeatMs*: int64  # sim time of the next heartbeat
 
@@ -264,7 +267,9 @@ type
   EventKind* = enum
     evNone, evModuleLoad, evAreaEnter, evAreaExit, evCreatureSpawn,
     evCreatureDeath, evHeartbeat, evAttacked, evDamaged, evUserDefined,
-    evTriggerEnter, evTriggerExit, evDoorOpen, evDoorClosed, evUsed
+    evTriggerEnter, evTriggerExit, evDoorOpen, evDoorClosed, evUsed,
+    evConversation, evPlayerDying, evPlayerDeath, evPlayerRespawn,
+    evPlayerRest
 
   EventArgs* = object
     kind*: EventKind
@@ -309,6 +314,7 @@ type
     lastEquipped*, lastEquippedBy*: uint32
     lastUnequipped*, lastUnequippedBy*: uint32
     onEquipmentChanged*: proc (ctx: EngineCtx, targetId: uint32) {.closure.}
+    onCreatureDied*: proc (ctx: EngineCtx, creatureId, killerId: uint32) {.closure.}
     locations*: Table[uint32, Location]
     nextLocId*: uint32
     lastLocation*: uint32

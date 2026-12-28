@@ -12,7 +12,7 @@ import std/[algorithm, json, options, sequtils, streams, strutils, tables]
 
 import neverwinter/gff
 
-import newnw/[nwvm, natives, world, rules, items, campaign]
+import newnw/[nwvm, natives, world, rules, items, campaign, interact]
 
 const
   SaveFormat* = "newnw-save"
@@ -167,6 +167,8 @@ proc jObject(o: WorldObject): JsonNode =
     "transitionTarget": js(o.transitionTarget),
     "triggerType": js(o.triggerType), "triggerPoly": poly,
     "placeableType": js(o.placeableType), "appearance": js(o.appearance),
+    "plot": js(o.plot), "masterId": js(o.masterId),
+    "associateType": js(o.associateType),
     "posX": js(o.posX), "posY": js(o.posY), "posZ": js(o.posZ),
     "facing": js(o.facing), "nextHeartbeatMs": js(o.nextHeartbeatMs)}
   var es = newJObject()
@@ -201,6 +203,8 @@ proc fromObject(n: JsonNode): WorldObject =
     triggerType: getI32(n, "triggerType"),
     placeableType: getI32(n, "placeableType"),
     appearance: getI32(n, "appearance"),
+    plot: getB(n, "plot"), masterId: getU32(n, "masterId"),
+    associateType: getI32(n, "associateType"),
     posX: getF(n, "posX"), posY: getF(n, "posY"), posZ: getF(n, "posZ"),
     facing: getF(n, "facing"),
     nextHeartbeatMs: getI(n, "nextHeartbeatMs", high(int64)),
@@ -564,6 +568,22 @@ proc saveWorld*(w: World): string =
   for id, l in ctx.locations: locs[$id] = jLocation(l)
   root["locations"] = locs
 
+  # M2.8 interaction state: journal/quest states, associate limits and
+  # module player-event script slots (active conversations and rests are
+  # transient).
+  var qlogs = newJObject()
+  for id, log in w.questLogs:
+    var states = newJObject()
+    for plot, state in log.states: states[plot] = js(state)
+    var awarded = newJArray()
+    for plot in log.xpAwarded: awarded.add js(plot)
+    qlogs[$id] = %*{"states": states, "xpAwarded": awarded}
+  root["questLogs"] = qlogs
+  root["maxHenchmen"] = js(w.maxHenchmen)
+  root["moduleEvents"] = %*{
+    "death": js(w.modOnPlrDeath), "dying": js(w.modOnPlrDying),
+    "rest": js(w.modOnPlrRest), "respawn": js(w.modOnPlrRespawn)}
+
   if not w.campaignDb.isNil:
     root["campaign"] = jCampaign(w.campaignDb)
   else:
@@ -689,6 +709,26 @@ proc loadWorld*(resolver: proc (name: string): Option[string],
       w.hbIds.add id
       nextHb = min(nextHb, o.nextHeartbeatMs)
   w.nextHbMs = nextHb
+  if root.hasKey("questLogs") and root["questLogs"].kind == JObject:
+    for key, n in root["questLogs"].pairs:
+      var id: uint32
+      try: id = uint32(parseInt(key))
+      except ValueError: continue
+      var log = QuestLog(states: initTable[string, int32](), xpAwarded: @[])
+      if n.hasKey("states") and n["states"].kind == JObject:
+        for plot, st in n["states"].pairs:
+          if st.kind == JInt: log.states[plot] = int32(st.getBiggestInt())
+      if n.hasKey("xpAwarded") and n["xpAwarded"].kind == JArray:
+        for e in n["xpAwarded"]:
+          if e.kind == JString: log.xpAwarded.add e.getStr()
+      w.questLogs[id] = log
+  w.maxHenchmen = getI32(root, "maxHenchmen", 1)
+  if root.hasKey("moduleEvents") and root["moduleEvents"].kind == JObject:
+    let me = root["moduleEvents"]
+    w.modOnPlrDeath = getS(me, "death")
+    w.modOnPlrDying = getS(me, "dying")
+    w.modOnPlrRest = getS(me, "rest")
+    w.modOnPlrRespawn = getS(me, "respawn")
   if not root.hasKey("campaign") or root["campaign"].isNil: return
   if campaignPath.len == 0:
     restoreCampaign(w.campaign, root["campaign"])

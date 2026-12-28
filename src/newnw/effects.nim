@@ -382,18 +382,28 @@ proc recomputeEffects*(ctx: EngineCtx, targetId: uint32) =
 
 proc removeAppliedHandle*(ctx: EngineCtx, targetId, handle: uint32): bool
 
+proc notifyIfKilled(ctx: EngineCtx, targetId: uint32, killed: bool) =
+  ## Runs the world's death callback for a kill performed by an effect
+  ## (M2.8), with the target's last damager as the killer.
+  if killed and not ctx.onCreatureDied.isNil:
+    ctx.onCreatureDied(ctx, targetId, ctx.stateOf(targetId).lastDamager)
+
 proc applyInstant(ctx: EngineCtx, e: Effect, targetId: uint32) =
   case e.effectType
   of EffectTypeHeal:
     discard heal(ctx, targetId, getInt(e, 0, 0))
   of EffectTypeDamage:
     let dtype = getInt(e, 1, DamageTypeMagical)
-    discard applyDamage(ctx, targetId, getInt(e, 0, 0), dtype, getInt(e, 2, 0))
+    let res = applyDamage(ctx, targetId, getInt(e, 0, 0), dtype,
+                          getInt(e, 2, 0))
+    notifyIfKilled(ctx, targetId, res.killed)
   of EffectTypeResurrection:
     discard raiseCreature(ctx, targetId, 1)
   of EffectTypeDeath:
     if ctx.isCreature(targetId) and not blockedByImmunity(ctx, targetId, e):
-      discard killCreature(ctx, targetId)
+      let wasDead = creatureDead(ctx, targetId)
+      let ok = killCreature(ctx, targetId)
+      notifyIfKilled(ctx, targetId, ok and not wasDead)
   of EffectTypeVisualEffect:
     ctx.visualEvents.add VisualEvent(
       targetId: targetId, vfxId: getInt(e, 0, 0),
@@ -577,7 +587,8 @@ proc processEffectEvents*(ctx: EngineCtx, simMs: int64) =
       if e.tickAmount > 0:
         discard heal(ctx, t, e.tickAmount)
       elif e.tickAmount < 0:
-        discard applyDamage(ctx, t, -e.tickAmount, DamageTypeMagical)
+        let res = applyDamage(ctx, t, -e.tickAmount, DamageTypeMagical)
+        notifyIfKilled(ctx, t, res.killed)
       e.nextTickMs += e.tickIntervalMs
       ctx.effects[h] = e
 

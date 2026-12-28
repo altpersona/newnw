@@ -119,6 +119,16 @@ proc runNamed*(host: ScriptHost, name: string): bool =
   discard host.runBytes(bytesOpt.get(), name)
   result = true
 
+proc runNamedValue*(host: ScriptHost, name: string): tuple[found: bool,
+                                                           value: VmValue] =
+  ## Runs a script by resref and returns its VM result (condition scripts).
+  ## `found` is false when the script does not exist; the error is recorded.
+  let bytesOpt = host.resolver(name.toLowerAscii)
+  if bytesOpt.isNone:
+    host.errors.add("script not found: " & name)
+    return (false, vmInt(0))
+  (true, host.runBytes(bytesOpt.get(), name))
+
 proc runAction*(host: ScriptHost, a: VmAction): VmValue =
   ## Runs a captured action (delayed or assigned) on its frame snapshot.
   try:

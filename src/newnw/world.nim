@@ -8,7 +8,7 @@ import std/[algorithm, math, options, sequtils, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
 import newnw/[nwvm, natives, host, rules, combat, effects, items, campaign,
-              space]
+              space, interact]
 
 const
   WalkSpeed* = 1.5'f32     # meters per second (ActionMove* bRun = FALSE)
@@ -74,6 +74,21 @@ type
     cmdQueues*: Table[uint32, seq[SpaceCmd]]  # queued Action* commands
     moves*: Table[uint32, MoveState]    # active movement per object
     triggersInside*: Table[uint32, seq[uint32]]  # object -> triggers entered
+    # M2.8 interaction state
+    journal*: Journal                   # module.jrl definitions
+    questLogs*: Table[uint32, QuestLog] # creature id -> journal state
+    convs*: Table[uint32, ConvState]    # pc id -> active conversation
+    lastConversation*: ConvState        # most recently ended conversation
+    dlgCache*: Table[string, Dialogue]  # parsed DLG cache
+    lastSpeakerId*: uint32
+    restDue*: Table[uint32, int64]      # creature id -> rest completion sim ms
+    lastPCRested*: uint32
+    lastRestEventType*: int32
+    lastPlayerDied*: uint32
+    lastRespawnPresser*: uint32
+    maxHenchmen*: int32
+    followers*: Table[uint32, tuple[target: uint32, dist: float32]]
+    modOnPlrDeath*, modOnPlrDying*, modOnPlrRest*, modOnPlrRespawn*: string
 
 proc `$`*(t: CalendarTime): string =
   $t.year & "/" & $t.month & "/" & $t.day & " " & $t.hour & ":" &
@@ -167,10 +182,15 @@ proc installWorldNatives*(w: World)
 proc installCombatNatives*(w: World)
 proc installBridgeNatives*(w: World)
 proc installSpaceNatives*(w: World)
+proc installInteractionNatives*(w: World)
 proc combatTurn(w: World, id: uint32)
+proc handleCreatureDeath*(w: World, targetId, killerId: uint32)
 proc processCommands(w: World): bool
 proc processMoves(w: World): bool
+proc processRests(w: World): bool
+proc processFollowers(w: World)
 proc nextMoveDue(w: World): int64
+proc nextRestDue(w: World): int64
 proc pendingCommands(w: World): bool
 
 proc campaign*(w: World): CampaignStore =
@@ -194,11 +214,21 @@ proc newWorld*(resolver: proc (name: string): Option[string],
                 spaces: initTable[uint32, AreaSpace](),
                 cmdQueues: initTable[uint32, seq[SpaceCmd]](),
                 moves: initTable[uint32, MoveState](),
-                triggersInside: initTable[uint32, seq[uint32]]())
+                triggersInside: initTable[uint32, seq[uint32]](),
+                questLogs: initTable[uint32, QuestLog](),
+                convs: initTable[uint32, ConvState](),
+                dlgCache: initTable[string, Dialogue](),
+                lastRestEventType: RestEventInvalid,
+                maxHenchmen: 1,
+                restDue: initTable[uint32, int64](),
+                followers: initTable[uint32, tuple[target: uint32,
+                                                   dist: float32]]())
   if campaignPath.len > 0:
     w.campaignDb = openCampaignDb(campaignPath)
   w.host.ctx.now = proc (): int64 = w.simMs
   w.host.vm.clock = proc (): int64 = w.simMs
+  w.host.ctx.onCreatureDied = proc (ctx: EngineCtx, id, killer: uint32) =
+    w.handleCreatureDeath(id, killer)
   w.installWorldNatives()
   if rules != nil: installCharacterNatives(w.host.vm, w.host.ctx, rules)
   w.installCombatNatives()
@@ -209,6 +239,7 @@ proc newWorld*(resolver: proc (name: string): Option[string],
       w.resources(resref, ext))
   w.installBridgeNatives()
   w.installSpaceNatives()
+  w.installInteractionNatives()
   result = w
 
 proc dispatch*(w: World, ev: EventArgs, run: proc ()) =
@@ -294,6 +325,8 @@ proc pass(w: World) =
       if spend(): w.runAction(id, a)
   if processCommands(w): dropped = true
   if processMoves(w): dropped = true
+  processFollowers(w)
+  if processRests(w): dropped = true
   var dueCombat: seq[uint32] = @[]
   for id, st in ctx.combat:
     if st.inCombat and st.nextAttackMs <= w.simMs and ctx.objects.hasKey(id):
@@ -338,6 +371,8 @@ proc advance*(w: World, deltaMs: int64) =
     if pendingCommands(w): t = min(t, w.simMs)
     let nextMove = nextMoveDue(w)
     if nextMove < t: t = nextMove
+    let nextRest = nextRestDue(w)
+    if nextRest < t: t = nextRest
     for e in w.delayed:
       if e.dueMs < t: t = e.dueMs     # earliest scheduled event
     for id, st in w.host.ctx.combat:
@@ -352,7 +387,8 @@ proc advance*(w: World, deltaMs: int64) =
       w.clock.tick(t)
     pass(w)
     if w.haltedAt == w.simMs: break
-    var pending = pendingCommands(w) or nextMoveDue(w) <= w.simMs
+    var pending = pendingCommands(w) or nextMoveDue(w) <= w.simMs or
+                  nextRestDue(w) <= w.simMs
     for e in w.delayed:
       if e.dueMs <= w.simMs: pending = true
     for id, st in w.host.ctx.combat:
@@ -450,6 +486,7 @@ proc loadModule*(w: World, getResource: ResourceResolver): bool =
   ## module.ifo is unreadable.
   let data = getResource("module", "ifo")
   if data.isNone: return false
+  if not getResource.isNil: w.resources = getResource
   let ifo = readGffRoot(newStringStream(data.get()), lazyLoad = false)
   let ctx = w.host.ctx
   let modId = ctx.moduleId
@@ -531,6 +568,17 @@ proc loadModule*(w: World, getResource: ResourceResolver): bool =
     of 3: setLocal(ctx, modId, name, vmString(v.getOrDefault("Value", "")))
     else: discard
   w.setHeartbeat(modId, m.onHeartbeat)
+  # M2.8 module event scripts and the module journal definition.
+  w.modOnPlrDeath = $ifo.getOrDefault("Mod_OnPlrDeath", GffResRef(""))
+  w.modOnPlrDying = $ifo.getOrDefault("Mod_OnPlrDying", GffResRef(""))
+  w.modOnPlrRest = $ifo.getOrDefault("Mod_OnPlrRest", GffResRef(""))
+  w.modOnPlrRespawn = $ifo.getOrDefault("Mod_OnPlrRespawn", GffResRef(""))
+  let jrl = getResource("module", "jrl")
+  if jrl.isSome:
+    try:
+      w.journal = parseJournal(jrl.get())
+    except CatchableError:
+      w.host.errors.add("module.jrl: parse failed")
   result = true
 
 # ---- combat (M2.3) ----
@@ -554,6 +602,34 @@ proc runUserEvent*(w: World, objId: uint32, number: int32) =
   w.dispatch(EventArgs(kind: evUserDefined, selfId: objId,
                        userDefined: number),
              proc () = discard w.host.runNamed(script))
+
+proc runModuleEvent(w: World, script: string, kind: EventKind,
+                    pcId: uint32) =
+  ## Runs a module event script (OnPlayerDeath/Dying/Rest/Respawn) with the
+  ## module as OBJECT_SELF and `pcId` as the event's other object.
+  if script.len == 0: return
+  let modId = w.host.ctx.moduleId
+  w.dispatch(EventArgs(kind: kind, selfId: modId, otherId: pcId,
+                       speakerId: pcId),
+             proc () = discard w.host.runNamed(script))
+
+proc handleCreatureDeath*(w: World, targetId, killerId: uint32) =
+  ## Creature death hook (M2.8): runs the creature's OnDeath script and, for
+  ## a PC, the module OnPlayerDying then OnPlayerDeath events when the PC
+  ## remains dead. Called once per living -> dead transition.
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(targetId): return
+  let o = ctx.objects[targetId]
+  if o.kind != okCreature: return
+  w.restDue.del targetId
+  w.followers.del targetId
+  w.runHookFrom(targetId, o.onDeath, evCreatureDeath, killerId)
+  if not ctx.objects.hasKey(targetId): return
+  if ctx.objects[targetId].isPC:
+    w.lastPlayerDied = targetId
+    w.runModuleEvent(w.modOnPlrDying, evPlayerDying, targetId)
+    if ctx.objects.hasKey(targetId) and creatureDead(ctx, targetId):
+      w.runModuleEvent(w.modOnPlrDeath, evPlayerDeath, targetId)
 
 # ---- space: movement, triggers, doors, placeables, transitions (M2.7) ----
 
@@ -687,6 +763,21 @@ proc jumpActorTo*(w: World, objId: uint32, dest: Location): bool =
   discard updateTriggers(w, objId)
   true
 
+proc respawnPC*(w: World, pcId: uint32): bool =
+  ## Respawns a dead PC (M2.8): revives at full HP, moves to the module start
+  ## location (firing area/trigger hooks) and runs the module OnPlayerRespawn
+  ## script, if any. Returns false when `pcId` is not a dead PC.
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(pcId): return false
+  if not ctx.objects[pcId].isPC: return false
+  if not creatureDead(ctx, pcId): return false
+  w.lastRespawnPresser = pcId
+  discard raiseCreature(ctx, pcId, maxHp(ctx, pcId))
+  if ctx.startLocation.areaId != 0:
+    discard jumpActorTo(w, pcId, ctx.startLocation)
+  w.runModuleEvent(w.modOnPlrRespawn, evPlayerRespawn, pcId)
+  true
+
 proc performTransition*(w: World, actorId, targetId: uint32): bool =
   let ctx = w.host.ctx
   if not ctx.objects.hasKey(actorId) or not ctx.objects.hasKey(targetId): return false
@@ -797,6 +888,83 @@ proc processMoves(w: World): bool =
   for id in ids:
     if w.moves.hasKey(id) and w.moves[id].nextStepMs <= w.simMs:
       if stepMove(w, id): result = true
+
+# ---- interaction: rest and followers (M2.8) ----
+
+proc fireRestEvent(w: World, id: uint32, eventType: int32): bool =
+  ## Records the rest event type and, for a PC with a module OnPlayerRest
+  ## script, runs it under the burst budget. Returns true when blocked.
+  w.lastRestEventType = eventType
+  let ctx = w.host.ctx
+  if id == 0 or not ctx.objects.hasKey(id) or not ctx.objects[id].isPC:
+    return false
+  w.lastPCRested = id
+  if w.modOnPlrRest.len == 0: return false
+  if not spendFromBurst(w): return true
+  w.runModuleEvent(w.modOnPlrRest, evPlayerRest, id)
+  false
+
+proc startRest(w: World, id: uint32, interrupt: bool) =
+  let ctx = w.host.ctx
+  if id == 0 or not ctx.isCreature(id) or creatureDead(ctx, id): return
+  if ctx.stateOf(id).inCombat and interrupt:
+    discard fireRestEvent(w, id, RestEventCancelled)
+    return
+  w.restDue[id] = w.simMs + RestMs
+  discard fireRestEvent(w, id, RestEventStarted)
+
+proc completeRest(w: World, id: uint32) =
+  let ctx = w.host.ctx
+  if id == 0 or not ctx.objects.hasKey(id) or not ctx.isCreature(id): return
+  if creatureDead(ctx, id) or ctx.stateOf(id).inCombat:
+    discard fireRestEvent(w, id, RestEventCancelled)
+    return
+  discard removeEffectsForRest(ctx, id)
+  let gap = maxHp(ctx, id) - currentHp(ctx, id)
+  if gap > 0: discard heal(ctx, id, gap)
+  discard fireRestEvent(w, id, RestEventFinished)
+
+proc nextRestDue(w: World): int64 =
+  result = high(int64)
+  for _, due in w.restDue:
+    if due < result: result = due
+
+proc processRests(w: World): bool =
+  ## Completes rests due at `simMs` in object-id order. Returns true when
+  ## the burst budget blocked a rest event hook.
+  result = false
+  if w.restDue.len == 0: return
+  var ids: seq[uint32] = @[]
+  for id, due in w.restDue:
+    if due <= w.simMs: ids.add id
+  ids.sort()
+  for id in ids:
+    if not w.restDue.hasKey(id): continue
+    w.restDue.del id
+    completeRest(w, id)
+
+proc processFollowers(w: World) =
+  ## Idle followers step toward their follow target when out of range.
+  if w.followers.len == 0: return
+  let ctx = w.host.ctx
+  var ids = toSeq(w.followers.keys)
+  ids.sort()
+  for id in ids:
+    let f = w.followers[id]
+    if not ctx.objects.hasKey(id) or not ctx.objects.hasKey(f.target) or
+       id == f.target:
+      w.followers.del id
+      continue
+    if w.moves.hasKey(id) or not ctx.isCreature(id) or
+       not ctx.isCreature(f.target): continue
+    let a = ctx.objects[id]
+    let t = ctx.objects[f.target]
+    if a.areaId != t.areaId: continue
+    let dx = a.posX - t.posX
+    let dy = a.posY - t.posY
+    let d = sqrt(dx * dx + dy * dy)
+    if d > max(f.dist, 1.0'f32):
+      discard startMoveTo(w, id, objLocOf(ctx, f.target), false)
 
 proc moveGoalFromObject(w: World, actorId, targetId: uint32,
                         range: float32, away: bool):
@@ -1460,8 +1628,7 @@ proc performAttack(w: World, attackerId, targetId: uint32) =
       w.runHookFrom(targetId, ctx.objects[targetId].onDamaged, evDamaged,
                     attackerId)
     if killed and ctx.objects.hasKey(targetId):
-      w.runHookFrom(targetId, ctx.objects[targetId].onDeath, evCreatureDeath,
-                    attackerId)
+      w.handleCreatureDeath(targetId, attackerId)
       w.endCombat(targetId)
       var others: seq[uint32] = @[]
       for id, st in ctx.combat:
@@ -1675,4 +1842,638 @@ proc installCombatNatives*(w: World) =
         st.raiseable = args[1].intVal != 0
         st.selectableWhenDead = args[2].intVal != 0
         ctx.combat[id] = st
+      vmInt(0))
+
+# ---- interaction: dialogue, journal, rest, death/respawn, associates (M2.8) ----
+
+proc getDialogue(w: World, resref: string): Option[Dialogue] =
+  let key = resref.toLowerAscii
+  if key.len == 0: return none(Dialogue)
+  if w.dlgCache.hasKey(key): return some(w.dlgCache[key])
+  if w.resources.isNil: return none(Dialogue)
+  let data = w.resources(key, "dlg")
+  if data.isNone: return none(Dialogue)
+  try:
+    let d = parseDlg(data.get())
+    w.dlgCache[key] = d
+    some(d)
+  except CatchableError:
+    none(Dialogue)
+
+proc isTrueValue(v: VmValue): bool =
+  case v.kind
+  of vkInt: v.intVal != 0
+  of vkFloat: v.floatVal != 0.0'f32
+  else: false
+
+proc runConvScript(w: World, speakerId, pcId: uint32, script: string):
+    tuple[found: bool, value: VmValue] =
+  if script.len == 0: return (false, vmInt(0))
+  if not spendFromBurst(w):
+    w.host.errors.add("event burst limit exceeded at sim ms " & $w.simMs)
+    return (false, vmInt(0))
+  var res: tuple[found: bool, value: VmValue] = (false, vmInt(0))
+  w.dispatch(EventArgs(kind: evConversation, selfId: speakerId,
+                       otherId: pcId, speakerId: pcId),
+             proc () = res = w.host.runNamedValue(script))
+  res
+
+proc condPasses(w: World, speakerId, pcId: uint32, script: string): bool =
+  ## Evaluates a DLG condition script (empty = always true); a missing
+  ## script records a host error and reads false.
+  if script.len == 0: return true
+  let res = runConvScript(w, speakerId, pcId, script)
+  res.found and isTrueValue(res.value)
+
+proc addJournalQuestOne(w: World, targetId: uint32, cat: JournalCategory,
+                        state: int32, allowOverrideHigher: bool): int32 =
+  let ctx = w.host.ctx
+  var log = w.questLogs.getOrDefault(targetId)
+  let r = addQuestState(log, cat, state, allowOverrideHigher)
+  w.questLogs[targetId] = log
+  if r.xp != 0 and ctx.chars.hasKey(targetId):
+    var ch = ctx.chars[targetId]
+    ch.xp += r.xp
+    ctx.chars[targetId] = ch
+  r.xp
+
+proc journalTargets(w: World, targetRaw: uint32, allParty,
+                    allPlayers: bool): seq[uint32] =
+  let ctx = w.host.ctx
+  let first = resolveObj(ctx, targetRaw)
+  if first != 0 and ctx.objects.hasKey(first) and
+     ctx.objects[first].kind == okCreature:
+    result.add first
+  if allParty or allPlayers:
+    for pc in ctx.pcs:
+      if ctx.objects.hasKey(pc) and pc notin result:
+        result.add pc
+
+proc applyNodeJournal(w: World, pcId: uint32, node: DialogueNode) =
+  ## EE dialogue journal hooks: nodes carrying a Quest/QuestEntry set the
+  ## party member's journal state (override allowed).
+  if node.quest.len == 0 or node.questEntry < 0: return
+  if not w.host.ctx.objects.hasKey(pcId): return
+  let cat = findCategory(w.journal, node.quest)
+  if cat.isNone: return
+  discard addJournalQuestOne(w, pcId, cat.get(), node.questEntry, true)
+
+proc objOrInvalid(ctx: EngineCtx, id: uint32): VmValue =
+  if id != 0 and ctx.objects.hasKey(id): vmObject(id)
+  else: vmObject(ObjInvalidRaw2)
+
+proc endConversation*(w: World, pcId: uint32, abort: bool = false): bool =
+  ## Ends the PC's active conversation; runs EndConverAbort or
+  ## EndConversation as the speaker with the PC as GetPCSpeaker.
+  if not w.convs.hasKey(pcId): return false
+  var st = w.convs[pcId]
+  if not st.active:
+    w.convs.del pcId
+    return false
+  w.convs.del pcId
+  st.active = false
+  var script = ""
+  let d = getDialogue(w, st.dlgResref)
+  if d.isSome:
+    script = if abort: d.get().endConverAbort else: d.get().endConversation
+  if script.len > 0:
+    discard runConvScript(w, st.speakerId, st.pcId, script)
+  w.lastConversation = st
+  true
+
+proc presentEntry(w: World, pcId: uint32, entryIdx: int) =
+  let ctx = w.host.ctx
+  if not w.convs.hasKey(pcId) or not w.convs[pcId].active: return
+  var st = w.convs[pcId]
+  let dOpt = getDialogue(w, st.dlgResref)
+  if dOpt.isNone:
+    discard endConversation(w, pcId, true)
+    return
+  let dlg = dOpt.get()
+  if entryIdx < 0 or entryIdx >= dlg.entries.len:
+    discard endConversation(w, pcId, false)
+    return
+  let node = dlg.entries[entryIdx]
+  st.currentNode = int32(entryIdx)
+  st.inReply = false
+  st.waitingChoice = false
+  st.replies = @[]
+  st.pendingEntry = -2
+  w.convs[pcId] = st
+  w.lastSpeakerId = st.speakerId
+  if node.script.len > 0:
+    discard runConvScript(w, st.speakerId, pcId, node.script)
+  applyNodeJournal(w, pcId, node)
+  if not w.convs.hasKey(pcId): return
+  st = w.convs[pcId]
+  if node.text.len > 0:
+    st.lines.add ConvLine(speakerId: st.speakerId, text: node.text,
+                          isReply: false)
+  w.convs[pcId] = st
+  var avail: seq[int32] = @[]
+  for link in node.links:
+    if link.index < 0 or link.index >= int32(dlg.replies.len): continue
+    if not condPasses(w, st.speakerId, pcId, link.active): continue
+    if not condPasses(w, st.speakerId, pcId,
+                      dlg.replies[link.index].active): continue
+    avail.add link.index
+  if not w.convs.hasKey(pcId): return
+  st = w.convs[pcId]
+  st.replies = avail
+  if st.paused:
+    if avail.len == 0:
+      st.waitingChoice = false
+      st.pendingEntry = -1
+    else:
+      st.waitingChoice = true
+    w.convs[pcId] = st
+  elif avail.len > 0:
+    st.waitingChoice = true
+    w.convs[pcId] = st
+  else:
+    w.convs[pcId] = st
+    discard endConversation(w, pcId, false)
+
+proc chooseReply*(w: World, pcId: uint32, choice: int): bool =
+  ## Advises the conversation runtime that the PC picked the `choice`-th
+  ## selectable reply (0-based, in link order). Runs the reply node and
+  ## advances to the first passing entry link, or ends the conversation.
+  if not w.convs.hasKey(pcId): return false
+  var st = w.convs[pcId]
+  if not st.active or not st.waitingChoice or st.paused: return false
+  if choice < 0 or choice >= st.replies.len: return false
+  let replyIdx = int(st.replies[choice])
+  let dOpt = getDialogue(w, st.dlgResref)
+  if dOpt.isNone:
+    discard endConversation(w, pcId, true)
+    return false
+  let dlg = dOpt.get()
+  if replyIdx < 0 or replyIdx >= dlg.replies.len: return false
+  let node = dlg.replies[replyIdx]
+  st.waitingChoice = false
+  st.inReply = true
+  st.currentNode = int32(replyIdx)
+  st.replies = @[]
+  st.pendingEntry = -2
+  w.convs[pcId] = st
+  w.lastSpeakerId = pcId
+  if node.script.len > 0:
+    discard runConvScript(w, st.speakerId, pcId, node.script)
+  applyNodeJournal(w, pcId, node)
+  if not w.convs.hasKey(pcId): return true
+  st = w.convs[pcId]
+  if node.text.len > 0:
+    st.lines.add ConvLine(speakerId: pcId, text: node.text, isReply: true)
+  w.convs[pcId] = st
+  var nextEntry = -1
+  for link in node.links:
+    if link.index < 0 or link.index >= int32(dlg.entries.len): continue
+    if not condPasses(w, st.speakerId, pcId, link.active): continue
+    if not condPasses(w, st.speakerId, pcId,
+                      dlg.entries[link.index].active): continue
+    nextEntry = int(link.index)
+    break
+  if not w.convs.hasKey(pcId): return true
+  st = w.convs[pcId]
+  if st.paused:
+    st.pendingEntry = (if nextEntry >= 0: int32(nextEntry) else: -1)
+    w.convs[pcId] = st
+    return true
+  w.convs[pcId] = st
+  if nextEntry >= 0:
+    presentEntry(w, pcId, nextEntry)
+  else:
+    discard endConversation(w, pcId, false)
+  true
+
+proc resumeConversation(w: World, pcId: uint32): bool =
+  if not w.convs.hasKey(pcId): return false
+  var st = w.convs[pcId]
+  if not st.active or not st.paused: return false
+  st.paused = false
+  let pending = st.pendingEntry
+  st.pendingEntry = -2
+  w.convs[pcId] = st
+  if pending == -1:
+    discard endConversation(w, pcId, false)
+  elif pending >= 0:
+    presentEntry(w, pcId, int(pending))
+  true
+
+proc startConversation*(w: World, aId, bId: uint32, dlgResref: string,
+                        ignoreStart: bool = false): bool =
+  ## Starts a conversation between a PC and an NPC (either argument order).
+  ## Uses `dlgResref`, or the speaker's Conversation (onConversation) field
+  ## when empty. Replaces any active conversation of that PC (abort script).
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(aId) or not ctx.objects.hasKey(bId): return false
+  var pcId = 0'u32
+  var speakerId = 0'u32
+  let aPc = ctx.objects[aId].isPC
+  let bPc = ctx.objects[bId].isPC
+  if aPc and not bPc:
+    pcId = aId
+    speakerId = bId
+  elif bPc and not aPc:
+    pcId = bId
+    speakerId = aId
+  elif aPc and bPc:
+    pcId = aId
+    speakerId = bId
+  else:
+    return false
+  var resref = dlgResref.toLowerAscii
+  if resref.len == 0:
+    resref = ctx.objects[speakerId].onConversation.toLowerAscii
+  if resref.len == 0: return false
+  if w.convs.hasKey(pcId) and w.convs[pcId].active:
+    discard endConversation(w, pcId, true)
+  let dOpt = getDialogue(w, resref)
+  if dOpt.isNone:
+    w.host.errors.add("dialog not found: " & resref)
+    return false
+  let dlg = dOpt.get()
+  w.convs[pcId] = ConvState(active: true, speakerId: speakerId, pcId: pcId,
+    dlgResref: resref, currentNode: -1, pendingEntry: -2)
+  w.lastSpeakerId = speakerId
+  if dlg.entries.len == 0:
+    discard endConversation(w, pcId, false)
+    return true
+  var startEntry = -1
+  if ignoreStart:
+    startEntry = 0
+  else:
+    for link in dlg.start:
+      if link.index < 0 or link.index >= int32(dlg.entries.len): continue
+      if not condPasses(w, speakerId, pcId, link.active): continue
+      if not condPasses(w, speakerId, pcId,
+                        dlg.entries[link.index].active): continue
+      startEntry = int(link.index)
+      break
+  if startEntry < 0:
+    discard endConversation(w, pcId, false)
+    return true
+  presentEntry(w, pcId, startEntry)
+  true
+
+proc convPcFor(w: World, objId: uint32): uint32 =
+  ## Finds the active conversation PC for an object participating in one.
+  let ctx = w.host.ctx
+  if w.convs.hasKey(objId) and w.convs[objId].active: return objId
+  for pc, st in w.convs:
+    if st.active and st.speakerId == objId: return pc
+  if ctx.events.speakerId != 0 and w.convs.hasKey(ctx.events.speakerId) and
+     w.convs[ctx.events.speakerId].active:
+    return ctx.events.speakerId
+  0'u32
+
+proc sayLine(w: World, id: uint32, text: string) =
+  let ctx = w.host.ctx
+  var label = ""
+  if ctx.objects.hasKey(id):
+    let o = ctx.objects[id]
+    if o.tag.len > 0: label = o.tag
+    elif o.name.len > 0: label = o.name
+    else: label = o.resref
+  if label.len > 0: ctx.logs.add label & ": " & text
+  else: ctx.logs.add text
+
+proc gffTemplateInt(root: GffStruct, label: string,
+                    default: int32 = 0): int32 =
+  if root.hasField(label, GffShort): return int32(root[label, GffShort])
+  if root.hasField(label, GffWord): return int32(root[label, GffWord])
+  if root.hasField(label, GffDword): return int32(root[label, GffDword])
+  if root.hasField(label, GffInt): return root[label, GffInt]
+  if root.hasField(label, GffByte): return int32(root[label, GffByte])
+  default
+
+proc spawnCreatureTemplate(w: World, resref: string,
+                           masterId: uint32): uint32 =
+  ## Spawns a creature from a `.utc` template next to `masterId` (same area,
+  ## +1 m east) with `masterId` recorded as its master.
+  let ctx = w.host.ctx
+  if resref.len == 0 or w.resources.isNil: return 0
+  let data = w.resources(resref.toLowerAscii, "utc")
+  if data.isNone:
+    w.host.errors.add("creature template not found: " & resref)
+    return 0
+  var root: GffRoot
+  try:
+    root = readGffRoot(newStringStream(data.get()), lazyLoad = false)
+  except CatchableError:
+    w.host.errors.add("creature template invalid: " & resref)
+    return 0
+  if root.isNil: return 0
+  let master = ctx.objects.getOrDefault(masterId, WorldObject())
+  if master.areaId == 0 or not ctx.objects.hasKey(master.areaId): return 0
+  var tag = root.getOrDefault("Tag", "")
+  if tag.len == 0: tag = resref
+  var name = locText(root.getOrDefault("LocName", newCExoLocString()))
+  if name.len == 0:
+    name = locText(root.getOrDefault("FirstName", newCExoLocString()))
+  if name.len == 0: name = tag
+  let id = ctx.addObject(okCreature, tag, name, resref.toLowerAscii,
+                         areaId = master.areaId)
+  var o = ctx.objects[id]
+  o.posX = master.posX + 1.0'f32
+  o.posY = master.posY
+  o.posZ = master.posZ
+  o.facing = master.facing
+  o.onHeartbeat = $root.getOrDefault("ScriptHeartbeat", GffResRef(""))
+  o.onAttacked = $root.getOrDefault("ScriptAttacked", GffResRef(""))
+  o.onDamaged = $root.getOrDefault("ScriptDamaged", GffResRef(""))
+  o.onDeath = $root.getOrDefault("ScriptDeath", GffResRef(""))
+  o.onConversation = $root.getOrDefault("Conversation", GffResRef(""))
+  o.onUserDefined = $root.getOrDefault("ScriptUserDefine", GffResRef(""))
+  o.onSpawn = $root.getOrDefault("ScriptSpawn", GffResRef(""))
+  o.masterId = masterId
+  ctx.objects[id] = o
+  let hp = max(1'i32, gffTemplateInt(root, "HP", 1))
+  let curHp = max(0'i32, min(hp, gffTemplateInt(root, "CurrentHP", hp)))
+  var ch = Character(race: gffTemplateInt(root, "Race", 0),
+                     baseSkills: initTable[int32, int32](),
+                     effectSkills: initTable[int32, int32](),
+                     itemSkills: initTable[int32, int32](),
+                     maxHp: hp, currentHp: curHp)
+  if root.hasField("ClassList", GffList):
+    for cs in root["ClassList", GffList]:
+      ch.classes.add ClassLevel(classId: gffTemplateInt(cs, "Class", 0),
+        level: max(1'i32, gffTemplateInt(cs, "ClassLevel", 1)))
+  ctx.chars[id] = ch
+  id
+
+proc summonAssociate(w: World, masterId: uint32, kind: int32,
+                     localKey: string): uint32 =
+  let ctx = w.host.ctx
+  if not ctx.isCreature(masterId) or creatureDead(ctx, masterId): return 0
+  var old: seq[uint32] = @[]
+  for oid, o in ctx.objects:
+    if o.kind == okCreature and o.masterId == masterId and
+       o.associateType == kind:
+      old.add oid
+  for oid in old:
+    w.followers.del oid
+    discard ctx.destroyObject(oid)
+  var resref = ""
+  if ctx.locals.hasKey(masterId):
+    let loc = ctx.locals[masterId]
+    if loc.hasKey(localKey) and loc[localKey].kind == vkString:
+      resref = loc[localKey].strVal
+  let id = spawnCreatureTemplate(w, resref, masterId)
+  if id == 0: return 0
+  var o = ctx.objects[id]
+  o.associateType = kind
+  ctx.objects[id] = o
+  w.followers[id] = (masterId, 2.0'f32)
+  id
+
+proc installInteractionNatives*(w: World) =
+  ## Interaction natives (M2.8): dialogue runtime, journal/quests, rest,
+  ## death/respawn queries, henchmen/familiars/summons and followers.
+  ## IDs/signatures from nwscript.nss / mined corpus call sites.
+  let vm = w.host.vm
+  let ctx = w.host.ctx
+  proc selfId(): uint32 = liveId(ctx, ObjSelfRaw)
+
+  # Dialogue runtime: ActionStartConversation(204), BeginConversation(255),
+  # ActionPauseConversation(205), ActionResumeConversation(206),
+  # IsInConversation(445), GetLastSpeaker(254), SpeakOneLinerConversation(417),
+  # SpeakString(221), SpeakStringByStrRef(691), ActionSpeakString(39),
+  # ActionSpeakStringByStrRef(240).
+  vm.defineNative(204'u16, "ActionStartConversation",
+    @[nkObject, nkString, nkInt, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let self = selfId()
+      let target = resolveObj(ctx, args[0].objVal)
+      if self != 0 and target != 0:
+        discard startConversation(w, self, target, args[1].strVal,
+                                  args[3].intVal != 0)
+      vmInt(0))
+  vm.defineNative(255'u16, "BeginConversation", @[nkString, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let self = selfId()
+      var obj = resolveObj(ctx, args[1].objVal)
+      if obj == 0: obj = self
+      if obj == self:
+        for pc in ctx.pcs:
+          if pc != self and ctx.objects.hasKey(pc):
+            obj = pc
+            break
+      if self != 0 and obj != 0:
+        discard startConversation(w, self, obj, args[0].strVal, false)
+      vmInt(0))
+  vm.defineNative(205'u16, "ActionPauseConversation", @[], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let pc = convPcFor(w, selfId())
+      if pc != 0:
+        var st = w.convs[pc]
+        st.paused = true
+        w.convs[pc] = st
+      vmInt(0))
+  vm.defineNative(206'u16, "ActionResumeConversation", @[], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let pc = convPcFor(w, selfId())
+      if pc != 0: discard resumeConversation(w, pc)
+      vmInt(0))
+  vm.defineNative(445'u16, "IsInConversation", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if id != 0:
+        for pc, st in w.convs:
+          if st.active and (pc == id or st.speakerId == id): return vmInt(1)
+      vmInt(0))
+  vm.defineNative(254'u16, "GetLastSpeaker", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      objOrInvalid(ctx, w.lastSpeakerId))
+  vm.defineNative(417'u16, "SpeakOneLinerConversation",
+    @[nkString, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let self = selfId()
+      var target = resolveObj(ctx, args[1].objVal)
+      if target == 0 and ctx.pcs.len > 0: target = ctx.pcs[0]
+      if self != 0 and target != 0:
+        discard startConversation(w, self, target, args[0].strVal, false)
+      vmInt(0))
+  proc speakStr(id: uint16, name: string) =
+    vm.defineNative(id, name, @[nkString, nkInt], nrVoid,
+      proc (vm: Vm, args: seq[VmValue]): VmValue =
+        sayLine(w, selfId(), args[0].strVal)
+        vmInt(0))
+  proc speakStrRef(id: uint16, name: string) =
+    vm.defineNative(id, name, @[nkInt, nkInt], nrVoid,
+      proc (vm: Vm, args: seq[VmValue]): VmValue =
+        sayLine(w, selfId(), "#" & $args[0].intVal)
+        vmInt(0))
+  speakStr(221'u16, "SpeakString")
+  speakStr(39'u16, "ActionSpeakString")
+  speakStrRef(691'u16, "SpeakStringByStrRef")
+  speakStrRef(240'u16, "ActionSpeakStringByStrRef")
+
+  # Journal/quests: AddJournalQuestEntry(367), RemoveJournalQuestEntry(368),
+  # GetJournalQuestExperience(384).
+  vm.defineNative(367'u16, "AddJournalQuestEntry",
+    @[nkString, nkInt, nkObject, nkInt, nkInt, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let cat = findCategory(w.journal, args[0].strVal)
+      if cat.isSome:
+        for t in journalTargets(w, args[2].objVal, args[4].intVal != 0,
+                                args[5].intVal != 0):
+          discard addJournalQuestOne(w, t, cat.get(), args[1].intVal,
+                                     args[3].intVal != 0)
+      vmInt(0))
+  vm.defineNative(368'u16, "RemoveJournalQuestEntry",
+    @[nkString, nkObject, nkInt, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      for t in journalTargets(w, args[1].objVal, args[2].intVal != 0,
+                              args[3].intVal != 0):
+        if w.questLogs.hasKey(t):
+          var log = w.questLogs[t]
+          discard removeQuestState(log, args[0].strVal)
+          w.questLogs[t] = log
+      vmInt(0))
+  vm.defineNative(384'u16, "GetJournalQuestExperience", @[nkString], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let cat = findCategory(w.journal, args[0].strVal)
+      if cat.isSome: vmInt(cat.get().xp) else: vmInt(0))
+
+  # Rest: ActionRest(402), ForceRest(775), GetIsResting(505),
+  # GetLastPCRested(506), GetLastRestEventType(508).
+  vm.defineNative(402'u16, "ActionRest", @[nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      startRest(w, selfId(), args[0].intVal != 0)
+      vmInt(0))
+  vm.defineNative(775'u16, "ForceRest", @[nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if id != 0 and ctx.isCreature(id):
+        w.restDue.del id
+        if not creatureDead(ctx, id):
+          discard removeEffectsForRest(ctx, id)
+          let gap = maxHp(ctx, id) - currentHp(ctx, id)
+          if gap > 0: discard heal(ctx, id, gap)
+          discard fireRestEvent(w, id, RestEventFinished)
+      vmInt(0))
+  vm.defineNative(505'u16, "GetIsResting", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      vmInt(if id != 0 and w.restDue.hasKey(id): 1 else: 0))
+  vm.defineNative(506'u16, "GetLastPCRested", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      objOrInvalid(ctx, w.lastPCRested))
+  vm.defineNative(508'u16, "GetLastRestEventType", @[], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmInt(w.lastRestEventType))
+
+  # Death/respawn event queries.
+  vm.defineNative(291'u16, "GetLastPlayerDied", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      objOrInvalid(ctx, w.lastPlayerDied))
+  vm.defineNative(419'u16, "GetLastRespawnButtonPresser", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      objOrInvalid(ctx, w.lastRespawnPresser))
+
+  # Plot flags: SetPlotFlag(456), GetPlotFlag(455).
+  vm.defineNative(456'u16, "SetPlotFlag", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0:
+        var o = ctx.objects[id]
+        o.plot = args[1].intVal != 0
+        ctx.objects[id] = o
+      vmInt(0))
+  vm.defineNative(455'u16, "GetPlotFlag", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      vmInt(if id != 0 and ctx.objects[id].plot: 1 else: 0))
+
+  # Henchmen: AddHenchman(365), RemoveHenchman(366), GetHenchman(354),
+  # GetMaxHenchmen(747), SetMaxHenchmen(746).
+  vm.defineNative(365'u16, "AddHenchman", @[nkObject, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let master = resolveObj(ctx, args[0].objVal)
+      let hench = resolveObj(ctx, args[1].objVal)
+      if master != hench and ctx.isCreature(master) and
+         ctx.isCreature(hench):
+        var o = ctx.objects[hench]
+        o.masterId = master
+        o.associateType = AssocHenchman
+        ctx.objects[hench] = o
+        w.followers[hench] = (master, 2.0'f32)
+      vmInt(0))
+  vm.defineNative(366'u16, "RemoveHenchman", @[nkObject, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let master = resolveObj(ctx, args[0].objVal)
+      let hench = resolveObj(ctx, args[1].objVal)
+      if hench != 0 and ctx.objects.hasKey(hench) and
+         ctx.objects[hench].masterId == master and
+         ctx.objects[hench].associateType == AssocHenchman:
+        var o = ctx.objects[hench]
+        o.masterId = 0
+        o.associateType = AssocNone
+        ctx.objects[hench] = o
+        w.followers.del hench
+      vmInt(0))
+  vm.defineNative(354'u16, "GetHenchman", @[nkObject, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let master = resolveObj(ctx, args[0].objVal)
+      let nth = args[1].intVal
+      if master != 0 and nth >= 1:
+        var seen = 0'i32
+        var ids = toSeq(ctx.objects.keys)
+        ids.sort()
+        for id in ids:
+          let o = ctx.objects[id]
+          if o.kind == okCreature and o.masterId == master and
+             o.associateType == AssocHenchman:
+            inc seen
+            if seen == nth: return vmObject(id)
+      vmObject(ObjInvalidRaw2))
+  vm.defineNative(747'u16, "GetMaxHenchmen", @[], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue = vmInt(w.maxHenchmen))
+  vm.defineNative(746'u16, "SetMaxHenchmen", @[nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      w.maxHenchmen = max(0'i32, args[0].intVal)
+      vmInt(0))
+
+  # Companions/familiars/summons: SummonAnimalCompanion(334),
+  # SummonFamiliar(335), RemoveSummonedAssociate(503),
+  # GetIsPossessedFamiliar(714), UnpossessFamiliar(715).
+  vm.defineNative(334'u16, "SummonAnimalCompanion", @[nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let master = resolveObj(ctx, args[0].objVal)
+      if master != 0:
+        discard summonAssociate(w, master, AssocAnimalCompanion,
+                                "newnw_animal_companion")
+      vmInt(0))
+  vm.defineNative(335'u16, "SummonFamiliar", @[nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let master = resolveObj(ctx, args[0].objVal)
+      if master != 0:
+        discard summonAssociate(w, master, AssocFamiliar, "newnw_familiar")
+      vmInt(0))
+  vm.defineNative(503'u16, "RemoveSummonedAssociate",
+    @[nkObject, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let master = resolveObj(ctx, args[0].objVal)
+      var assoc = resolveObj(ctx, args[1].objVal)
+      if assoc == 0: assoc = selfId()
+      if assoc != 0 and ctx.objects.hasKey(assoc) and
+         ctx.objects[assoc].masterId == master:
+        w.followers.del assoc
+        discard ctx.destroyObject(assoc)
+      vmInt(0))
+  vm.defineNative(714'u16, "GetIsPossessedFamiliar", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue = vmInt(0))
+  vm.defineNative(715'u16, "UnpossessFamiliar", @[nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue = vmInt(0))
+
+  # Followers: ActionForceFollowObject(167).
+  vm.defineNative(167'u16, "ActionForceFollowObject",
+    @[nkObject, nkFloat], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let self = selfId()
+      let target = resolveObj(ctx, args[0].objVal)
+      if self != 0 and target != 0 and self != target and
+         ctx.isCreature(self) and ctx.isCreature(target):
+        w.followers[self] = (target, max(0.0'f32, args[1].floatVal))
       vmInt(0))

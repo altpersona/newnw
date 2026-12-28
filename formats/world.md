@@ -28,10 +28,10 @@ Implementation: `src/newnw/world.nim`, `src/newnw/natives.nim`, `src/newnw/nwvm.
 ## Event loop (`advance`)
 
 Advancing sim time stops at every scheduled event time (delayed commands,
-space commands, movement ticks, combat turns, effect expiries/ticks,
-temporary item-property expiries and the next heartbeat), in ascending
-time order. At one sim timestamp a **pass** runs in this newnw-defined
-order:
+space commands, movement ticks, rest completions, combat turns, effect
+expiries/ticks, temporary item-property expiries and the next heartbeat),
+in ascending time order. At one sim timestamp a **pass** runs in this
+newnw-defined order:
 
 1. `DelayCommand` events due at or before `simMs`, in schedule order.
 2. Every object's action queue, in object-id order. Actions queued during a
@@ -40,10 +40,12 @@ order:
    objects, in object-id order.
 4. Movement ticks due (100 ms steps), in object-id order; trigger enter/exit
    and area transition hooks run from here.
-5. Combat turns due (initiative descending, then object id).
-6. Effect expiries and regeneration ticks due (expiries, then ticks, in
+5. Followers (`ActionForceFollowObject`) and due rest completions
+   (`ActionRest`), in object-id order (M2.8).
+6. Combat turns due (initiative descending, then object id).
+7. Effect expiries and regeneration ticks due (expiries, then ticks, in
    application order), then temporary item-property expiries (handle order).
-7. Heartbeats due, in object-id order (same pass as delayed work at that
+8. Heartbeats due, in object-id order (same pass as delayed work at that
    timestamp).
 
 A pass drops all work once a per-timestamp burst budget (`maxBurst`,
@@ -135,3 +137,20 @@ transitions, and registers area heartbeat scripts. Movement, trigger
 enter/exit, door/placeable actions, transitions and area queries are
 specified in `formats/space.md`; the event-loop space phases are listed
 above.
+
+## M2.8 interaction
+
+`interact.nim` parses DLG and JRL GFF documents; `world.nim` integrates
+the dialogue runtime (`World.convs`, `chooseReply`, pause/resume, journal
+hooks), per-creature journal state (`World.questLogs`), rest scheduling
+(`World.restDue`), PC death/respawn module events (`Mod_OnPlrDying`,
+`Mod_OnPlrDeath`, `Mod_OnPlrRest`, `Mod_OnPlrRespawn`), associates
+(`WorldObject.masterId`/`associateType`), followers
+(`World.followers`) and plot flags. `loadModule` additionally reads module
+player-event scripts and `module.jrl` (into `World.journal`) and stores the
+resource resolver on `World.resources` for later dialog/template loads.
+New event kinds: `evConversation`, `evPlayerDying`, `evPlayerDeath`,
+`evPlayerRespawn`, `evPlayerRest`. Non-combat deaths (effect damage/death,
+negative regeneration ticks) notify the same `handleCreatureDeath` handler
+through `EngineCtx.onCreatureDied`. Full semantics and the native table are
+in `formats/interact.md`.
