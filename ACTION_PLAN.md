@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 7 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -258,6 +258,30 @@ Session log:
   (party flags apply to all PCs), familiar possession/name natives,
   `ActionWait`/`ClearAllActions`, `EffectSummonCreature` spawning, associate
   cleanup on master death/destroy, dialogue skill/class checks.
+- 2026-12-28 S2n (ocgo, segment #10) — M2.9 oracle stat comparison:
+  `src/newnw/stats.nim` (`CombatStats` accumulator: distinct combat rounds,
+  attacks/hits/misses/crits/kills, applied-damage samples + by-type +
+  per-round damage, XP deltas; `newnw-stats-v1` JSON; distribution summaries
+  with mean/stdDev/min/max/nearest-rank p10..p90/bucket shares;
+  annotated-tolerance JSONL with abs/rel/side/reason + wildcard metrics;
+  `compareSummaries`/`compareHistograms`) wired into `World` (`World.stats`,
+  `performAttack`/`combatTurn`/`applyDamage` hooks, `EngineCtx.onXpGained`
+  from GiveXPToCreature/SetXP, journal XP) and CLI `newnw stats compare`.
+  Dice-probe dual-run: shared compiled `tests/fixtures/stats_probe.ncs`
+  (d20 + 1d6+3 histograms, 2000 samples each) run in newnw's VM and captured
+  from pinned nwnxee via `tools/oracle/stats_probe.sh` →
+  `tests/corpus/PRC8_Tester/oracle_stats_probe.jsonl`, compared with
+  `stats_annotations.jsonl` (2000-sample noise tolerances, verified strict
+  fails without them). Scripted combat fixture (NCS ActionAttack/OnDamaged/
+  OnDeath scripts, GiveXPToCreature on kill, event loop rounds) verified
+  deterministic per seed and stats-consistent; PRC8 Archivist (class 190)
+  leveled 1→20 matching BAB/saves/HP/skill/feat/spell 2DA rows;
+  `formats/oracle-log.md` M2.9 section; `tests/stats_tests.nim`,
+  `tests/rules_tests.nim`; 162/162 tests. **M2 complete (9/9); progress
+  25/39 WPs (~64%).** Deferred: oracle combat module for full engine
+  round-count/XP dual-run (dice distributions already dual-run), engine
+  kill-XP formula (xpTotal tracks script/journal awards). Next: M3.1
+  protocol spec + server loop (or P0.6 legacy protocol spike in parallel).
 
 ## 2. Proposed source layout
 

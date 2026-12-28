@@ -6,10 +6,10 @@ import newnw/layers
 import newnw/resman_cmd
 import newnw/[contentdb, importer, dbcli]
 import newnw/[oracle, runner]
-import newnw/[fixture, world, save]
+import newnw/[fixture, world, save, stats]
 
 const AppName = "newnw"
-const AppVersion = "0.19.0"
+const AppVersion = "0.20.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -41,6 +41,9 @@ Usage:
                     [--module <path>] [--entry <script>] [--two-da-db <path>]
                     [--oracle-log <path>] [--rounds N] [--jsonl]
   newnw bic import <file.bic> [--out <save.json>]
+  newnw stats compare <observed.json> <reference.json>
+                      [--annotations <jsonl>] [--side <name>]
+                      [--damage-bucket N] [--round-bucket N]
 """
 
 proc usage() =
@@ -440,6 +443,62 @@ proc runBic(args: seq[string]): int =
     echo doc
   result = 0
 
+proc runStats(args: seq[string]): int =
+  if args.len == 0 or args[0] != "compare":
+    stderr.writeLine("usage: newnw stats compare <observed.json> " &
+      "<reference.json> [--annotations <jsonl>] [--side <name>] " &
+      "[--damage-bucket N] [--round-bucket N]")
+    return 2
+  var paths: seq[string] = @[]
+  var annPath = ""
+  var side = "newnw"
+  var damageBucket = 1'i32
+  var roundBucket = 1'i32
+  var i = 1
+  while i < args.len:
+    case args[i]
+    of "--annotations":
+      if i + 1 >= args.len: return 2
+      inc i
+      annPath = args[i]
+    of "--side":
+      if i + 1 >= args.len: return 2
+      inc i
+      side = args[i]
+    of "--damage-bucket":
+      if i + 1 >= args.len: return 2
+      inc i
+      damageBucket = int32(parseInt(args[i]))
+    of "--round-bucket":
+      if i + 1 >= args.len: return 2
+      inc i
+      roundBucket = int32(parseInt(args[i]))
+    else:
+      if args[i].startsWith("--"):
+        stderr.writeLine("unknown option: " & args[i])
+        return 2
+      paths.add args[i]
+    inc i
+  if paths.len != 2:
+    stderr.writeLine("stats compare needs observed and reference JSON files")
+    return 2
+  try:
+    let obs = summarize(parseStats(readFile(paths[0])),
+                        damageBucket, roundBucket)
+    let refS = summarize(parseStats(readFile(paths[1])),
+                         damageBucket, roundBucket)
+    let report = compareSummaries(obs, refS, loadTolerances(annPath), side)
+    if report.report.len > 0: stdout.write(report.report)
+    if report.clean:
+      echo "status: clean"
+      return 0
+    else:
+      echo "status: DIFF"
+      return 1
+  except CatchableError as e:
+    stderr.writeLine("newnw: ", e.msg)
+    return 1
+
 proc main(): int =
   let args = commandLineParams()
   if args.len == 0 or args[0] in ["-h", "--help"]:
@@ -468,6 +527,8 @@ proc main(): int =
     return runFixtureCmd(args[1 .. ^1])
   if args[0] == "bic":
     return runBic(args[1 .. ^1])
+  if args[0] == "stats":
+    return runStats(args[1 .. ^1])
   stderr.writeLine("unknown command; try --help")
   return 2
 

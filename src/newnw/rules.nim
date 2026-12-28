@@ -745,16 +745,22 @@ proc installCharacterNatives*(vm: Vm, ctx: EngineCtx, rules: Rules) =
       let id = charKey(ctx, args[0].objVal)
       if id != 0:
         var c = ctx.chars[id]
+        let before = c.xp
         c.xp = int32(max(0'i64, int64(c.xp) + int64(args[1].intVal)))
         ctx.chars[id] = c
+        if ctx.onXpGained != nil and c.xp != before:
+          ctx.onXpGained(int64(c.xp) - int64(before))
       vmInt(0))
   vm.defineNative(394'u16, "SetXP", @[nkObject, nkInt], nrVoid,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let id = charKey(ctx, args[0].objVal)
       if id != 0:
         var c = ctx.chars[id]
+        let before = c.xp
         c.xp = max(0'i32, args[1].intVal)
         ctx.chars[id] = c
+        if ctx.onXpGained != nil and c.xp != before:
+          ctx.onXpGained(int64(c.xp) - int64(before))
       vmInt(0))
   vm.defineNative(395'u16, "GetXP", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =

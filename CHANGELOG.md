@@ -1,5 +1,28 @@
 # CHANGELOG — newnw
 
+## 0.20.0 — 2026-12-28
+- M2.9 oracle stat comparison: `src/newnw/stats.nim` adds `CombatStats`
+  (combat rounds, attacks/hits/misses/crits, kills, applied-damage samples,
+  damage by type, per-round damage, XP deltas), `newnw-stats-v1` JSON
+  round-trip, distribution summaries (mean, population stdDev, min/max,
+  nearest-rank p10..p90, histogram bucket shares), annotated-tolerance JSONL
+  parsing (`metric`/`abs`/`rel`/`side`/`reason`, prefix wildcards) and
+  `compareSummaries`/`compareHistograms` with OK/FAIL per-metric reports.
+  Wired into `World.stats` from `performAttack`/`combatTurn`/`applyDamage`,
+  `EngineCtx.onXpGained` (GiveXPToCreature/SetXP) and journal final-entry XP;
+  CLI `newnw stats compare`.
+- Oracle dice probe dual-run: `tests/fixtures/stats_probe.nss/.ncs` (same
+  compiled NCS in nwnxee oracle and newnw VM; 2000-sample d20 and 1d6+3
+  distributions), `tools/oracle/stats_probe.sh` capture script,
+  `tests/corpus/PRC8_Tester/oracle_stats_probe.jsonl` baseline and
+  `stats_annotations.jsonl` tolerances; `tests/stats_tests.nim` also covers
+  the deterministic scripted combat fixture (ActionAttack/OnDamaged/OnDeath
+  scripts, XP award, round/damage stats, seed reproducibility);
+  `tests/rules_tests.nim` checks PRC8 Archivist (class 190) levels 1→20
+  against BAB/save/HP/skill/feat/spell 2DA rows. `formats/oracle-log.md`
+  documents the stats schema, tolerance format and probe workflow.
+  162/162 tests.
+
 ## 0.19.0 — 2026-12-28
 - M2.8 interaction: `src/newnw/interact.nim` parses DLG (`StartingList`,
   entries/replies, link conditions, node action/condition scripts, action

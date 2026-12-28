@@ -315,6 +315,7 @@ type
     lastUnequipped*, lastUnequippedBy*: uint32
     onEquipmentChanged*: proc (ctx: EngineCtx, targetId: uint32) {.closure.}
     onCreatureDied*: proc (ctx: EngineCtx, creatureId, killerId: uint32) {.closure.}
+    onXpGained*: proc (delta: int64) {.closure.}  # M2.9 stats
     locations*: Table[uint32, Location]
     nextLocId*: uint32
     lastLocation*: uint32

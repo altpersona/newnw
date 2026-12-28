@@ -8,7 +8,7 @@ import std/[algorithm, math, options, sequtils, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
 import newnw/[nwvm, natives, host, rules, combat, effects, items, campaign,
-              space, interact]
+              space, interact, stats]
 
 const
   WalkSpeed* = 1.5'f32     # meters per second (ActionMove* bRun = FALSE)
@@ -89,6 +89,7 @@ type
     maxHenchmen*: int32
     followers*: Table[uint32, tuple[target: uint32, dist: float32]]
     modOnPlrDeath*, modOnPlrDying*, modOnPlrRest*, modOnPlrRespawn*: string
+    stats*: CombatStats          # M2.9 combat statistics for this run
 
 proc `$`*(t: CalendarTime): string =
   $t.year & "/" & $t.month & "/" & $t.day & " " & $t.hour & ":" &
@@ -229,6 +230,7 @@ proc newWorld*(resolver: proc (name: string): Option[string],
   w.host.vm.clock = proc (): int64 = w.simMs
   w.host.ctx.onCreatureDied = proc (ctx: EngineCtx, id, killer: uint32) =
     w.handleCreatureDeath(id, killer)
+  w.host.ctx.onXpGained = proc (delta: int64) = w.stats.recordXp(delta)
   w.installWorldNatives()
   if rules != nil: installCharacterNatives(w.host.vm, w.host.ctx, rules)
   w.installCombatNatives()
@@ -1607,6 +1609,7 @@ proc performAttack(w: World, attackerId, targetId: uint32) =
   let ab = ctx.attackBonus(w.rules, attackerId)
   let ac = ctx.armorClass(w.rules, targetId)
   let roll = resolveAttack(w.rng, ab, ac, weapon, dmgBonus)
+  w.stats.recordAttack(roll.hit, roll.crit)
   block:
     var atk = ctx.stateOf(attackerId)
     atk.attemptedTarget = targetId
@@ -1624,10 +1627,12 @@ proc performAttack(w: World, attackerId, targetId: uint32) =
     let res = ctx.applyDamage(targetId, roll.damage, roll.damageType,
                               weapon.enhancement)
     killed = res.killed
+    w.stats.recordDamage(res.applied, roll.damageType)
     if res.applied > 0 and ctx.objects.hasKey(targetId):
       w.runHookFrom(targetId, ctx.objects[targetId].onDamaged, evDamaged,
                     attackerId)
     if killed and ctx.objects.hasKey(targetId):
+      w.stats.recordKill()
       w.handleCreatureDeath(targetId, attackerId)
       w.endCombat(targetId)
       var others: seq[uint32] = @[]
@@ -1652,6 +1657,7 @@ proc combatTurn(w: World, id: uint32) =
   if creatureDead(ctx, id):
     w.endCombat(id)
     return
+  w.stats.recordRound(w.simMs div RoundMs)
   let bab = baseBab(ctx, w.rules, id)
   for i in 0 ..< attackCount(bab):
     if creatureDead(ctx, id) or creatureDead(ctx, target): break
@@ -1895,6 +1901,7 @@ proc addJournalQuestOne(w: World, targetId: uint32, cat: JournalCategory,
     var ch = ctx.chars[targetId]
     ch.xp += r.xp
     ctx.chars[targetId] = ch
+    w.stats.recordXp(int64(r.xp))
   r.xp
 
 proc journalTargets(w: World, targetRaw: uint32, allParty,

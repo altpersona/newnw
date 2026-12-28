@@ -20,6 +20,9 @@ open decisions). Execution plan: ACTION_PLAN.md.
 - 2026-12-28: M1 complete — NCS loader/VM, native surface v1 + builtin miner
   (`reports/builtin-frequency.csv`), oracle harness `newnw verify`, fixture
   assertions (`newnw fixture run`, covered event clean against oracle smoke).
+- 2026-12-28: M2 complete — d20 sim core (world/time, characters/classes,
+  combat, effects, items/inventory, script bridge + save/BIC, space/
+  pathfinding, interaction, oracle stat comparison + dice probe dual-run).
 
 ## Open work packages
 - [x] **M2.1 World/time foundation**: world object model, area residency,
@@ -74,10 +77,24 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `ActionWait`/`ClearAllActions`, summon effects from `EffectSummonCreature`,
   associate cleanup on master death/destroy, dialogue skill/class checks
   beyond script conditions.
-- [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,
-  XP totals with annotated tolerance; PRC8 class levels 1→20.
-- [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,
-  XP totals with annotated tolerance; PRC8 class levels 1→20.
+- [x] **M2.9 Oracle stat comparison**: `src/newnw/stats.nim` combat stats
+  accumulator wired into `World` (rounds, attacks/hits/misses/crits, kills,
+  applied-damage samples + by-type totals, per-round damage, XP deltas from
+  GiveXPToCreature/SetXP/journal), `newnw-stats-v1` JSON, distribution
+  summaries, annotated-tolerance JSONL comparison and `newnw stats compare`
+  CLI; dice-probe dual-run (`tests/fixtures/stats_probe.ncs` run in newnw VM
+  and captured from nwnxee via `tools/oracle/stats_probe.sh` →
+  `tests/corpus/PRC8_Tester/oracle_stats_probe.jsonl` +
+  `stats_annotations.jsonl`); scripted combat fixture (ActionAttack/
+  OnDamaged/OnDeath scripts, deterministic per-seed stats/XP); PRC8
+  Archivist (class 190) levels 1→20 checked against BAB/saves/HP/skills/
+  feats/spell 2DA rows — `formats/oracle-log.md`. Deferred: oracle combat
+  module for engine round-count/XP dual-run (see open item below); engine
+  kill-XP formula (xpTotal currently tracks script/journal awards).
+- [ ] **Oracle combat dual-run capture**: build a combat-capable oracle
+  fixture module (CreateObject/spawn with controlled sheets) and compare
+  round counts, damage distributions and XP totals against `CombatStats`
+  using the M2.9 tolerance harness.
 - [ ] **Grow natives on demand** from `reports/builtin-frequency.csv` and
   fixture chain stops (DelayCommand #7, Get2DAString #710, campaign locals
   and #599 now wired; next from PRC8_Tester round ticks: #1151, #513, #197;

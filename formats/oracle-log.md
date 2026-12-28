@@ -125,3 +125,72 @@ the same lines a second time / with shell noise and are ignored.
 - Remaining for M1: deliberate covered-event emission from fixture scripts
   (PrintString family), optional NWNX_Events hooks, and `newnw verify`
   wrapping the mirrored-word command on the newnw side.
+
+## M2.9 combat statistics and oracle stat comparison
+
+### Stats model (`src/newnw/stats.nim`)
+
+`World.stats: CombatStats` accumulates a run's combat statistics during the
+event loop:
+
+- `rounds`: distinct combat rounds in which at least one combat turn ran
+  (`combatTurn` records round index `simMs div RoundMs`);
+- `attacks`, `hits`, `misses`, `crits`, `kills`: recorded in `performAttack`
+  around `resolveAttack`/`applyDamage`/death; `kills` increments on a combat
+  death;
+- `damageSamples`: applied damage per damaging hit (`applyDamage.applied`);
+  `damageTotal` and `damageByType` (DAMAGE_TYPE_* -> applied total);
+  `roundDamage`: total applied damage per combat round (index matches the
+  round opened by `recordRound`);
+- `xpTotal`: net XP delta from `GiveXPToCreature`, `SetXP` (via
+  `EngineCtx.onXpGained`) and module journal final-entry XP.
+
+Serialized as `newnw-stats-v1` JSON (`toJson`/`statsFromJson`):
+`format`, `rounds`, `attacks`, `hits`, `misses`, `crits`, `kills`,
+`damageTotal`, `damageSamples`, `damageByType` (string keys),
+`roundDamage`, `xpTotal`. Stats are transient run data, not saved.
+
+Summary metrics (`summarize`) evaluate `damage` and `roundDamage`
+distributions (count, total, mean, population stdDev, min/max, nearest-rank
+p10..p90, histogram bucket shares over `bucketBase`/`bucketWidth`), plus the
+integer counters and totals.
+
+### Annotated tolerance comparison
+
+- Metrics are compared by `compareSummaries` (summary JSON) or
+  `compareHistograms` (any two distributions, used for the dice probe).
+  Metric names: `rounds`, `attacks`, `hits`, `misses`, `crits`, `kills`,
+  `damageTotal`, `xpTotal`, `damage.<stat>`, `roundDamage.<stat>`, with
+  `<stat>` = `count|mean|stdDev|min|max|p10|p25|p50|p75|p90` or
+  `bin.<lo>-<hi>` (share of samples in that bucket).
+- Without an annotation a metric must match exactly (`|delta| <= 1e-9`).
+  Annotations are JSONL lines:
+  `{"metric": "<name|prefix*>", "abs": 0.0, "rel": 0.0, "side": "both|newnw|oracle", "reason": "..."}`
+  (`reason` required, tolerances non-negative, `side` defaults to `both`;
+  first matching annotation wins). Allowed delta is
+  `max(abs, rel * |reference|)`.
+- `newnw stats compare <observed.json> <reference.json>
+  [--annotations <jsonl>] [--side <name>] [--damage-bucket N]
+  [--round-bucket N]` prints one line per metric (`OK`/`FAIL`, annotated
+  reason) and `status: clean|DIFF`; exit 0 clean, 1 divergence.
+
+### Oracle dice probe (dual-run)
+
+- `tests/fixtures/stats_probe.nss` compiled with the official compiler to
+  `stats_probe.ncs` emits two lines via `WriteTimestampedLogEntry`:
+  `NWNSTATS d20 2000 <c1>..<c20>` (2000 `d20()` rolls) and
+  `NWNSTATS dmg 2000 <c4>..<c9>` (2000 `1d6()+3` rolls, i.e. a 1d6 weapon
+  damage distribution). The same compiled NCS runs in the oracle module and
+  in newnw's VM.
+- `tools/oracle/stats_probe.sh` unpacks the fixture module, injects
+  `nw_stats_probe.ncs`, points `hif_onmoduleload` at it, runs the pinned
+  nwnxee image, normalizes with `normalize.py`, and writes the NWNSTATS
+  events to `tests/corpus/PRC8_Tester/oracle_stats_probe.jsonl`.
+- Captured 2026-12-28 (oracle baseline committed): d20 counts sum 2000,
+  dmg counts sum 2000. `tests/stats_tests.nim` runs the probe in a newnw
+  `World`, compares both distribution pairs against the oracle baseline with
+  `tests/corpus/PRC8_Tester/stats_annotations.jsonl` (2000-sample noise
+  tolerances, reasons recorded), and checks the comparison fails without
+  those annotations. Full engine round-count/XP dual-run against the oracle
+  awaits a combat-capable oracle fixture module; the comparison harness and
+  `CombatStats` schema are the contract for it.

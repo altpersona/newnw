@@ -1,6 +1,7 @@
 import std/[options, os, strutils, tables, unittest]
 
 import neverwinter/nwscript/nwasm
+import neverwinter/twoda
 import newnw/[ncs, nwvm, natives, rules, world, layers, fixture]
 
 # ---- synthetic 2DA fixtures ----
@@ -569,3 +570,98 @@ suite "character rules with game data (local assets; skipped if absent)":
         check bg.isSome and bg.get().label == "Blackguard"
         check r.spellColumnForClass(31) == "Blackguard"
         check r.spellsForClass(31, 1).len == 11
+
+  test "PRC8 class levels 1 to 20 (Archivist, class 190) follow data tables":
+    if not dirExists("data/base"):
+      skip()
+    else:
+      let haks = prc8HakPaths()
+      var missing = false
+      for h in haks:
+        if not fileExists(h): missing = true
+      if missing:
+        skip()
+      else:
+        let stack = buildDefaultStack("data/base", language = "en",
+                                      userDir = "", haks = haks)
+        let r = newRulesFromResman(stack.rm)
+        let cid = 190'i32
+        let ci = r.classInfo(cid)
+        check ci.isSome
+        check ci.get().label == "Archivist"
+        check ci.get().hitDie == 6
+        check ci.get().spellCaster
+        check ci.get().attackTable == "cls_atk_3"
+        check ci.get().savingThrowTable == "cls_savthr_cler"
+        check ci.get().spellGainTable == "cls_spgn_archv"
+        check ci.get().bonusFeatsTable == "cls_bfeat_archv"
+        let atkT = r.sheet("cls_atk_3").get()
+        let savT = r.sheet("cls_savthr_cler").get()
+        let spgT = r.sheet("cls_spgn_archv").get()
+        let bfT = r.sheet("cls_bfeat_archv").get()
+        let human = r.raceInfo(6).get()
+        check human.normalFeatEveryNthLevel == 3
+        check human.extraFeatsFirstLevel == 1
+        check human.extraSkillPointsPerLevel == 1
+        check human.firstLevelSkillPointsMult == 4
+
+        var ch = r.newCharacter(6, [14'i32, 12, 14, 16, 10, 8])
+        let conMod = abilityModifier(ch.abilityScore(abCon))
+        var expectedHp = 0'i32
+        for lv in 1'i32 .. 20:
+          let intMod = abilityModifier(ch.abilityScore(abInt))
+          let res = r.addClassLevel(ch, cid, LevelUpOptions(
+            abilityIncrease: (if lv mod 4 == 0: some(abInt) else: none(Ability))))
+          check res.classId == cid
+          check res.classLevel == lv
+          check res.characterLevel == lv
+          check ch.totalLevel == lv
+          check ch.levelByClass(cid) == lv
+          check ch.levelByPosition(1) == lv
+          check ch.classByPosition(1) == cid
+          # HP: max hit die at first level, then half+1 each level.
+          let hpGain = if lv == 1: 6 + conMod else: 6 div 2 + 1 + conMod
+          check res.hitPointsGained == hpGain
+          expectedHp += hpGain
+          check ch.maxHp == expectedHp and ch.currentHp == expectedHp
+          # Attack bonus and saves follow the class tables.
+          check r.baseAttackBonus(ch) == atkT[int(lv - 1), "BAB", "0"].parseInt
+          let row = int(lv - 1)
+          check r.savingThrowBase(ch, stFort) ==
+            savT[row, "FortSave", "0"].parseInt
+          check r.savingThrowBase(ch, stReflex) ==
+            savT[row, "RefSave", "0"].parseInt
+          check r.savingThrowBase(ch, stWill) ==
+            savT[row, "WillSave", "0"].parseInt
+          # Skill budget includes INT mod and the human per-level bonus.
+          let budget = (4 + intMod + 1) * (if lv == 1: 4 else: 1)
+          check res.skillPoints == budget
+          check res.skillPointsSpent == 0
+          check res.skillPointsRemaining == budget
+          # Feat slots: normal feats every 3rd level, human first-level
+          # extra, and the class bonus-feat table.
+          var slots = 0'i32
+          if lv == 1 or lv mod 3 == 0: slots += 1
+          if lv == 1: slots += 1
+          if bfT[row, "Bonus", "0"].parseInt != 0: slots += 1
+          check res.featSlots == slots
+          # Spells per day match cls_spgn_archv row.
+          check res.spellGain == r.spellGain(cid, lv)
+          check res.spellGain.len == 10
+          check res.spellGain[0] == spgT[row, "SpellLevel0", "0"].parseInt
+          check res.spellGain[9] == spgT[row, "SpellLevel9", "0"].parseInt
+          # Ability increase every 4th character level.
+          check res.abilityIncreaseDue == (lv mod 4 == 0)
+          check res.abilityIncreased == (lv mod 4 == 0)
+        check ch.baseAbilities[abInt.ord] == 16 + 5
+        check ch.maxHp == (6 + conMod) + 19 * (4 + conMod)
+        check r.baseAttackBonus(ch) == 10
+        check r.savingThrowBase(ch, stFort) == 12
+        check r.savingThrowBase(ch, stReflex) == 6
+        check r.savingThrowBase(ch, stWill) == 12
+        check r.spellGain(cid, 1) == @[3'i32, 2, 0, 0, 0, 0, 0, 0, 0, 0]
+        check r.spellGain(cid, 20) ==
+          @[4'i32, 5, 5, 5, 5, 5, 5, 5, 5, 5]
+        check r.spellKnown(cid, 1).len == 0   # prepared caster: no known table
+        check levelForXp(xpThreshold(20)) == 20
+

@@ -1,0 +1,19 @@
+# Annotated tolerances for M2.9 oracle stat comparison (dice probe).
+# Oracle and newnw draw from independent PRNG streams; both use 2000 samples,
+# so bucket shares and moments differ by sampling noise only.
+{"metric":"d20.bin.*","abs":0.035,"reason":"2000-sample bucket share noise (independent PRNG streams)"}
+{"metric":"dmg.bin.*","abs":0.04,"reason":"2000-sample bucket share noise (independent PRNG streams)"}
+{"metric":"d20.mean","abs":0.6,"reason":"sample mean noise of uniform 1..20 over 2000 draws"}
+{"metric":"dmg.mean","abs":0.25,"reason":"sample mean noise of 1d6+3 over 2000 draws"}
+{"metric":"d20.stdDev","abs":0.6,"reason":"sample spread noise of uniform 1..20 over 2000 draws"}
+{"metric":"dmg.stdDev","abs":0.25,"reason":"sample spread noise of 1d6+3 over 2000 draws"}
+{"metric":"d20.p10","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"d20.p25","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"d20.p50","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"d20.p75","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"d20.p90","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"dmg.p10","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"dmg.p25","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"dmg.p50","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"dmg.p75","abs":1,"reason":"nearest-rank quantile steps by one face"}
+{"metric":"dmg.p90","abs":1,"reason":"nearest-rank quantile steps by one face"}

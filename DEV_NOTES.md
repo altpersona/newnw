@@ -1,6 +1,6 @@
 # DEV_NOTES — newnw
 
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-28_
 
 ## What this is
 A ground-up replacement runtime for Neverwinter Nights (2002 / Aurora Engine):
@@ -196,21 +196,28 @@ greenfield (V0 exists to kill that risk early).
 - **Legal line**: assets are owned copies; personal/server play fine; no
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
-## Handoff (2026-12-28, segment #8)
+## Handoff (2026-12-28, segment #10)
 
-M2.7 space complete (0.18.0, 134/134 tests): ASCII WOK/PWK/DWK parser +
-tileset `.set` + tiled area walkmesh composition (grid 10 m, CCW tile
-orientation, collinear-overlap adjacency), A* face pathfinding + LOS,
-movement action queue with 100 ms ticks, GIT loader for triggers/doors/
-placeables/waypoints/creatures, trigger polygons + enter/exit hooks + auto
-transitions, door lock/key/open/close and placeable use, area/nearest/start
-natives, save/load of space object fields + start location. Specs:
-`formats/space.md`, `formats/world.md` (updated event-loop phase order),
-`formats/save.md`. The shipped data uses ASCII walkmeshes (no binary BMC);
-PWK/DWK files parse but are not yet subtracted from area pathfinding.
-Next up is M2.8 interaction: dialogue runtime (DLG), quests/journal glue,
-rest/death/respawn, henchmen/familiars/summons. Deferred M2.7 items are
-listed in TODO (binary BMC reader, PWK/DWK obstacle volumes, ActionRandomWalk,
-door bash/knock/lockpick + timed animation, trigger Z bounds, static GIC
-placeables, creature OnSpawn at module load, full `.utc` character data) plus
-the M2.6 deferred list. Tree clean and committed; no lock held.
+M2.9 oracle stat comparison complete (0.20.0, 162/162 tests), closing M2
+(9/9 WPs; progress 25/39). `src/newnw/stats.nim`: `CombatStats` accumulator
+on `World.stats` (distinct combat rounds, attacks/hits/misses/crits/kills,
+applied-damage samples + per-type + per-round damage, XP deltas from
+GiveXPToCreature/SetXP via `EngineCtx.onXpGained` and journal final-entry
+XP), `newnw-stats-v1` JSON, distribution summaries, annotated-tolerance
+JSONL comparison (`abs`/`rel`/`side`/`reason`, wildcard metrics) and CLI
+`newnw stats compare`. Real oracle dual-run for dice distributions: same
+official-compiler NCS (`tests/fixtures/stats_probe.ncs`, 2000 d20 + 2000
+1d6+3) runs in newnw VM and nwnxee via `tools/oracle/stats_probe.sh`;
+baseline `tests/corpus/PRC8_Tester/oracle_stats_probe.jsonl` compared with
+`stats_annotations.jsonl` (verified strict fails without annotations).
+Scripted combat fixture (NCS ActionAttack/OnDamaged/OnDeath + GiveXP on
+kill, event loop rounds) deterministic per seed; PRC8 Archivist (class 190)
+levels 1→20 verified against 2DA tables. Specs in `formats/oracle-log.md`.
+
+Next up: M3 server + MP starting with M3.1 (protocol spec
+`formats/net-protocol.md` + server loop/sessions/accounts), with P0.6
+legacy protocol spike and full-EE data refresh as parallel open items.
+Deferred: oracle combat module fixture for engine round-count/XP dual-run
+(tracked in TODO), engine kill-XP formula (xpTotal currently tracks
+script/journal awards), plus the M2.3–M2.8 deferred lists in TODO. Tree
+clean and committed; no lock held.
