@@ -196,14 +196,21 @@ greenfield (V0 exists to kill that risk early).
 - **Legal line**: assets are owned copies; personal/server play fine; no
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
-## Handoff (2026-12-28, segment #7)
+## Handoff (2026-12-28, segment #8)
 
-M2.6 script bridge + save/BIC complete (0.17.0, 118/118 tests). Next up is
-M2.7 space: WOK/PWK/DWK parsers, pathfinding, triggers/doors/placeables/
-transitions. Useful starting points: `EngineCtx.objects` already carries
-`posX/posY/posZ/facing` and `EngineCtx.locations` holds script locations;
-`formats/save.md` documents the save shape that any new space fields must be
-added to; `formats/world.md` "M2.6 script bridge" lists the bridge natives.
-Deferred bits are listed in TODO under M2.6 (Store/RetrieveCampaignObject,
-BIC spellbook/quickslots/appearance/faction/level history, area enter/exit +
-spawn event hooks). The tree is clean and committed; no lock held.
+M2.7 space complete (0.18.0, 134/134 tests): ASCII WOK/PWK/DWK parser +
+tileset `.set` + tiled area walkmesh composition (grid 10 m, CCW tile
+orientation, collinear-overlap adjacency), A* face pathfinding + LOS,
+movement action queue with 100 ms ticks, GIT loader for triggers/doors/
+placeables/waypoints/creatures, trigger polygons + enter/exit hooks + auto
+transitions, door lock/key/open/close and placeable use, area/nearest/start
+natives, save/load of space object fields + start location. Specs:
+`formats/space.md`, `formats/world.md` (updated event-loop phase order),
+`formats/save.md`. The shipped data uses ASCII walkmeshes (no binary BMC);
+PWK/DWK files parse but are not yet subtracted from area pathfinding.
+Next up is M2.8 interaction: dialogue runtime (DLG), quests/journal glue,
+rest/death/respawn, henchmen/familiars/summons. Deferred M2.7 items are
+listed in TODO (binary BMC reader, PWK/DWK obstacle volumes, ActionRandomWalk,
+door bash/knock/lockpick + timed animation, trigger Z bounds, static GIC
+placeables, creature OnSpawn at module load, full `.utc` character data) plus
+the M2.6 deferred list. Tree clean and committed; no lock held.

@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 5 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 6 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -217,6 +217,23 @@ Session log:
   triggers/doors/placeables/transitions). Deferred: StoreCampaignObject/
   RetrieveCampaignObject (EE arity unconfirmed), BIC spellbook/quickslots/
   appearance/faction/per-level history, area enter/exit + spawn event hooks.
+- 2026-12-28 S2l (ocgo, segment #8) — M2.7 space: `space.nim` (ASCII
+  WOK/PWK/DWK parser, tileset `.set`, tiled area walkmesh composition with
+  collinear-overlap adjacency, A* face pathfinding + LOS simplification, GIT
+  loader for triggers/doors/placeables/waypoints/creatures with template
+  fallback and transition resolution); world integration (`World.spaces/
+  cmdQueues/moves/triggersInside`, module load builds spaces/GIT/start
+  location/area heartbeats, event-loop command + movement phases, action
+  queue, triggers/area enter-exit hooks, doors/locks/keys/placeables,
+  transitions, area + nearest-object natives); new object space fields and
+  start location in save/load; `formats/space.md`, `formats/world.md`,
+  `formats/save.md` synced; `tests/space_tests.nim`; 134/134 tests.
+  **Progress 23/39 WPs (~59%).** Next: M2.8 interaction (dialogue runtime,
+  quests/journal, rest/death/respawn, henchmen/familiars/summons). Deferred:
+  binary BMC walkmesh reader, PWK/DWK obstacles in pathfinding,
+  `ActionRandomWalk`, door bash/knock/lockpick + timed door animation,
+  trigger Z bounds, static GIC placeables, creature OnSpawn hooks at module
+  load, full `.utc` character data.
 
 ## 2. Proposed source layout
 

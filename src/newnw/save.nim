@@ -146,12 +146,27 @@ proc fromAc(n: JsonNode): AcModifiers =
     maxDex: getI32(n, "maxDex", -1))
 
 proc jObject(o: WorldObject): JsonNode =
+  var poly = newJArray()
+  for p in o.triggerPoly:
+    poly.add %*[js(p[0]), js(p[1])]
   result = %*{"id": js(o.id), "kind": js($o.kind), "tag": js(o.tag),
     "name": js(o.name), "resref": js(o.resref), "areaId": js(o.areaId),
     "isPC": js(o.isPC), "commandable": js(o.commandable),
     "onHeartbeat": js(o.onHeartbeat), "onAttacked": js(o.onAttacked),
     "onDamaged": js(o.onDamaged), "onDeath": js(o.onDeath),
     "onUserDefined": js(o.onUserDefined),
+    "onOpen": js(o.onOpen), "onClosed": js(o.onClosed),
+    "onUsed": js(o.onUsed), "onFailToOpen": js(o.onFailToOpen),
+    "onEnter": js(o.onEnter), "onExit": js(o.onExit),
+    "onConversation": js(o.onConversation), "onSpawn": js(o.onSpawn),
+    "onClick": js(o.onClick),
+    "doorOpen": js(o.doorOpen), "locked": js(o.locked),
+    "keyRequired": js(o.keyRequired), "keyTag": js(o.keyTag),
+    "useable": js(o.useable), "transitionFlags": js(o.transitionFlags),
+    "transitionTo": js(o.transitionTo),
+    "transitionTarget": js(o.transitionTarget),
+    "triggerType": js(o.triggerType), "triggerPoly": poly,
+    "placeableType": js(o.placeableType), "appearance": js(o.appearance),
     "posX": js(o.posX), "posY": js(o.posY), "posZ": js(o.posZ),
     "facing": js(o.facing), "nextHeartbeatMs": js(o.nextHeartbeatMs)}
   var es = newJObject()
@@ -172,6 +187,20 @@ proc fromObject(n: JsonNode): WorldObject =
     onAttacked: getS(n, "onAttacked"),
     onDamaged: getS(n, "onDamaged"), onDeath: getS(n, "onDeath"),
     onUserDefined: getS(n, "onUserDefined"),
+    onOpen: getS(n, "onOpen"), onClosed: getS(n, "onClosed"),
+    onUsed: getS(n, "onUsed"), onFailToOpen: getS(n, "onFailToOpen"),
+    onEnter: getS(n, "onEnter"), onExit: getS(n, "onExit"),
+    onConversation: getS(n, "onConversation"), onSpawn: getS(n, "onSpawn"),
+    onClick: getS(n, "onClick"),
+    doorOpen: getB(n, "doorOpen"), locked: getB(n, "locked"),
+    keyRequired: getB(n, "keyRequired"), keyTag: getS(n, "keyTag"),
+    useable: getB(n, "useable"),
+    transitionFlags: getI32(n, "transitionFlags"),
+    transitionTo: getS(n, "transitionTo"),
+    transitionTarget: getU32(n, "transitionTarget"),
+    triggerType: getI32(n, "triggerType"),
+    placeableType: getI32(n, "placeableType"),
+    appearance: getI32(n, "appearance"),
     posX: getF(n, "posX"), posY: getF(n, "posY"), posZ: getF(n, "posZ"),
     facing: getF(n, "facing"),
     nextHeartbeatMs: getI(n, "nextHeartbeatMs", high(int64)),
@@ -180,6 +209,11 @@ proc fromObject(n: JsonNode): WorldObject =
     for k, v in n["eventScripts"].pairs:
       try: result.eventScripts[int32(parseInt(k))] = v.getStr()
       except ValueError: discard
+  if n.hasKey("triggerPoly") and n["triggerPoly"].kind == JArray:
+    for p in n["triggerPoly"]:
+      if p.kind == JArray and p.len >= 2:
+        result.triggerPoly.add [float32(p[0].getFloat()),
+                                float32(p[1].getFloat())]
 
 proc jChar(c: Character): JsonNode =
   result = %*{"race": js(c.race), "subRace": js(c.subRace),
@@ -482,7 +516,8 @@ proc saveWorld*(w: World): string =
     "nextEffectId": js(ctx.nextEffectId),
     "nextEffectSeq": js(ctx.nextEffectSeq),
     "nextItemPropId": js(ctx.nextItemPropId),
-    "nextLocId": js(ctx.nextLocId)}
+    "nextLocId": js(ctx.nextLocId),
+    "startLocation": jLocation(ctx.startLocation)}
 
   var objs = newJArray()
   for id in ctx.objects.keys.toSeq.sorted: objs.add jObject(ctx.objects[id])
@@ -566,7 +601,6 @@ proc loadWorld*(resolver: proc (name: string): Option[string],
   ctx.gold = initTable[uint32, int32]()
   ctx.stores = initTable[uint32, ItemStore]()
   ctx.locations = initTable[uint32, Location]()
-  ctx.areas = @[]
   ctx.residents = initTable[uint32, seq[uint32]]()
   ctx.tags = initTable[string, seq[uint32]]()
   ctx.pcs = @[]
@@ -581,6 +615,9 @@ proc loadWorld*(resolver: proc (name: string): Option[string],
   ctx.nextEffectSeq = getI(root, "nextEffectSeq")
   ctx.nextItemPropId = getU32(root, "nextItemPropId", 1)
   ctx.nextLocId = getU32(root, "nextLocId", 1)
+  if root.hasKey("startLocation") and root["startLocation"].kind == JObject:
+    ctx.startLocation = fromLocation(root["startLocation"])
+  ctx.areas = @[]
 
   # Rebuild derived indexes in creation (id) order.
   let ids = ctx.objects.keys.toSeq.sorted

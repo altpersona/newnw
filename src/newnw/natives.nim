@@ -56,9 +56,27 @@ type
     onDamaged*: string
     onDeath*: string
     onUserDefined*: string   # OnUserDefined script (SignalEvent)
+    onOpen*, onClosed*, onUsed*: string
+    onFailToOpen*: string
+    onEnter*, onExit*: string
+    onConversation*: string
+    onSpawn*: string
+    onClick*: string
     eventScripts*: Table[int32, string]  # SetEventScript slots (opaque ids)
-    posX*, posY*, posZ*: float32  # area-relative position (0 until space M2.7)
+    posX*, posY*, posZ*: float32  # area-relative position
     facing*: float32
+    doorOpen*: bool          # door state (M2.7)
+    locked*: bool            # door/placeable lock state
+    keyRequired*: bool
+    keyTag*: string
+    useable*: bool           # placeable Useable flag
+    transitionFlags*: int32  # LinkedToFlags: 0 none, 1 door, 2 waypoint
+    transitionTo*: string    # LinkedTo tag (unresolved)
+    transitionTarget*: uint32  # resolved transition destination object
+    triggerType*: int32
+    triggerPoly*: seq[array[2, float32]]  # trigger polygon, offsets from pos
+    placeableType*: int32
+    appearance*: int32
     queue*: seq[VmValue]     # assigned actions, front first
     nextHeartbeatMs*: int64  # sim time of the next heartbeat
 
@@ -245,7 +263,8 @@ type
 
   EventKind* = enum
     evNone, evModuleLoad, evAreaEnter, evAreaExit, evCreatureSpawn,
-    evCreatureDeath, evHeartbeat, evAttacked, evDamaged, evUserDefined
+    evCreatureDeath, evHeartbeat, evAttacked, evDamaged, evUserDefined,
+    evTriggerEnter, evTriggerExit, evDoorOpen, evDoorClosed, evUsed
 
   EventArgs* = object
     kind*: EventKind
@@ -293,6 +312,7 @@ type
     locations*: Table[uint32, Location]
     nextLocId*: uint32
     lastLocation*: uint32
+    startLocation*: Location   # module entry location (M2.7)
 
 proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
@@ -320,6 +340,14 @@ proc newEngineCtx*(): EngineCtx =
                      stores: initTable[uint32, ItemStore](),
                      locations: initTable[uint32, Location](),
                      nextLocId: 1'u32)
+
+proc newLocationHandle*(ctx: EngineCtx, l: Location): uint32 =
+  ## Allocates a script-visible location handle in `EngineCtx.locations`.
+  let id = ctx.nextLocId
+  inc ctx.nextLocId
+  ctx.locations[id] = l
+  ctx.lastLocation = id
+  id
 
 proc addObject*(ctx: EngineCtx, kind: ObjKind, tag = "", name = "",
                 resref = "", areaId: uint32 = 0,
@@ -422,7 +450,7 @@ proc moveToArea*(ctx: EngineCtx, objRaw, areaRaw: uint32): bool =
   ctx.residents.mgetOrPut(areaId, @[]).add id
   true
 
-proc objectTypeBits(kind: ObjKind): int32 =
+proc objectTypeBits*(kind: ObjKind): int32 =
   case kind
   of okCreature: 1
   of okItem: 2
@@ -658,11 +686,7 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
   # GetFacingFromLocation(225), GetDistanceBetween(151),
   # GetDistanceBetweenLocations(298), GetDistanceToObject(41).
   proc locHandle(ctx: EngineCtx, l: Location): uint32 =
-    let id = ctx.nextLocId
-    inc ctx.nextLocId
-    ctx.locations[id] = l
-    ctx.lastLocation = id
-    id
+    newLocationHandle(ctx, l)
   proc getLoc(ctx: EngineCtx, raw: uint32): Location =
     if raw != 0 and ctx.locations.hasKey(raw): ctx.locations[raw]
     else: Location()

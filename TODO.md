@@ -52,8 +52,14 @@ open decisions). Execution plan: ACTION_PLAN.md.
   — `formats/save.md`, `formats/world.md`. Deferred: Store/RetrieveCampaign
   Object (EE arity unconfirmed), BIC spellbook/quickslots/appearance/
   faction/per-level history, area enter/exit + spawn event hooks.
-- [ ] **M2.7 Space**: WOK/PWK/DWK parsers (greenfield), pathfinding,
-  triggers, doors, placeables, transitions.
+- [x] **M2.7 Space**: ASCII WOK/PWK/DWK parsers, tileset `.set` + area
+  walkmesh composition, A* pathfinding/LOS, GIT object loading (triggers,
+  doors, placeables, waypoints, creatures), movement, triggers/area
+  enter-exit hooks, doors/locks/keys, placeables, transitions, area/nearest/
+  start-location natives — `formats/space.md`. Deferred: binary `BMC `
+  walkmesh reader, PWK/DWK obstacle volumes in pathfinding, `ActionRandomWalk`,
+  door bash/knock/lockpick + timed animation, trigger Z bounds, static GIC
+  placeables, creature OnSpawn at module load, full `.utc` character data.
 - [ ] **M2.8 Interaction**: dialogue runtime (DLG), quests/journal glue,
   rest/death/respawn, henchmen/familiars/summons.
 - [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,

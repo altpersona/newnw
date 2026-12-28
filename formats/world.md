@@ -28,18 +28,22 @@ Implementation: `src/newnw/world.nim`, `src/newnw/natives.nim`, `src/newnw/nwvm.
 ## Event loop (`advance`)
 
 Advancing sim time stops at every scheduled event time (delayed commands,
-combat turns, effect expiries/ticks, temporary item-property expiries and
-the next heartbeat), in ascending
+space commands, movement ticks, combat turns, effect expiries/ticks,
+temporary item-property expiries and the next heartbeat), in ascending
 time order. At one sim timestamp a **pass** runs in this newnw-defined
 order:
 
 1. `DelayCommand` events due at or before `simMs`, in schedule order.
 2. Every object's action queue, in object-id order. Actions queued during a
    pass run in the *next* pass at the same timestamp.
-3. Combat turns due (initiative descending, then object id).
-4. Effect expiries and regeneration ticks due (expiries, then ticks, in
+3. Queued space commands (`Action*` movement/door/jump commands) for idle
+   objects, in object-id order.
+4. Movement ticks due (100 ms steps), in object-id order; trigger enter/exit
+   and area transition hooks run from here.
+5. Combat turns due (initiative descending, then object id).
+6. Effect expiries and regeneration ticks due (expiries, then ticks, in
    application order), then temporary item-property expiries (handle order).
-5. Heartbeats due, in object-id order (same pass as delayed work at that
+7. Heartbeats due, in object-id order (same pass as delayed work at that
    timestamp).
 
 A pass drops all work once a per-timestamp burst budget (`maxBurst`,
@@ -90,7 +94,7 @@ JSON local reads as `"null"`.
 
 A location is a handle into `EngineCtx.locations` (`areaId`, `x`, `y`, `z`,
 `facing`); handle 0 is the empty location. Objects carry `posX/posY/posZ/
-facing` (default 0 — full space/movement lands in M2.7). Natives: `GetLocation`
+facing` (M2.7 spatial model in `formats/space.md`). Natives: `GetLocation`
 (213), `Location` (215, vector + area + facing), `GetPosition` (27),
 `GetFacing` (28), `GetPositionFromLocation` (223), `GetAreaFromLocation`
 (224), `GetFacingFromLocation` (225), `GetDistanceBetween` (151),
@@ -119,3 +123,15 @@ native IDs 589-601/1002-1003 map to the schema. The full save document, BIC
 import mapping, and persistence boundaries are specified in
 `formats/save.md` (`save.nim`: `saveWorld` / `loadWorld` / `importBic`;
 `tests/save_tests.nim`, `tests/bridge_tests.nim`).
+
+## M2.7 space
+
+`space.nim` parses WOK/PWK/DWK ASCII walkmeshes and tileset `.set` files,
+composes area walkmeshes from the ARE tile grid, pathfinds over walkmesh
+faces, and loads area GIT objects (triggers, doors, placeables, waypoints,
+creatures). Module load (`loadModule`) records `Mod_Entry_*` as
+`EngineCtx.startLocation`, loads each area's `.git` objects, resolves
+transitions, and registers area heartbeat scripts. Movement, trigger
+enter/exit, door/placeable actions, transitions and area queries are
+specified in `formats/space.md`; the event-loop space phases are listed
+above.

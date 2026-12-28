@@ -4,13 +4,39 @@
 ## Sim time is ms since module start and never goes backwards; the calendar
 ## is derived from it at the module's minutes-per-hour rate.
 
-import std/[algorithm, math, options, streams, strutils, tables]
+import std/[algorithm, math, options, sequtils, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
-import newnw/[nwvm, natives, host, rules, combat, effects, items, campaign]
+import newnw/[nwvm, natives, host, rules, combat, effects, items, campaign,
+              space]
+
+const
+  WalkSpeed* = 1.5'f32     # meters per second (ActionMove* bRun = FALSE)
+  RunSpeed* = 4.0'f32      # meters per second (ActionMove* bRun = TRUE)
+  MoveTickMs* = 100'i64    # movement simulation step
 
 type
   ResourceResolver* = proc (resref, ext: string): Option[string]
+
+  SpaceCmdKind* = enum
+    scMoveToLocation, scMoveToObject, scMoveAwayFromObject,
+    scMoveAwayFromLocation, scOpenDoor, scCloseDoor, scJumpToLocation,
+    scJumpToObject, scInteractObject, scRandomWalk
+
+  SpaceCmd* = object
+    kind*: SpaceCmdKind
+    loc*: Location
+    obj*: uint32
+    run*: bool
+    range*: float32
+    doorAction*: int32
+
+  MoveState* = object
+    areaId*: uint32
+    path*: seq[Vec3]
+    idx*: int
+    speed*: float32
+    nextStepMs*: int64
 
   CalendarTime* = object
     year*, month*, day*, hour*, minute*, second*, millisecond*: int32
@@ -44,6 +70,10 @@ type
     rng*: Rng                    # deterministic combat dice stream
     resources*: ResourceResolver # generic resref/ext lookup (e.g. .uti)
     campaignDb*: CampaignStore   # campaign variables (lazy in-memory default)
+    spaces*: Table[uint32, AreaSpace]  # area id -> walkmesh (M2.7)
+    cmdQueues*: Table[uint32, seq[SpaceCmd]]  # queued Action* commands
+    moves*: Table[uint32, MoveState]    # active movement per object
+    triggersInside*: Table[uint32, seq[uint32]]  # object -> triggers entered
 
 proc `$`*(t: CalendarTime): string =
   $t.year & "/" & $t.month & "/" & $t.day & " " & $t.hour & ":" &
@@ -136,7 +166,12 @@ proc isDusk*(c: GameClock): bool = parts(c).hour == c.duskHour
 proc installWorldNatives*(w: World)
 proc installCombatNatives*(w: World)
 proc installBridgeNatives*(w: World)
+proc installSpaceNatives*(w: World)
 proc combatTurn(w: World, id: uint32)
+proc processCommands(w: World): bool
+proc processMoves(w: World): bool
+proc nextMoveDue(w: World): int64
+proc pendingCommands(w: World): bool
 
 proc campaign*(w: World): CampaignStore =
   ## Campaign variable store; lazily opens an in-memory DB when none was
@@ -155,7 +190,11 @@ proc newWorld*(resolver: proc (name: string): Option[string],
                                     withPlaceholderArea = false),
                 clock: newGameClock(), nextHbMs: high(int64),
                 maxBurst: 10_000, burstAt: -1, haltedAt: -1, rules: rules,
-                rng: Rng(state: DefaultCombatSeed))
+                rng: Rng(state: DefaultCombatSeed),
+                spaces: initTable[uint32, AreaSpace](),
+                cmdQueues: initTable[uint32, seq[SpaceCmd]](),
+                moves: initTable[uint32, MoveState](),
+                triggersInside: initTable[uint32, seq[uint32]]())
   if campaignPath.len > 0:
     w.campaignDb = openCampaignDb(campaignPath)
   w.host.ctx.now = proc (): int64 = w.simMs
@@ -169,6 +208,7 @@ proc newWorld*(resolver: proc (name: string): Option[string],
       if w.resources.isNil: return none(string)
       w.resources(resref, ext))
   w.installBridgeNatives()
+  w.installSpaceNatives()
   result = w
 
 proc dispatch*(w: World, ev: EventArgs, run: proc ()) =
@@ -214,17 +254,27 @@ proc addDelayed*(w: World, delayMs: int64, ownerId: uint32, a: VmValue) =
   w.delayed.add TimedEvent(dueMs: w.simMs + max(0, delayMs), ownerId: ownerId,
                            action: a)
 
+proc spendFromBurst(w: World): bool =
+  if w.burstAt != w.simMs:
+    w.burstAt = w.simMs
+    w.burstLeft = w.maxBurst
+  if w.burstLeft > 0:
+    dec w.burstLeft
+    true
+  else:
+    false
+
 proc pass(w: World) =
-  ## One event-loop pass at the current sim time: delayed commands, then
-  ## every object's action stack, then heartbeats (newnw-defined order).
+  ## One event-loop pass at the current sim time: delayed commands, action
+  ## stacks, queued space commands, movement ticks, combat turns, effect and
+  ## item-property events, then heartbeats (newnw-defined order).
   let ctx = w.host.ctx
   if w.burstAt != w.simMs:
     w.burstAt = w.simMs
     w.burstLeft = w.maxBurst
   var dropped = false
   template spend(): bool =
-    if w.burstLeft > 0:
-      dec w.burstLeft
+    if spendFromBurst(w):
       true
     else:
       dropped = true
@@ -242,6 +292,8 @@ proc pass(w: World) =
     ctx.objects[id].queue = @[]
     for a in pending:
       if spend(): w.runAction(id, a)
+  if processCommands(w): dropped = true
+  if processMoves(w): dropped = true
   var dueCombat: seq[uint32] = @[]
   for id, st in ctx.combat:
     if st.inCombat and st.nextAttackMs <= w.simMs and ctx.objects.hasKey(id):
@@ -283,6 +335,9 @@ proc advance*(w: World, deltaMs: int64) =
   let target = w.simMs + deltaMs
   while true:
     var t = target
+    if pendingCommands(w): t = min(t, w.simMs)
+    let nextMove = nextMoveDue(w)
+    if nextMove < t: t = nextMove
     for e in w.delayed:
       if e.dueMs < t: t = e.dueMs     # earliest scheduled event
     for id, st in w.host.ctx.combat:
@@ -297,7 +352,7 @@ proc advance*(w: World, deltaMs: int64) =
       w.clock.tick(t)
     pass(w)
     if w.haltedAt == w.simMs: break
-    var pending = false
+    var pending = pendingCommands(w) or nextMoveDue(w) <= w.simMs
     for e in w.delayed:
       if e.dueMs <= w.simMs: pending = true
     for id, st in w.host.ctx.combat:
@@ -421,13 +476,54 @@ proc loadModule*(w: World, getResource: ResourceResolver): bool =
     var tag = resref
     var name = resref
     let are = getResource(resref, "are")
+    var areObj: WorldObject
     if are.isSome:
-      let g = readGffRoot(newStringStream(are.get()), lazyLoad = false)
-      tag = g.getOrDefault("Tag", "")
-      if tag.len == 0: tag = resref
-      name = locText(g.getOrDefault("Name", newCExoLocString()))
-      if name.len == 0: name = resref
-    discard ctx.addObject(okArea, tag, name, resref)
+      try:
+        let g = readGffRoot(newStringStream(are.get()), lazyLoad = false)
+        tag = g.getOrDefault("Tag", "")
+        if tag.len == 0: tag = resref
+        name = locText(g.getOrDefault("Name", newCExoLocString()))
+        if name.len == 0: name = resref
+        areObj = WorldObject(onEnter: $g.getOrDefault("OnEnter", GffResRef("")),
+          onExit: $g.getOrDefault("OnExit", GffResRef("")),
+          onHeartbeat: $g.getOrDefault("OnHeartbeat", GffResRef("")),
+          onUserDefined: $g.getOrDefault("OnUserDefined", GffResRef("")))
+      except CatchableError:
+        discard
+    let areaId = ctx.addObject(okArea, tag, name, resref)
+    if areObj.onEnter.len > 0: ctx.objects[areaId].onEnter = areObj.onEnter
+    if areObj.onExit.len > 0: ctx.objects[areaId].onExit = areObj.onExit
+    if areObj.onHeartbeat.len > 0:
+      w.setHeartbeat(areaId, areObj.onHeartbeat)
+    if areObj.onUserDefined.len > 0:
+      ctx.objects[areaId].onUserDefined = areObj.onUserDefined
+    if are.isSome:
+      let sp = buildAreaSpace(areaId, are.get(), getResource)
+      w.spaces[areaId] = sp
+      let git = getResource(resref, "git")
+      if git.isSome:
+        loadAreaObjects(ctx, areaId, git.get(), getResource)
+  # Module entry location (Mod_Entry_Area / X / Y / Z / Dir_X / Dir_Y).
+  let entryArea = $ifo.getOrDefault("Mod_Entry_Area", GffResRef(""))
+  var startArea = 0'u32
+  if entryArea.len > 0:
+    for id in ctx.areas:
+      if id != 0 and ctx.objects.hasKey(id) and
+         ctx.objects[id].resref.toLowerAscii == entryArea.toLowerAscii:
+        startArea = id
+        break
+  if startArea == 0 and ctx.areas.len > 0: startArea = ctx.areas[0]
+  let dirX = float32(ifo.getOrDefault("Mod_Entry_Dir_X", GffFloat(0.0)))
+  let dirY = float32(ifo.getOrDefault("Mod_Entry_Dir_Y", GffFloat(0.0)))
+  let startFacing = if abs(dirX) < 1e-6'f32 and abs(dirY) < 1e-6'f32:
+                      0.0'f32
+                    else: arctan2(dirY, dirX)
+  ctx.startLocation = Location(areaId: startArea,
+    x: float32(ifo.getOrDefault("Mod_Entry_X", GffFloat(0.0))),
+    y: float32(ifo.getOrDefault("Mod_Entry_Y", GffFloat(0.0))),
+    z: float32(ifo.getOrDefault("Mod_Entry_Z", GffFloat(0.0))),
+    facing: startFacing)
+  resolveTransitions(ctx)
   for v in ifo.getOrDefault("VarTable", newGffList()):
     let name = v.getOrDefault("Name", "")
     case v.getOrDefault("Type", GffDword(0))
@@ -458,6 +554,790 @@ proc runUserEvent*(w: World, objId: uint32, number: int32) =
   w.dispatch(EventArgs(kind: evUserDefined, selfId: objId,
                        userDefined: number),
              proc () = discard w.host.runNamed(script))
+
+# ---- space: movement, triggers, doors, placeables, transitions (M2.7) ----
+
+proc liveId(ctx: EngineCtx, raw: uint32): uint32 =
+  let id = resolveObj(ctx, raw)
+  if ctx.objects.hasKey(id): id else: 0'u32
+
+proc locOf(ctx: EngineCtx, raw: uint32): Location =
+  if raw != 0 and ctx.locations.hasKey(raw): ctx.locations[raw]
+  else: Location()
+
+proc objLocOf(ctx: EngineCtx, id: uint32): Location =
+  if id != 0 and ctx.objects.hasKey(id):
+    let o = ctx.objects[id]
+    result = Location(areaId: o.areaId, x: o.posX, y: o.posY, z: o.posZ,
+                      facing: o.facing)
+
+proc runSpaceHook(w: World, objId: uint32, script: string, kind: EventKind,
+                  otherId: uint32): bool =
+  ## Runs a space-event script under the burst budget. Returns true when the
+  ## budget blocked the run.
+  if script.len == 0: return false
+  if not spendFromBurst(w): return true
+  w.runHookFrom(objId, script, kind, otherId)
+  false
+
+proc updateTriggers*(w: World, objId: uint32): bool
+proc performTransition*(w: World, actorId, targetId: uint32): bool
+proc jumpActorTo*(w: World, objId: uint32, dest: Location): bool
+
+proc triggerContains(t: WorldObject, wx, wy: float32): bool =
+  t.triggerPoly.len >= 3 and
+    pointInPolygon(t.triggerPoly, wx - t.posX, wy - t.posY)
+
+proc exitAllTriggers(w: World, objId: uint32): bool =
+  let ctx = w.host.ctx
+  result = false
+  let olds = w.triggersInside.getOrDefault(objId, @[])
+  w.triggersInside[objId] = @[]
+  for tid in olds:
+    if not ctx.objects.hasKey(tid): continue
+    let t = ctx.objects[tid]
+    if t.kind == okTrigger and t.onExit.len > 0:
+      if runSpaceHook(w, tid, t.onExit, evTriggerExit, objId): result = true
+
+proc updateTriggers*(w: World, objId: uint32): bool =
+  ## Recomputes which triggers contain `objId` and fires OnExit/OnEnter and
+  ## automatic linked-trigger transitions. Returns true if the burst budget
+  ## blocked a hook.
+  let ctx = w.host.ctx
+  result = false
+  if not ctx.objects.hasKey(objId): return
+  let o = ctx.objects[objId]
+  if o.kind != okCreature: return
+  let areaId = o.areaId
+  var nowInside: seq[uint32] = @[]
+  if areaId != 0 and ctx.residents.hasKey(areaId):
+    for tid in ctx.residents[areaId]:
+      if not ctx.objects.hasKey(tid): continue
+      let t = ctx.objects[tid]
+      if t.kind == okTrigger and triggerContains(t, o.posX, o.posY):
+        nowInside.add tid
+  let olds = w.triggersInside.getOrDefault(objId, @[])
+  w.triggersInside[objId] = nowInside
+  for tid in olds:
+    if tid in nowInside: continue
+    if not ctx.objects.hasKey(tid): continue
+    let t = ctx.objects[tid]
+    if t.onExit.len > 0 and runSpaceHook(w, tid, t.onExit, evTriggerExit, objId):
+      result = true
+  for tid in nowInside:
+    if tid in olds: continue
+    if not ctx.objects.hasKey(tid): continue
+    let t = ctx.objects[tid]
+    if t.onEnter.len > 0 and runSpaceHook(w, tid, t.onEnter, evTriggerEnter, objId):
+      result = true
+    if not ctx.objects.hasKey(tid) or not ctx.objects.hasKey(objId): break
+    let t2 = ctx.objects[tid]
+    if t2.transitionTarget != 0 and ctx.objects.hasKey(t2.transitionTarget) and
+       ctx.objects[objId].kind == okCreature:
+      discard performTransition(w, objId, t2.transitionTarget)
+      if not ctx.objects.hasKey(objId) or ctx.objects[objId].areaId != areaId:
+        break
+
+proc jumpActorTo*(w: World, objId: uint32, dest: Location): bool =
+  ## Moves an object to a location, possibly across areas: fires trigger
+  ## exits in the old area, the old area's OnExit, the new area's OnEnter,
+  ## then re-evaluates triggers. Cancels active movement.
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(objId): return false
+  if ctx.objects[objId].kind in [okModule, okArea, okItem]: return false
+  if dest.areaId == 0 or not ctx.objects.hasKey(dest.areaId) or
+     ctx.objects[dest.areaId].kind != okArea: return false
+  var x = dest.x
+  var y = dest.y
+  var z = dest.z
+  let sp = w.spaces.getOrDefault(dest.areaId)
+  if sp != nil and sp.faces.len > 0 and locateFace(sp, x, y) < 0:
+    let p = nearestWalkablePoint(sp, x, y)
+    x = p[0]
+    y = p[1]
+    z = p[2]
+  let oldArea = ctx.objects[objId].areaId
+  w.moves.del objId
+  if oldArea == dest.areaId:
+    var no = ctx.objects[objId]
+    no.posX = x
+    no.posY = y
+    no.posZ = z
+    no.facing = dest.facing
+    ctx.objects[objId] = no
+    discard updateTriggers(w, objId)
+    return true
+  if oldArea != 0:
+    discard exitAllTriggers(w, objId)
+    if ctx.objects.hasKey(oldArea):
+      let oa = ctx.objects[oldArea]
+      if oa.kind == okArea and oa.onExit.len > 0:
+        discard runSpaceHook(w, oldArea, oa.onExit, evAreaExit, objId)
+  discard moveToArea(ctx, objId, dest.areaId)
+  if not ctx.objects.hasKey(objId): return false
+  var no = ctx.objects[objId]
+  no.posX = x
+  no.posY = y
+  no.posZ = z
+  no.facing = dest.facing
+  ctx.objects[objId] = no
+  let na = ctx.objects[dest.areaId]
+  if na.onEnter.len > 0:
+    discard runSpaceHook(w, dest.areaId, na.onEnter, evAreaEnter, objId)
+  discard updateTriggers(w, objId)
+  true
+
+proc performTransition*(w: World, actorId, targetId: uint32): bool =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(actorId) or not ctx.objects.hasKey(targetId): return false
+  if ctx.objects[actorId].kind != okCreature: return false
+  let t = ctx.objects[targetId]
+  var dest = Location(areaId: t.areaId, x: t.posX, y: t.posY, z: t.posZ,
+                      facing: t.facing)
+  if t.kind == okDoor:
+    dest.facing = t.facing + PI
+    dest.x = t.posX + cos(dest.facing) * 1.0'f32
+    dest.y = t.posY + sin(dest.facing) * 1.0'f32
+  jumpActorTo(w, actorId, dest)
+
+# ---- movement ----
+
+proc dist2D(a, b: Location): float32 =
+  let dx = a.x - b.x
+  let dy = a.y - b.y
+  sqrt(dx * dx + dy * dy)
+
+proc startMoveTo(w: World, actorId: uint32, dest: Location, run: bool): bool =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(actorId): return false
+  let actor = ctx.objects[actorId]
+  if actor.kind != okCreature: return false
+  if dest.areaId != actor.areaId: return false
+  let start: Vec3 = [actor.posX, actor.posY, actor.posZ]
+  let goal: Vec3 = [dest.x, dest.y, dest.z]
+  if abs(start[0] - goal[0]) < 0.001'f32 and
+     abs(start[1] - goal[1]) < 0.001'f32 and
+     abs(start[2] - goal[2]) < 0.001'f32:
+    return false
+  var path: seq[Vec3]
+  let sp = w.spaces.getOrDefault(actor.areaId)
+  if sp != nil and sp.faces.len > 0:
+    path = findPath(sp, start, goal)
+    if path.len < 2: return false
+  else:
+    path = @[start, goal]
+  w.moves[actorId] = MoveState(areaId: actor.areaId, path: path, idx: 1,
+    speed: (if run: RunSpeed else: WalkSpeed),
+    nextStepMs: w.simMs + MoveTickMs)
+  true
+
+proc stepMove(w: World, objId: uint32): bool =
+  let ctx = w.host.ctx
+  if not w.moves.hasKey(objId) or not ctx.objects.hasKey(objId):
+    w.moves.del objId
+    return false
+  var mv = w.moves[objId]
+  let o = ctx.objects[objId]
+  if o.areaId != mv.areaId or o.kind != okCreature:
+    w.moves.del objId
+    return false
+  var budget = float32(MoveTickMs) / 1000.0'f32 * mv.speed
+  var pos: Vec3 = [o.posX, o.posY, o.posZ]
+  var facing = o.facing
+  while budget > 0 and mv.idx < mv.path.len:
+    let tgt = mv.path[mv.idx]
+    let dx = tgt[0] - pos[0]
+    let dy = tgt[1] - pos[1]
+    let dz = tgt[2] - pos[2]
+    let d = sqrt(dx * dx + dy * dy)
+    if d < 0.0001'f32:
+      pos = tgt
+      inc mv.idx
+      continue
+    facing = arctan2(dy, dx)
+    if d <= budget:
+      pos = tgt
+      budget -= d
+      inc mv.idx
+    else:
+      let k = budget / d
+      pos[0] += dx * k
+      pos[1] += dy * k
+      pos[2] += dz * k
+      budget = 0.0'f32
+  var no = ctx.objects[objId]
+  no.posX = pos[0]
+  no.posY = pos[1]
+  no.posZ = pos[2]
+  no.facing = facing
+  ctx.objects[objId] = no
+  if mv.idx >= mv.path.len:
+    w.moves.del objId
+  else:
+    mv.nextStepMs = w.simMs + MoveTickMs
+    w.moves[objId] = mv
+  updateTriggers(w, objId)
+
+proc nextMoveDue(w: World): int64 =
+  result = high(int64)
+  for _, mv in w.moves:
+    if mv.nextStepMs < result: result = mv.nextStepMs
+
+proc pendingCommands(w: World): bool =
+  for id, q in w.cmdQueues:
+    if q.len > 0 and not w.moves.hasKey(id):
+      if w.host.ctx.objects.hasKey(id): return true
+  false
+
+proc processMoves(w: World): bool =
+  result = false
+  if w.moves.len == 0: return
+  var ids = toSeq(w.moves.keys)
+  ids.sort()
+  for id in ids:
+    if w.moves.hasKey(id) and w.moves[id].nextStepMs <= w.simMs:
+      if stepMove(w, id): result = true
+
+proc moveGoalFromObject(w: World, actorId, targetId: uint32,
+                        range: float32, away: bool):
+                        tuple[ok: bool, loc: Location] =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(actorId) or not ctx.objects.hasKey(targetId):
+    return (false, Location())
+  let a = ctx.objects[actorId]
+  let t = ctx.objects[targetId]
+  if a.areaId != t.areaId or targetId == actorId:
+    return (false, Location())
+  let dx = a.posX - t.posX
+  let dy = a.posY - t.posY
+  let d = sqrt(dx * dx + dy * dy)
+  let r = max(0.0'f32, range)
+  if not away and d <= r: return (false, Location())
+  if away and d >= r: return (false, Location())
+  var ux = 1.0'f32
+  var uy = 0.0'f32
+  if d > 1e-4'f32:
+    ux = dx / d
+    uy = dy / d
+  let gx = t.posX + ux * r
+  let gy = t.posY + uy * r
+  (true, Location(areaId: a.areaId, x: gx, y: gy, z: t.posZ,
+                  facing: arctan2(-uy, -ux)))
+
+proc moveGoalFromLocation(w: World, actorId: uint32, src: Location,
+                          range: float32, away: bool):
+                          tuple[ok: bool, loc: Location] =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(actorId): return (false, Location())
+  let a = ctx.objects[actorId]
+  if a.areaId != src.areaId: return (false, Location())
+  let dx = a.posX - src.x
+  let dy = a.posY - src.y
+  let d = sqrt(dx * dx + dy * dy)
+  let r = max(0.0'f32, range)
+  if not away and d <= r: return (false, Location())
+  if away and d >= r: return (false, Location())
+  var ux = 1.0'f32
+  var uy = 0.0'f32
+  if d > 1e-4'f32:
+    ux = dx / d
+    uy = dy / d
+  (true, Location(areaId: a.areaId, x: src.x + ux * r, y: src.y + uy * r,
+                  z: src.z, facing: arctan2(-uy, -ux)))
+
+# ---- doors, placeables, transitions ----
+
+proc hasKeyItem(ctx: EngineCtx, actorId: uint32, keyTag: string): bool =
+  if keyTag.len == 0: return false
+  let want = keyTag.toLowerAscii
+  for itemId in ctx.inventory.getOrDefault(actorId, @[]):
+    if ctx.objects.hasKey(itemId):
+      let io = ctx.objects[itemId]
+      if io.tag.toLowerAscii == want or io.resref.toLowerAscii == want:
+        return true
+    if ctx.items.hasKey(itemId) and ctx.items[itemId].resref.toLowerAscii == want:
+      return true
+  false
+
+proc openDoor(w: World, actorId, doorId: uint32): bool =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(doorId) or ctx.objects[doorId].kind != okDoor:
+    return false
+  let actor = if actorId != 0 and ctx.objects.hasKey(actorId) and
+                 ctx.objects[actorId].kind == okCreature: actorId else: 0'u32
+  var d = ctx.objects[doorId]
+  if d.doorOpen:
+    if actor != 0 and d.transitionTarget != 0:
+      discard performTransition(w, actor, d.transitionTarget)
+    return true
+  if d.locked:
+    if d.keyTag.len > 0 and actor != 0 and hasKeyItem(ctx, actor, d.keyTag):
+      d.locked = false
+      ctx.objects[doorId] = d
+    else:
+      if d.onFailToOpen.len > 0:
+        discard runSpaceHook(w, doorId, d.onFailToOpen, evDoorOpen, actor)
+      return false
+  d.doorOpen = true
+  ctx.objects[doorId] = d
+  if d.onOpen.len > 0:
+    discard runSpaceHook(w, doorId, d.onOpen, evDoorOpen, actor)
+  if actor != 0 and d.transitionTarget != 0 and
+     ctx.objects.hasKey(d.transitionTarget):
+    discard performTransition(w, actor, d.transitionTarget)
+  true
+
+proc closeDoor(w: World, actorId, doorId: uint32): bool =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(doorId) or ctx.objects[doorId].kind != okDoor:
+    return false
+  var d = ctx.objects[doorId]
+  if not d.doorOpen: return true
+  d.doorOpen = false
+  ctx.objects[doorId] = d
+  if d.onClosed.len > 0:
+    discard runSpaceHook(w, doorId, d.onClosed, evDoorClosed, actorId)
+  true
+
+proc unlockDoor(w: World, actorId, doorId: uint32): bool =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(doorId) or ctx.objects[doorId].kind != okDoor:
+    return false
+  var d = ctx.objects[doorId]
+  if not d.locked: return true
+  if d.keyRequired:
+    if d.keyTag.len == 0 or actorId == 0 or
+       not hasKeyItem(ctx, actorId, d.keyTag):
+      return false
+  d.locked = false
+  ctx.objects[doorId] = d
+  true
+
+proc doorActionPossible(w: World, actorId, doorId: uint32, action: int32): bool =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(doorId) or ctx.objects[doorId].kind != okDoor:
+    return false
+  let d = ctx.objects[doorId]
+  case action
+  of 0:
+    if d.doorOpen: return false
+    if not d.locked: return true
+    d.keyTag.len > 0 and actorId != 0 and hasKeyItem(ctx, actorId, d.keyTag)
+  of 1:
+    if not d.locked: return false
+    if not d.keyRequired: return true
+    d.keyTag.len > 0 and actorId != 0 and hasKeyItem(ctx, actorId, d.keyTag)
+  else: false
+
+proc invokePlaceableUsed(w: World, placeId, actorId: uint32): bool =
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(placeId) or ctx.objects[placeId].kind != okPlaceable:
+    return false
+  let p = ctx.objects[placeId]
+  if p.locked or not p.useable: return false
+  if p.onUsed.len > 0:
+    discard runSpaceHook(w, placeId, p.onUsed, evUsed, actorId)
+  true
+
+proc execSpaceCmd(w: World, actorId: uint32, cmd: SpaceCmd): bool =
+  ## Returns true when a movement started (later queued commands wait).
+  case cmd.kind
+  of scMoveToLocation:
+    startMoveTo(w, actorId, cmd.loc, cmd.run)
+  of scMoveToObject:
+    let g = moveGoalFromObject(w, actorId, cmd.obj, cmd.range, away = false)
+    if g.ok: startMoveTo(w, actorId, g.loc, cmd.run) else: false
+  of scMoveAwayFromObject:
+    let g = moveGoalFromObject(w, actorId, cmd.obj, cmd.range, away = true)
+    if g.ok: startMoveTo(w, actorId, g.loc, cmd.run) else: false
+  of scMoveAwayFromLocation:
+    let g = moveGoalFromLocation(w, actorId, cmd.loc, cmd.range, away = true)
+    if g.ok: startMoveTo(w, actorId, g.loc, cmd.run) else: false
+  of scOpenDoor:
+    discard openDoor(w, actorId, cmd.obj)
+    false
+  of scCloseDoor:
+    discard closeDoor(w, actorId, cmd.obj)
+    false
+  of scJumpToLocation:
+    discard jumpActorTo(w, actorId, cmd.loc)
+    false
+  of scJumpToObject:
+    let tid = liveId(w.host.ctx, cmd.obj)
+    if tid != 0:
+      discard jumpActorTo(w, actorId, objLocOf(w.host.ctx, tid))
+    false
+  of scInteractObject:
+    discard invokePlaceableUsed(w, cmd.obj, actorId)
+    false
+  of scRandomWalk:
+    false
+
+proc processCommands(w: World): bool =
+  result = false
+  if w.cmdQueues.len == 0: return
+  let ctx = w.host.ctx
+  var ids = toSeq(w.cmdQueues.keys)
+  ids.sort()
+  for id in ids:
+    if not ctx.objects.hasKey(id):
+      w.cmdQueues.del id
+      continue
+    if w.moves.hasKey(id): continue
+    var guard = 0
+    while w.cmdQueues.hasKey(id) and w.cmdQueues[id].len > 0:
+      inc guard
+      if guard > 1024:
+        w.host.errors.add("space command queue limit exceeded for object " & $id)
+        w.cmdQueues[id] = @[]
+        break
+      let cmd = w.cmdQueues[id][0]
+      w.cmdQueues[id].delete(0)
+      if execSpaceCmd(w, id, cmd): break
+    if w.cmdQueues.hasKey(id) and w.cmdQueues[id].len == 0:
+      w.cmdQueues.del id
+
+proc queueCommand(w: World, actorId: uint32, cmd: SpaceCmd) =
+  let ctx = w.host.ctx
+  if actorId == 0 or not ctx.objects.hasKey(actorId): return
+  let k = ctx.objects[actorId].kind
+  if not ctx.objects[actorId].commandable or
+     k in [okModule, okArea, okItem]: return
+  w.cmdQueues.mgetOrPut(actorId, @[]).add cmd
+
+proc areaArg(w: World, raw: uint32): uint32 =
+  let ctx = w.host.ctx
+  let id = liveId(ctx, raw)
+  if id != 0:
+    if ctx.objects[id].kind == okArea: return id
+    return ctx.objects[id].areaId
+  let self = liveId(ctx, ObjSelfRaw)
+  if self != 0:
+    if ctx.objects[self].kind == okArea: return self
+    if ctx.objects[self].kind == okModule:
+      let locArea = ctx.areaId
+      return locArea
+    return ctx.objects[self].areaId
+  ctx.areaId
+
+proc nearestObject(w: World, filter: int32, origin: Location,
+                   exclude: uint32, nth: int32): uint32 =
+  let ctx = w.host.ctx
+  if nth < 1 or origin.areaId == 0 or not ctx.objects.hasKey(origin.areaId):
+    return ObjInvalidRaw2
+  var cands: seq[tuple[d2: float32, id: uint32]] = @[]
+  let list = ctx.residents.getOrDefault(origin.areaId, @[])
+  for id in list:
+    if id == exclude or not ctx.objects.hasKey(id): continue
+    let o = ctx.objects[id]
+    if (objectTypeBits(o.kind) and filter) == 0: continue
+    let dx = o.posX - origin.x
+    let dy = o.posY - origin.y
+    let dz = o.posZ - origin.z
+    cands.add (dx * dx + dy * dy + dz * dz, id)
+  cands.sort(proc (a, b: tuple[d2: float32, id: uint32]): int =
+    if a.d2 != b.d2: cmp(a.d2, b.d2) else: cmp(a.id, b.id))
+  let idx = int(nth) - 1
+  if idx >= 0 and idx < cands.len: cands[idx].id else: ObjInvalidRaw2
+
+proc installSpaceNatives*(w: World) =
+  ## Space natives (M2.7): movement actions, facing, jumps, doors,
+  ## placeables, triggers/waypoint queries, transitions and area queries.
+  let vm = w.host.vm
+  let ctx = w.host.ctx
+
+  # Facing: SetFacing(10), SetFacingPoint(143).
+  vm.defineNative(10'u16, "SetFacing", @[nkFloat, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[1].objVal)
+      if id != 0:
+        var o = ctx.objects[id]
+        o.facing = args[0].floatVal
+        ctx.objects[id] = o
+      vmInt(0))
+  vm.defineNative(143'u16, "SetFacingPoint", @[nkVector, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[1].objVal)
+      if id != 0:
+        var o = ctx.objects[id]
+        let v = args[0].vecVal
+        let dx = v[0] - o.posX
+        let dy = v[1] - o.posY
+        if abs(dx) > 1e-6'f32 or abs(dy) > 1e-6'f32:
+          o.facing = arctan2(dy, dx)
+        ctx.objects[id] = o
+      vmInt(0))
+
+  # Queries: GetWaypointByTag(197), GetTransitionTarget(198),
+  # SetTransitionTarget(863), GetStartingLocation(411).
+  vm.defineNative(197'u16, "GetWaypointByTag", @[nkString], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let tag = args[0].strVal
+      var wpId = ObjInvalidRaw2
+      var found = false
+      if ctx.tags.hasKey(tag):
+        for id in ctx.tags[tag]:
+          if ctx.objects.hasKey(id) and ctx.objects[id].kind == okWaypoint:
+            wpId = id
+            found = true
+            break
+      if not found:
+        for id, o in ctx.objects:
+          if o.kind == okWaypoint and o.tag.toLowerAscii == tag.toLowerAscii:
+            wpId = id
+            break
+      vmObject(wpId))
+  vm.defineNative(198'u16, "GetTransitionTarget", @[nkObject], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0:
+        let o = ctx.objects[id]
+        if o.transitionTarget != 0 and ctx.objects.hasKey(o.transitionTarget):
+          return vmObject(o.transitionTarget)
+      vmObject(ObjInvalidRaw2))
+  vm.defineNative(863'u16, "SetTransitionTarget",
+    @[nkObject, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0:
+        var o = ctx.objects[id]
+        let tid = liveId(ctx, args[1].objVal)
+        if tid != 0:
+          o.transitionTarget = tid
+          o.transitionTo = ctx.objects[tid].tag
+        else:
+          o.transitionTarget = 0'u32
+          o.transitionTo = ""
+        ctx.objects[id] = o
+      vmInt(0))
+  vm.defineNative(411'u16, "GetStartingLocation", @[], nrLocation,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      if ctx.startLocation.areaId == 0 or
+         not ctx.objects.hasKey(ctx.startLocation.areaId):
+        return vmLocation(0)
+      vmLocation(newLocationHandle(ctx, ctx.startLocation)))
+
+  # Actions queued on OBJECT_SELF: ActionMoveToLocation(21),
+  # ActionMoveToObject(22), ActionMoveAwayFromObject(23),
+  # ActionMoveAwayFromLocation(360), ActionForceMoveToLocation(382),
+  # ActionForceMoveToObject(383), ActionJumpToLocation(214),
+  # ActionJumpToObject(196), ActionOpenDoor(43), ActionCloseDoor(44),
+  # ActionInteractObject(329), ActionRandomWalk(20).
+  proc selfId(): uint32 = liveId(ctx, ObjSelfRaw)
+  vm.defineNative(20'u16, "ActionRandomWalk", @[], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scRandomWalk))
+      vmInt(0))
+  vm.defineNative(21'u16, "ActionMoveToLocation", @[nkLocation, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scMoveToLocation,
+        loc: locOf(ctx, args[0].locVal), run: args[1].intVal != 0))
+      vmInt(0))
+  vm.defineNative(22'u16, "ActionMoveToObject",
+    @[nkObject, nkInt, nkFloat], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scMoveToObject,
+        obj: resolveObj(ctx, args[0].objVal), run: args[1].intVal != 0,
+        range: args[2].floatVal))
+      vmInt(0))
+  vm.defineNative(23'u16, "ActionMoveAwayFromObject",
+    @[nkObject, nkInt, nkFloat], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scMoveAwayFromObject,
+        obj: resolveObj(ctx, args[0].objVal), run: args[1].intVal != 0,
+        range: args[2].floatVal))
+      vmInt(0))
+  vm.defineNative(360'u16, "ActionMoveAwayFromLocation",
+    @[nkLocation, nkInt, nkFloat], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scMoveAwayFromLocation,
+        loc: locOf(ctx, args[0].locVal), run: args[1].intVal != 0,
+        range: args[2].floatVal))
+      vmInt(0))
+  vm.defineNative(382'u16, "ActionForceMoveToLocation",
+    @[nkLocation, nkInt, nkFloat], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scMoveToLocation,
+        loc: locOf(ctx, args[0].locVal), run: args[1].intVal != 0))
+      vmInt(0))
+  vm.defineNative(383'u16, "ActionForceMoveToObject",
+    @[nkObject, nkInt, nkFloat, nkFloat], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scMoveToObject,
+        obj: resolveObj(ctx, args[0].objVal), run: args[1].intVal != 0,
+        range: args[2].floatVal))
+      vmInt(0))
+  vm.defineNative(214'u16, "ActionJumpToLocation", @[nkLocation], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scJumpToLocation,
+        loc: locOf(ctx, args[0].locVal)))
+      vmInt(0))
+  vm.defineNative(196'u16, "ActionJumpToObject", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scJumpToObject,
+        obj: resolveObj(ctx, args[0].objVal)))
+      vmInt(0))
+  vm.defineNative(313'u16, "JumpToLocation", @[nkLocation], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = selfId()
+      if id != 0: discard jumpActorTo(w, id, locOf(ctx, args[0].locVal))
+      vmInt(0))
+  vm.defineNative(385'u16, "JumpToObject", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = selfId()
+      let tid = liveId(ctx, args[0].objVal)
+      if id != 0 and tid != 0:
+        discard jumpActorTo(w, id, objLocOf(ctx, tid))
+      vmInt(0))
+  vm.defineNative(43'u16, "ActionOpenDoor", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scOpenDoor,
+        obj: resolveObj(ctx, args[0].objVal), run: args[1].intVal != 0))
+      vmInt(0))
+  vm.defineNative(44'u16, "ActionCloseDoor", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scCloseDoor,
+        obj: resolveObj(ctx, args[0].objVal), run: args[1].intVal != 0))
+      vmInt(0))
+  vm.defineNative(329'u16, "ActionInteractObject", @[nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      queueCommand(w, selfId(), SpaceCmd(kind: scInteractObject,
+        obj: resolveObj(ctx, args[0].objVal)))
+      vmInt(0))
+
+  # Doors and locks: DoDoorAction(338), GetIsDoorActionPossible(337),
+  # GetLocked(325), SetLocked(324), GetBlockingDoor(336).
+  vm.defineNative(338'u16, "DoDoorAction", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let doorId = liveId(ctx, args[0].objVal)
+      let actor = selfId()
+      case args[1].intVal
+      of 0: discard openDoor(w, actor, doorId)
+      of 1: discard unlockDoor(w, actor, doorId)
+      else: discard
+      vmInt(0))
+  vm.defineNative(337'u16, "GetIsDoorActionPossible",
+    @[nkObject, nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let doorId = liveId(ctx, args[0].objVal)
+      vmInt(if doorActionPossible(w, selfId(), doorId, args[1].intVal): 1 else: 0))
+  vm.defineNative(325'u16, "GetLocked", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0 and ctx.objects[id].kind in [okDoor, okPlaceable] and
+         ctx.objects[id].locked: vmInt(1) else: vmInt(0))
+  vm.defineNative(324'u16, "SetLocked", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0 and ctx.objects[id].kind in [okDoor, okPlaceable]:
+        var o = ctx.objects[id]
+        o.locked = args[1].intVal != 0
+        ctx.objects[id] = o
+      vmInt(0))
+  vm.defineNative(336'u16, "GetBlockingDoor", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmObject(ObjInvalidRaw2))
+
+  # Placeables: GetUseableFlag(587), SetUseableFlag(835),
+  # GetIsPlaceableObjectActionPossible(546), DoPlaceableObjectAction(547),
+  # GetClickingObject(326), GetLastUsedBy(330),
+  # GetPlaceableLastClickedBy(826).
+  vm.defineNative(587'u16, "GetUseableFlag", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      vmInt(if id != 0 and ctx.objects[id].useable: 1 else: 0))
+  vm.defineNative(835'u16, "SetUseableFlag", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0:
+        var o = ctx.objects[id]
+        o.useable = args[1].intVal != 0
+        ctx.objects[id] = o
+      vmInt(0))
+  vm.defineNative(546'u16, "GetIsPlaceableObjectActionPossible",
+    @[nkObject, nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0 and ctx.objects[id].kind == okPlaceable and
+         args[1].intVal == 0 and ctx.objects[id].useable and
+         not ctx.objects[id].locked:
+        vmInt(1)
+      else: vmInt(0))
+  vm.defineNative(547'u16, "DoPlaceableObjectAction",
+    @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0 and args[1].intVal == 0:
+        discard invokePlaceableUsed(w, id, selfId())
+      vmInt(0))
+  vm.defineNative(326'u16, "GetClickingObject", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmObject(ctx.events.otherId))
+  vm.defineNative(330'u16, "GetLastUsedBy", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmObject(ctx.events.otherId))
+  vm.defineNative(826'u16, "GetPlaceableLastClickedBy", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmObject(ctx.events.otherId))
+
+  # Area queries: GetIsAreaInterior(716), GetIsAreaNatural(725),
+  # GetIsAreaAboveGround(726), GetAreaSize(829), GetNearestObject(227),
+  # GetNearestObjectToLocation(228), GetNearestObjectByTag(229).
+  vm.defineNative(716'u16, "GetIsAreaInterior", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let areaId = areaArg(w, args[0].objVal)
+      let sp = if areaId != 0: w.spaces.getOrDefault(areaId) else: nil
+      vmInt(if sp != nil and sp.interior: 1 else: 0))
+  vm.defineNative(725'u16, "GetIsAreaNatural", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let areaId = areaArg(w, args[0].objVal)
+      let sp = if areaId != 0: w.spaces.getOrDefault(areaId) else: nil
+      vmInt(if sp != nil and sp.natural: 1 else: 0))
+  vm.defineNative(726'u16, "GetIsAreaAboveGround", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let areaId = areaArg(w, args[0].objVal)
+      let sp = if areaId != 0: w.spaces.getOrDefault(areaId) else: nil
+      vmInt(if sp != nil and sp.aboveGround: 1 else: 0))
+  vm.defineNative(829'u16, "GetAreaSize", @[nkInt, nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let areaId = areaArg(w, args[1].objVal)
+      let sp = if areaId != 0: w.spaces.getOrDefault(areaId) else: nil
+      if sp == nil: return vmInt(0)
+      if args[0].intVal == 0: vmInt(sp.height) else: vmInt(sp.width))
+  vm.defineNative(227'u16, "GetNearestObject", @[nkInt, nkObject, nkInt],
+    nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let target = liveId(ctx, args[1].objVal)
+      if target == 0: return vmObject(ObjInvalidRaw2)
+      vmObject(nearestObject(w, args[0].intVal, objLocOf(ctx, target),
+                             target, args[2].intVal)))
+  vm.defineNative(228'u16, "GetNearestObjectToLocation",
+    @[nkInt, nkLocation, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let loc = locOf(ctx, args[1].locVal)
+      vmObject(nearestObject(w, args[0].intVal, loc, 0'u32, args[2].intVal)))
+  vm.defineNative(229'u16, "GetNearestObjectByTag",
+    @[nkString, nkObject, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let tag = args[0].strVal
+      let target = liveId(ctx, args[1].objVal)
+      var foundId = ObjInvalidRaw2
+      if target != 0 and ctx.objects.hasKey(target) and ctx.tags.hasKey(tag):
+        var cands: seq[tuple[d2: float32, id: uint32]] = @[]
+        let origin = objLocOf(ctx, target)
+        for id in ctx.tags[tag]:
+          if id == target or not ctx.objects.hasKey(id): continue
+          let o = ctx.objects[id]
+          if o.areaId != origin.areaId: continue
+          let dx = o.posX - origin.x
+          let dy = o.posY - origin.y
+          let dz = o.posZ - origin.z
+          cands.add (dx * dx + dy * dy + dz * dz, id)
+        cands.sort(proc (a, b: tuple[d2: float32, id: uint32]): int =
+          if a.d2 != b.d2: cmp(a.d2, b.d2) else: cmp(a.id, b.id))
+        let idx = int(args[2].intVal) - 1
+        if idx >= 0 and idx < cands.len: foundId = cands[idx].id
+      vmObject(foundId))
 
 proc installBridgeNatives*(w: World) =
   ## Script bridge natives (M2.6): user-defined events, opaque event-script

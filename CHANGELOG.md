@@ -1,5 +1,28 @@
 # CHANGELOG — newnw
 
+## 0.18.0 — 2026-12-28
+- M2.7 space: `src/newnw/space.nim` adds ASCII WOK/PWK/DWK walkmesh parsing
+  (binary `BMC ` rejected), tileset `.set` parsing, area walkmesh composition
+  from the ARE tile grid (10 m tiles, orientation, height, collinear-overlap
+  adjacency across tile seams), A* pathfinding over walkable walkmesh faces
+  with line-of-sight simplification, and GIT object loading for triggers,
+  doors, placeables, waypoints and creatures (instance-over-template field
+  merge, `.gic` static objects skipped, transition tag resolution).
+- World integration: `World.spaces/cmdQueues/moves/triggersInside`, module
+  load builds area spaces, loads `.git` objects, registers area heartbeats and
+  records `Mod_Entry_*` as the start location; event loop adds space command
+  queues and 100 ms movement ticks; movement (`ActionMoveTo*`, jump, facing),
+  triggers (polygon enter/exit, `evTriggerEnter`/`evTriggerExit`, auto
+  transitions), doors (open/close/lock/key/`OnFailToOpen`/`OnOpen`/`OnClosed`,
+  `DoDoorAction`, `GetIsDoorActionPossible`, `GetBlockingDoor`),
+  placeables (`Useable`, `ActionInteractObject`, `DoPlaceableObjectAction`,
+  `OnUsed`), transitions (`Get/SetTransitionTarget`, `GetWaypointByTag`),
+  area queries (`GetIsAreaInterior/Natural/AboveGround`, `GetAreaSize`,
+  `GetStartingLocation`) and nearest-object queries. `formats/space.md`,
+  `formats/world.md`, `formats/save.md` synced; save/load persists the new
+  object space fields and start location (walkmesh spaces and movement/queue
+  state remain derived/transient); `tests/space_tests.nim`; 134/134 tests.
+
 ## 0.17.0 — 2026-12-28
 - M2.6 script bridge + save/BIC: `campaign.nim` adds the SQLite server-state
   campaign variable DB (int/float/string/location/JSON, delete/destroy,

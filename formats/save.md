@@ -19,7 +19,7 @@ Top-level fields:
 | `simMs`, `round`, `maxBurst`, `rng` | event-loop clock anchor and deterministic RNG state (`rng` is the 64-bit state stored as a signed JSON integer bit-pattern) |
 | `clock` | `GameClock` fields (`hoursPerDay`, `daysPerMonth`, `monthsPerYear`, `dawnHour`, `duskHour`, `minPerHour`, `gameMs`, `simMs`, `baseSimMs`, `baseGameMs`) |
 | `nextId`, `moduleId`, `areaId`, `nextEffectId`, `nextEffectSeq`, `nextItemPropId`, `nextLocId` | object/effect/item-property/location handle counters |
-| `objects` | array in object-id order: `id`, `kind` (enum name), `tag`, `name`, `resref`, `areaId`, `isPC`, `commandable`, script slots (`onHeartbeat`, `onAttacked`, `onDamaged`, `onDeath`, `onUserDefined`), `eventScripts` (slot id string keys), position/facing, `nextHeartbeatMs` |
+| `objects` | array in object-id order: `id`, `kind` (enum name), `tag`, `name`, `resref`, `areaId`, `isPC`, `commandable`, script slots (`onHeartbeat`, `onAttacked`, `onDamaged`, `onDeath`, `onUserDefined`, plus M2.7 `onOpen`, `onClosed`, `onUsed`, `onFailToOpen`, `onEnter`, `onExit`, `onConversation`, `onSpawn`, `onClick`), `eventScripts` (slot id string keys), M2.7 space state (`doorOpen`, `locked`, `keyRequired`, `keyTag`, `useable`, `transitionFlags`, `transitionTo`, `transitionTarget`, `triggerType`, `triggerPoly`, `placeableType`, `appearance`), position/facing, `nextHeartbeatMs` (new fields are optional when loading older saves) |
 | `locals` | object id → `{name: {kind, v}}`; kinds `int`, `float`, `string`, `object`, `location`, `vector` (actions are not persisted) |
 | `chars` | object id → `Character` (race, subRace, gender, alignment[2], baseAbilities[6], abilityBonuses[6], xp, current/max HP, baseSkills, feats, sizeCategory, effect/item aggregates, classes `[{classId, level}]`) |
 | `combat` | object id → full `CombatState` including AC, bonuses, targets, dead/combat flags, weapon and equip weapon profiles, immunity mask, resistance/immunity/damage-taken maps, effect and equipment aggregates, temp HP |
@@ -27,6 +27,7 @@ Top-level fields:
 | `appliedEffects` | `[{target, handles}]` — target → applied effect handles in application order |
 | `items`, `itemProps`, `inventory`, `gold`, `stores` | item sheets, six-field item properties (with duration/expiry/tag), possessor → item handle list in order, gold per object, merchant store state |
 | `locations` | location handle → `{areaId, x, y, z, facing}` |
+| `startLocation` | module entry location (`Mod_Entry_*`, optional) |
 | `campaign` | `{databases: [[row...], ...]}` snapshot of in-memory campaign variables (see below) |
 
 ### Persistence boundaries
@@ -34,9 +35,13 @@ Top-level fields:
 - Plain value data only: everything needed to keep rules/combat/effects/items
   behavior after reload is stored, including derived aggregates.
 - **Not persisted** (rebuilt or transient): delayed commands (`World.delayed`),
-  assigned action queues, VM programs/actions captured in locals, cursor
-  positions for enumeration natives, visual events, `host.errors`, and
-  `lastEquipped`/`lastUnequipped`/`lastLocation` scratch fields.
+  assigned action queues, queued space commands (`World.cmdQueues`), active
+  movement paths (`World.moves`), trigger containment sets
+  (`World.triggersInside`), area walkmesh spaces (`World.spaces`, derived from
+  area/tileset `.set`/`.wok` resources), VM programs/actions captured in
+  locals, cursor positions for enumeration natives, visual events,
+  `host.errors`, and `lastEquipped`/`lastUnequipped`/`lastLocation` scratch
+  fields.
 - On load, derived indexes (`areas`, `pcs`, `residents`, `tags`, `hbIds`,
   `nextHbMs`) are rebuilt in object-id order. Heartbeat scheduling resumes
   from each saved object's `nextHeartbeatMs`.
