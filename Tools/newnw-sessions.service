@@ -1,0 +1,17 @@
+# The backstop's target: Tools/session_chain.sh --check. A check that starts a
+# session runs as long as the session does (Type=oneshot has no start timeout).
+# PATH carries ~/.local/bin for claude; HOME, USER and the user bus come from
+# the user manager. Source of truth: Tools/newnw-sessions.service, linked
+# into ~/.config/systemd/user/ by Tools/session_chain.sh --arm.
+
+[Unit]
+Description=newnw scripted sessions - decide, run, schedule
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/projects/newnw
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=SHELL=/bin/bash LANG=C.UTF-8
+ExecStart=%h/projects/projects/newnw/Tools/session_chain.sh --check

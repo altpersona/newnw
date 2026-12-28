@@ -11,3 +11,6 @@ tests/all
 # python cache
 __pycache__/
 *.pyc
+
+# scheduled session state
+Saved/

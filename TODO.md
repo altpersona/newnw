@@ -1,9 +1,8 @@
 # TODO — newnw
 
-Open items only. History: CHANGELOG.md (create at first code change).
-Gotchas: LESSONS.md (create as they happen). Architecture: DEV_NOTES.md.
-Full plan-of-record: ROADMAP.md (workshop draft — see its §6 open decisions).
-Execution plan: ACTION_PLAN.md.
+Open items only. History: CHANGELOG.md. Gotchas: LESSONS.md. Architecture:
+DEV_NOTES.md. Full plan-of-record: ROADMAP.md (workshop draft — see its §6
+open decisions). Execution plan: ACTION_PLAN.md.
 
 ## Standing rules
 - **Nothing on .22 without explicit named per-action approval.** Local docker
@@ -15,36 +14,50 @@ Execution plan: ACTION_PLAN.md.
 ## Done
 - 2026-10-08: base game data extracted to `data/base/` and verified readable
   via `../nwn/bin/nwn resman grep`. Charter in DEV_NOTES.md.
-- 2026-12-26: newnw 0.1.0 skeleton + `resman stats` parity (99,857 / 25
-  types); corpus manifest (`reports/corpus-manifest.json`, 77 dirs);
-  `PRC8_Tester.mod` deps verified (`reports/fixture-check.md`).
-- 2026-12-26: P0.3 PRC8 artifacts manifest (`reports/prc8-artifacts.json`);
-  P0.4 asset census (`reports/asset-census.md`); P0.5 oracle spec + pinned
-  image + smoke prototype (`formats/oracle-log.md`, `tools/oracle/`).
+- 2026-12-27: M0 complete — content pipeline, DB schema/importers, CLI/query
+  surface, corpus manifest/build/import (63 modules, 0 errors), feature audit
+  (`reports/import-report.md`, `reports/m0-gate-prc8.md`).
+- 2026-12-28: M1 complete — NCS loader/VM, native surface v1 + builtin miner
+  (`reports/builtin-frequency.csv`), oracle harness `newnw verify`, fixture
+  assertions (`newnw fixture run`, covered event clean against oracle smoke).
 
-## Next build items (M1 complete; M2 + P0.6 next)
-M1 is done (5/5): NCS loader/VM, native surface v1 + miner, oracle harness,
-fixture assertions (OnModuleLoad chain covered event clean).
+## Open work packages
+- [ ] **M2.1 World/time foundation**: world object model, area residency,
+  clock/rounds/heartbeat, event loop; engine clock injected into VM; tests.
+- [ ] **M2.2 Characters/classes**: abilities, races, classes as data (PRC8
+  native, no caps), levels, skills/feats, spells/powers.
+- [ ] **M2.3 Combat**: initiative, AB/AC, saves/DC, damage, crits, death,
+  effects integration.
+- [ ] **M2.4 Effects system**: duration, stacking/priority/expiry, icons,
+  persistence (fidelity linchpin for PRC8).
+- [ ] **M2.5 Items/inventory**: equipment, properties, stores/merchants,
+  gold.
+- [ ] **M2.6 Script bridge**: object handles, events→VM, locals, campaign DB
+  natives; save/load format spec + fixtures + BIC import (user 2026-12-26).
+- [ ] **M2.7 Space**: WOK/PWK/DWK parsers (greenfield), pathfinding,
+  triggers, doors, placeables, transitions.
+- [ ] **M2.8 Interaction**: dialogue runtime (DLG), quests/journal glue,
+  rest/death/respawn, henchmen/familiars/summons.
+- [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,
+  XP totals with annotated tolerance; PRC8 class levels 1→20.
+- [ ] **Grow natives on demand** from `reports/builtin-frequency.csv` and
+  fixture chain stops (next: DelayCommand #7, Get2DAString #710 wired to
+  content DB, event/module scripts).
+- [ ] **P0.6 legacy protocol spike** (fixed session budget, parallel):
+  handshake/login/enter/move/chat/dialog against local stock nwserver; query
+  legacy listing; go/no-go for M3.5.
+- [ ] **Full EE data set** for V0 audio/VFX (local GOG archive key/bif
+  mismatch; get consistent Steam 8193.37.17 / repaired GOG data — blocks V0).
+- [ ] **Corpus issues to revisit**: 4 projects fail pack (missing
+  Mod_StartArea: Alangara, Ancordia, AOC, BeyondTheCage); 2 nasher projects
+  lack src (LordsOfDarkness, Shadohaunt); 26 source_only dirs.
 
-1. **P0.6 legacy protocol spike** (fixed session budget, parallel).
-2. **Full EE data set** for V0 audio/VFX (P0.4 finding, blocks V0 only).
-3. **M2 d20 sim core**: M2.1 world/time (objects, areas, clock/rounds,
-   heartbeat, events), then characters/classes (PRC8 native), combat,
-   effects, items/inventory, script bridge/save+BIC, space/pathfinding
-   (WOK/PWK/DWK), interaction (DLG, merchants, rest/death, henchmen),
-   oracle stat comparison.
-4. **Grow natives on demand** from `reports/builtin-frequency.csv` and
-   fixture chain stops (next: DelayCommand #7, 2DA string lookups #710 wired
-   to content DB, events/module scripts).
-5. **Corpus issues to revisit**: 4 projects fail pack (missing Mod_StartArea:
-   Alangara, Ancordia, AOC, BeyondTheCage), 2 nasher projects lack src
-   (LordsOfDarkness, Shadohaunt), 26 source_only dirs.
+## Later (after M2)
+- M3 server + MP; M3.5 protocol bridge (if spike says go); V0–V2 visuals
+  (classic-parity + additive lighting; V0 after full-EE data); M4
+  integration; M5 hardening (friends-server target).
 
-## Later
-- M1 NCS executor design — start from `../nwn` asm/disassembler semantics.
-- PRC8 2DA inventory: which tables the class system actually reads
-   (cls_feat_*, classes.2da, spell tables) → schema coverage list.
-- Asset completeness check: data/base vs full EE install (M4 dependency).
-- **Legacy protocol bridge spike (timeboxed):** handshake/login/enter/move/
-  chat + one dialog against local docker stock nwserver; message tables from
-  RE; exit criteria scope M3.5.
+## Scheduled sessions
+`Tools/session_chain.sh --status` shows the chain; `Tools/session_stop.sh`
+stops it; `Tools/session_chain.sh --arm` resumes it. Reference:
+`DEV_NOTES.md` "Scheduled development" and `Tools/segment_prompt.md`.

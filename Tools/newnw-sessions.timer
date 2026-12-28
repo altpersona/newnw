@@ -1,0 +1,16 @@
+# Backstop of the scripted session schedule: Tools/session_chain.sh --check
+# every hour. It does nothing while a session runs or a chain timer is
+# waiting, and it restarts the chain after a reboot, a crash or a lost timer.
+# Start and stop it with Tools/session_chain.sh --arm and Tools/session_stop.sh.
+
+[Unit]
+Description=newnw scripted sessions - hourly backstop
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=60
+Persistent=true
+Unit=newnw-sessions.service
+
+[Install]
+WantedBy=timers.target

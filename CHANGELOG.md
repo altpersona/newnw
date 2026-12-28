@@ -1,5 +1,17 @@
 # CHANGELOG — newnw
 
+## 0.11.1 — 2026-12-28
+- Ported cyber_game scripted-session scheduling to `Tools/`:
+  `session_chain.sh`, `session_due.sh`, `session_run.sh`, `session_stop.sh`,
+  `session_lib.sh`, `session_usage.py`, `zai_quota.sh`, `segment_gate.sh`,
+  `segment_prompt.md`, `newnw-sessions.{service,timer}`; **5-min gap**
+  (`SESSION_GAP_S=300`), Z.ai lane first when quota GO/off-peak, OpenCode Go
+  (deepseek-v4.1-flash) lane during Z.ai peak/closed within its meters;
+  backstop hourly timer; state in gitignored `Saved/`.
+- TODO converted to checkbox open-items consumed by the scheduler; DEV_NOTES
+  documents the procedure. Removed the earlier 30-minute ZCode automation
+  (CronCreate cannot chain scheduled work).
+
 ## 0.11.0 — 2026-12-28
 - M1.5 fixture assertions: `src/newnw/host.nim` (ScriptHost with resource
   `ExecuteScript`, logging native WriteTimestampedLogEntry=560, no-ops for

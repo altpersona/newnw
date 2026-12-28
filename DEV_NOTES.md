@@ -134,6 +134,43 @@ workaround.
 - Stays until asset work (separable, later): 10 m tile grid, legacy poly
   counts, PLT tinting.
 
+## Scheduled development (2026-12-28) — scripted sessions
+
+Follows the cyber_game procedure: scripted headless sessions replace ZCode
+automation. `Tools/session_chain.sh` decides with `Tools/session_due.sh` and
+starts `Tools/session_run.sh <zai|ocgo>`; a **5-minute gap** (`SESSION_GAP_S=300`)
+separates one segment's end from the next check/start.
+
+- **Pools (Z.ai first):** `zai` = headless Claude Code via the `claude-glm`
+  lane (currently GLM-5.4 through the zai proxy) when `Tools/zai_quota.sh`
+  verdict is GO with ≥300 credits of room before the window wrap-up mark,
+  outside peak (Mon–Fri 01:00–05:00 EST) and not within 30 min of it.
+  `ocgo` = headless Claude Code on the OpenCode Go lane
+  (`opencode-go/deepseek-v4.1-flash` from `~/.claude/settings.json`), run when
+  Z.ai is closed/at peak, gated by Go's monthly/rolling/weekly usage meters
+  (<99%, session allowance 0.6% of monthly, killed at 99%).
+- **Budgets:** same knobs as cyber_game: repo pacing 1,700 credits per 5-hour
+  window, Z.ai session budget 1,000 credits (wrap-up at 75% of window),
+  context handoff ~100k; `Tools/segment_prompt.md` is the standing prompt
+  (M2 next, tests/version/docs/commit/push per segment, no .22, no money).
+- **Chain:** `Tools/session_chain.sh --check|--arm|--status`;
+  `--arm` installs the hourly backstop `newnw-sessions.timer`
+  (`Tools/newnw-sessions.{timer,service}` → `~/.config/systemd/user/`) and
+  schedules the first check; transient `newnw-next-*.timer` timers chain the
+  next check 5 min after a session ends. `Tools/session_stop.sh` stops the
+  schedule (`--kill` ends a running session now).
+- **State (gitignored `Saved/`):** `Saved/segment.state` (pool, seq,
+  allowance, spend, carry, stall counters), `Saved/segment.lock` (atomic
+  one-session lock + lease), `Saved/segment_runs.log`, transcripts under
+  `Saved/session_logs/`. `Tools/segment_gate.sh` is the entry gate for a
+  session; `Tools/session_usage.py` prices transcripts from the Z.ai plan and
+  OpenCode Go rates.
+- **Why not ZCode automation:** ZCode `CronCreate` cannot chain itself
+  (prompt contract forbids creating/scheduling automations), and a fixed
+  30-minute cadence ignores real completion and quota/peak state. These
+  scripts are the project's own equivalent of cyber_game's
+  `Tools/session_*.sh`.
+
 ## Milestones
 Authoritative plan-of-record: **ROADMAP.md** (workshop draft v1, 2026-10-08).
 Execution breakdown (work packages, acceptance checks, kickoff sessions):
