@@ -21,8 +21,9 @@ override/development), read lazily and cached per `Rules` instance:
   creature size (`CREATURE_SIZE_*`) from `appearance.2da.SIZECATEGORY` via
   the race's `Appearance` row. Alignment defaults to 50/50.
 
-Ability modifier: `floor((score - 10) / 2)`. `abilityBonuses` are non-base
-bonuses (items/effects); `baseAbilities` are base scores.
+Ability modifier: `floor((score - 10) / 2)`. Total score = `baseAbilities` +
+`abilityBonuses` + effect `effectAbility` + equipment `itemAbility` (M2.5);
+`baseAbilities` are base scores.
 
 ## Derived statistics
 
@@ -37,7 +38,8 @@ bonuses (items/effects); `baseAbilities` are base scores.
   `(level + 3) / 2` (cross-class). `skillRank(base=FALSE)` adds the
   key-ability modifier from `skills.2da.KeyAbility`; unknown skill id → -1.
   `GetHasSkill` is true for a trained skill (rank > 0) or a skill with
-  `Untrained=1` in `skills.2da`.
+  `Untrained=1` in `skills.2da`. Skill rank includes effect `effectSkills`
+  and equipment `itemSkills` bonuses.
 - **Feats**: a general feat slot at character level 1, then every
   `NormalFeatEveryNthLevel` (from `racialtypes`, default 3), taking
   `NumberNormalFeatsEveryNthLevel` slots (default 1). At character level 1
@@ -96,7 +98,7 @@ non-creatures answer invalid values.
 | 139 | `GetAbilityScore` | base or base+bonuses; invalid ability 0 | 10 |
 | 140 | `GetIsDead` | current HP <= 0 | 0 |
 | 166 | `GetHitDice` | total class levels | 0 |
-| 285 | `GetHasFeat` | feat in list (3rd arg ignored) | 0 |
+| 285 | `GetHasFeat` | feat in list or equipment `itemFeats` (3rd arg ignored) | 0 |
 | 286 | `GetHasSkill` | trained or untrained-usable | 0 |
 | 315 | `GetSkillRank` | base ranks or ranks+key ability mod; -1 unknown skill | -1 |
 | 331 | `GetAbilityModifier` | modifier of total score | 0 |

@@ -34,8 +34,16 @@ open decisions). Execution plan: ACTION_PLAN.md.
   subtype priority stacking, linked groups, rest/dispel subtype helpers,
   effecticons.2da resolution, derived stat/immunity/mitigation/temp-HP
   aggregates, instant damage/heal/death/resurrection/visual events.
-- [ ] **M2.5 Items/inventory**: equipment, properties, stores/merchants,
-  gold.
+- [x] **M2.5 Items/inventory**: equipment, properties, stores/merchants,
+  gold — `formats/items.md`; item sheets, inventory/equipment slots,
+  `baseitems.2da` validation, `.uti` templates (`CreateItemOnObject`),
+  six-field item properties with `ENGINE_STRUCTURE_4` VM values,
+  constructors/queries/Add/Remove/Tag, temporary expiry on the event loop,
+  equipment aggregates into combat/rules, `.utm` pricing + buy/sell
+  transfers, gold/weight/value/stack/charge/flag natives.
+  Deferred (revisit when scripts need them): `.utm` StoreList stock import,
+  on-hit/CastSpell/regeneration item-property effects, vs-race/alignment
+  property scoring, item container weight reduction.
 - [ ] **M2.6 Script bridge**: object handles, events→VM, locals, campaign DB
   natives; save/load format spec + fixtures + BIC import (user 2026-12-26).
 - [ ] **M2.7 Space**: WOK/PWK/DWK parsers (greenfield), pathfinding,

@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 4 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 5 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -184,6 +184,19 @@ Session log:
   times. `formats/effects.md`, `formats/world.md` and `formats/combat.md`
   synced; `tests/effects_tests.nim`; 92/92 tests. **Progress 20/39 WPs
   (~51%).** Next: M2.5 items/inventory.
+- 2026-12-28 S2j (ocgo, segment #6) — M2.5 items/inventory: `items.nim`
+  (item sheets, inventory/equipment slots with `baseitems.2da` validation,
+  `.uti` template parsing via `World.resources` + `CreateItemOnObject`,
+  six-field `ItemProperty` with VM `vkItemProperty` (`ENGINE_STRUCTURE_4`),
+  constructors/queries/Add/Remove/Tag, template bind-vs-copy, temporary
+  property expiry on the event loop, equipment aggregates into combat/rules:
+  AC/attack/damage/weapon enhancement+keen+haste/ability/skill/save/feat/
+  immunity/resistance/DR; gold, weight/value, `.utm` pricing, stores with
+  buy/sell transfer and gold/max-buy-price limits, last-equip natives,
+  `GetWeaponRanged` from the equipped weapon. `formats/items.md`,
+  `formats/world.md`, `formats/combat.md`, `formats/characters.md` synced;
+  `tests/items_tests.nim`; 102/102 tests. **Progress 21/39 WPs (~54%).**
+  Next: M2.6 script bridge + save/BIC.
 
 ## 2. Proposed source layout
 

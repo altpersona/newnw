@@ -13,7 +13,8 @@ type
   VmError* = object of CatchableError
 
   VmValueKind* = enum
-    vkInt, vkFloat, vkString, vkObject, vkLocation, vkVector, vkAction, vkEffect
+    vkInt, vkFloat, vkString, vkObject, vkLocation, vkVector, vkAction, vkEffect,
+    vkItemProperty
 
   VmAction* = ref object
     ## An NWScript action: a code entry in a program plus a snapshot of the
@@ -34,11 +35,12 @@ type
     of vkVector: vecVal*: array[3, float32]
     of vkAction: actVal*: VmAction
     of vkEffect: effectVal*: uint32
+    of vkItemProperty: ipVal*: uint32
 
   NativeKind* = enum nkInt, nkFloat, nkString, nkObject, nkVector, nkLocation,
-                    nkAction, nkEffect
+                    nkAction, nkEffect, nkItemProperty
   NativeRet* = enum nrVoid, nrInt, nrFloat, nrString, nrObject, nrVector,
-                    nrLocation, nrAction, nrEffect
+                    nrLocation, nrAction, nrEffect, nrItemProperty
 
   Vm* = ref object
     natives*: Table[uint16, VmNative]
@@ -82,6 +84,8 @@ proc vmVector*(x, y, z: float32): VmValue =
   VmValue(kind: vkVector, vecVal: [x, y, z])
 proc vmAction*(a: VmAction): VmValue = VmValue(kind: vkAction, actVal: a)
 proc vmEffect*(e: uint32): VmValue = VmValue(kind: vkEffect, effectVal: e)
+proc vmItemProperty*(h: uint32): VmValue =
+  VmValue(kind: vkItemProperty, ipVal: h)
 
 proc `$`*(v: VmValue): string =
   case v.kind
@@ -94,6 +98,7 @@ proc `$`*(v: VmValue): string =
                $v.vecVal[2] & ")"
   of vkAction: "action:" & $v.actVal.entryOffset
   of vkEffect: "eff:" & $v.effectVal
+  of vkItemProperty: "ip:" & $v.ipVal
 
 proc newVm*(maxSteps: int64 = 1_000_000, maxStackSlots = 4096,
             maxCallDepth = 1024): Vm =
@@ -228,6 +233,7 @@ proc sameValue(a, b: VmValue): bool =
   of vkVector: a.vecVal == b.vecVal
   of vkAction: a.actVal == b.actVal
   of vkEffect: a.effectVal == b.effectVal
+  of vkItemProperty: a.ipVal == b.ipVal
 
 proc auxIntInt(aux: Auxcode): bool = aux == TYPETYPE_INTEGER_INTEGER
 proc auxFloatFloat(aux: Auxcode): bool = aux == TYPETYPE_FLOAT_FLOAT
@@ -381,6 +387,12 @@ proc popForKind(s: VmScript, k: NativeKind): VmValue =
     if v.kind == vkEffect: return v
     if v.kind == vkInt: return vmEffect(cast[uint32](v.intVal))
     raise newException(VmError, "expected effect on stack, got " & $v.kind)
+  of nkItemProperty:
+    let v = s.popSlot()
+    if v.kind == vkItemProperty: return v
+    if v.kind == vkInt: return vmItemProperty(cast[uint32](v.intVal))
+    raise newException(VmError, "expected itemproperty on stack, got " &
+      $v.kind)
 
 proc pushReturn(s: VmScript, k: NativeRet, v: VmValue) =
   case k
@@ -393,6 +405,7 @@ proc pushReturn(s: VmScript, k: NativeRet, v: VmValue) =
   of nrVector: s.pushVector(v.vecVal[0], v.vecVal[1], v.vecVal[2])
   of nrAction: s.pushSlot(v)
   of nrEffect: s.pushSlot(vmEffect(v.effectVal))
+  of nrItemProperty: s.pushSlot(vmItemProperty(v.ipVal))
 
 proc runAction(s: VmScript, op: NcsOp) =
   let vm = s.vm
@@ -454,7 +467,9 @@ proc execOp(s: VmScript, op: NcsOp): int =
     of TYPE_OBJECT: s.pushSlot(vmObject(0))
     of TYPE_ENGST0:
       s.pushSlot(vmEffect(0))
-    of TYPE_ENGST1..TYPE_ENGST9:
+    of TYPE_ENGST4:
+      s.pushSlot(vmItemProperty(0))
+    of TYPE_ENGST1..TYPE_ENGST3, TYPE_ENGST5..TYPE_ENGST9:
       s.pushSlot(vmLocation(0))
     else:
       raise newException(VmError, "RSADD bad aux " & $op.aux)

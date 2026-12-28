@@ -28,7 +28,8 @@ Implementation: `src/newnw/world.nim`, `src/newnw/natives.nim`, `src/newnw/nwvm.
 ## Event loop (`advance`)
 
 Advancing sim time stops at every scheduled event time (delayed commands,
-combat turns, effect expiries/ticks and the next heartbeat), in ascending
+combat turns, effect expiries/ticks, temporary item-property expiries and
+the next heartbeat), in ascending
 time order. At one sim timestamp a **pass** runs in this newnw-defined
 order:
 
@@ -37,7 +38,7 @@ order:
    pass run in the *next* pass at the same timestamp.
 3. Combat turns due (initiative descending, then object id).
 4. Effect expiries and regeneration ticks due (expiries, then ticks, in
-   application order).
+   application order), then temporary item-property expiries (handle order).
 5. Heartbeats due, in object-id order (same pass as delayed work at that
    timestamp).
 

@@ -15,6 +15,7 @@ import world_tests
 import rules_tests
 import combat_tests
 import effects_tests
+import items_tests
 
 proc newTempDir(tag: string): string =
   result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())

@@ -1,5 +1,24 @@
 # CHANGELOG — newnw
 
+## 0.16.0 — 2026-12-28
+- M2.5 items/inventory: `src/newnw/items.nim` adds item sheets, inventory
+  and equipment slots (`INVENTORY_SLOT_*`), `.uti` GFF template creation
+  (`CreateItemOnObject` via the world resources resolver), item properties
+  (`ItemProperty` six-field model, VM `vkItemProperty` for
+  `ENGINE_STRUCTURE_4`, constructors/queries/Add/Remove/Tag, template
+  binding vs copying, temporary expiry on the world event loop), equipment
+  validation from `baseitems.2da` (`EquipableSlots`, BaseAC, cost, weight,
+  stacking, weapon profiles) and equipment aggregates feeding combat/rules
+  (AC, attack, damage, weapon enhancement/keen/haste, abilities, skills,
+  saves, feats, immunity mask, resistance, immunity, DR).
+- Stores/merchants and gold: gold natives, `OpenStore`/`GetStoreGold`/
+  `SetStoreGold`/`SetStoreMaxBuyPrice`, `.utm` pricing defaults, markup/
+  markdown buy/sell pricing with store inventory transfer, store gold and
+  max-buy-price limits; item weight/value, stack/charge/flag natives,
+  last-equipped/unequipped tracking, `GetWeaponRanged` uses the equipped
+  weapon. `formats/items.md`; `formats/world.md`, `formats/combat.md`,
+  `formats/characters.md` synced; `tests/items_tests.nim`; 102/102 tests.
+
 ## 0.15.0 — 2026-12-28
 - M2.4 effects system: `src/newnw/effects.nim` adds script-visible effect
   handles (`vkEffect`/`nkEffect`/`nrEffect` VM value type for

@@ -199,7 +199,13 @@ proc weaponFromBaseItem*(r: Rules, baseItem: int32): Option[WeaponProfile] =
 
 proc effectiveWeapon*(ctx: EngineCtx, id: uint32): WeaponProfile =
   let st = ctx.stateOf(id)
-  if st.weapon.dieSides > 0 and st.weapon.diceCount > 0:
+  if st.equipHasWeapon and st.equipWeapon.dieSides > 0 and
+     st.equipWeapon.diceCount > 0:
+    result = st.equipWeapon
+    if result.critRange <= 0: result.critRange = 1
+    if result.critMultiplier <= 0: result.critMultiplier = 2
+    if result.damageType == 0: result.damageType = DamageTypeBludgeoning
+  elif st.weapon.dieSides > 0 and st.weapon.diceCount > 0:
     result = st.weapon
     if result.critRange <= 0: result.critRange = 1
     if result.critMultiplier <= 0: result.critMultiplier = 2
@@ -226,7 +232,7 @@ proc attackBonus*(ctx: EngineCtx, rules: Rules, id: uint32): int32 =
     let abil = if w.ranged: int32(abDex.ord) else: int32(abStr.ord)
     abilMod = abilityModifier(ch.abilityScore(abil))
   baseBab(ctx, rules, id) + abilMod + sizeModifier(ctx.creatureSize(id)) +
-    w.attackBonus + st.attackBonus + st.effectAttack
+    w.attackBonus + st.attackBonus + st.effectAttack + st.equipAttack
 
 proc armorClass*(ctx: EngineCtx, rules: Rules, id: uint32): int32 =
   ## AC = 10 + armor/shield/natural/deflection/dodge/misc + DEX (capped)
@@ -239,7 +245,7 @@ proc armorClass*(ctx: EngineCtx, rules: Rules, id: uint32): int32 =
     dexMod = abilityModifier(ctx.chars[id].abilityScore(abDex))
   if st.ac.maxDex >= 0 and dexMod > st.ac.maxDex: dexMod = st.ac.maxDex
   10 + st.ac.armor + st.ac.shield + st.ac.natural + st.ac.deflection +
-    st.ac.dodge + st.ac.misc + st.effectAc + dexMod +
+    st.ac.dodge + st.ac.misc + st.effectAc + st.equipAc + dexMod +
     sizeModifier(ctx.creatureSize(id))
 
 proc attackCount*(bab: int32): int32 =
@@ -262,9 +268,9 @@ proc savingThrowTotal*(ctx: EngineCtx, rules: Rules, id: uint32,
         of stWill: int32(abWis.ord)
       total = abilityModifier(ch.abilityScore(abil))
   let bonus = case kind
-    of stFort: st.fortBonus + st.effectFort
-    of stReflex: st.reflexBonus + st.effectReflex
-    of stWill: st.willBonus + st.effectWill
+    of stFort: st.fortBonus + st.effectFort + st.equipFort
+    of stReflex: st.reflexBonus + st.effectReflex + st.equipReflex
+    of stWill: st.willBonus + st.effectWill + st.equipWill
   total + bonus
 
 proc skillTotal*(ctx: EngineCtx, rules: Rules, id: uint32,
@@ -274,7 +280,9 @@ proc skillTotal*(ctx: EngineCtx, rules: Rules, id: uint32,
   if rules != nil: return rules.skillRank(ctx.chars[id], skill)
   ctx.chars[id].baseSkills.getOrDefault(skill, 0) +
     (if ctx.chars[id].effectSkills.len > 0:
-       ctx.chars[id].effectSkills.getOrDefault(skill, 0) else: 0)
+       ctx.chars[id].effectSkills.getOrDefault(skill, 0) else: 0) +
+    (if ctx.chars[id].itemSkills.len > 0:
+       ctx.chars[id].itemSkills.getOrDefault(skill, 0) else: 0)
 
 proc initiativeRoll*(rng: var Rng, ctx: EngineCtx, id: uint32): int32 =
   var dexMod = 0'i32
@@ -365,23 +373,25 @@ proc applyDamage*(ctx: EngineCtx, targetId: uint32, amount: int32,
   if creatureDead(ctx, targetId): return
   var st = ctx.stateFor(targetId)
   var dmg = amount
-  let immPct = clamp(max(st.damageImmunity.getOrDefault(dtype, 0),
-                         st.effectDamageImmunity.getOrDefault(dtype, 0)),
+  let immPct = clamp(max(max(st.damageImmunity.getOrDefault(dtype, 0),
+                             st.effectDamageImmunity.getOrDefault(dtype, 0)),
+                         st.equipDamageImmunity.getOrDefault(dtype, 0)),
                      0, 100)
   if immPct >= 100:
     result.immune = true
     dmg = 0
   elif immPct > 0:
     dmg = dmg * (100 - immPct) div 100
-  let resist = max(0'i32, max(st.damageResistance.getOrDefault(dtype, 0),
-                              st.effectResistance.getOrDefault(dtype, 0)))
+  let resist = max(0'i32, max(max(st.damageResistance.getOrDefault(dtype, 0),
+                                  st.effectResistance.getOrDefault(dtype, 0)),
+                              st.equipResistance.getOrDefault(dtype, 0)))
   if resist > 0 and dmg > 0:
     let cut = min(resist, dmg)
     dmg -= cut
     result.resisted += cut
   # Damage reduction applies to physical damage only (3.5/NWN). The
-  # applicable DR is the larger of the state's DR and active effect DR
-  # whose power is not bypassed by `power`.
+  # applicable DR is the largest of the state's DR, active effect DR and
+  # equipment DR whose power is not bypassed by `power`.
   if dmg > 0 and
      dtype in [DamageTypeBludgeoning, DamageTypePiercing, DamageTypeSlashing]:
     var dr = 0'i32
@@ -390,6 +400,9 @@ proc applyDamage*(ctx: EngineCtx, targetId: uint32, amount: int32,
     if st.effectDamageReduction > 0 and
        power < st.effectDamageReductionPower:
       dr = max(dr, st.effectDamageReduction)
+    if st.equipDamageReduction > 0 and
+       power < st.equipDamageReductionPower:
+      dr = max(dr, st.equipDamageReduction)
     if dr > 0:
       let cut = min(dr, dmg)
       dmg -= cut

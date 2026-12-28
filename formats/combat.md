@@ -23,25 +23,28 @@ default state exists for any object via `initCombatState` with
 `babOverride = -1`, uncapped DEX, `destroyable/raiseable = true`).
 
 - **Attack bonus**: `BAB + STR mod` (melee) or `DEX mod` (weapon `ranged`) +
-  size modifier + weapon `attackBonus` + state `attackBonus`.
+  size modifier + weapon `attackBonus` (equipped weapon preferred, M2.5) +
+  state `attackBonus` + equipment `equipAttack`.
   - BAB: `state.babOverride` when `>= 0` (`SetBaseAttackBonus`), otherwise
     the character's class-table BAB (`rules.baseAttackBonus`).
   - Weapon: `state.weapon` when it has dice, else the size-based unarmed
     profile (1d2 tiny/small, 1d3 medium, 1d4 large, 1d6 huge; bludgeoning,
     crit 20/x2).
 - **Armor class**: `10 + armor + shield + natural + deflection + dodge +
-  misc + DEX mod (capped by ac.maxDex when >= 0) + size modifier`.
+  misc + DEX mod (capped by ac.maxDex when >= 0) + size modifier`
+  plus equipment `equipAc` (base armour/shield AC and AC properties, M2.5).
 - **Size modifier**: tiny +2, small +1, medium 0, large -1, huge -2
   (applied to both attack rolls and AC).
 - **Saves**: class base save from each class's saving-throw table plus
   ability modifier (Fort CON, Reflex DEX, Will WIS) plus state
-  `fortBonus/reflexBonus/willBonus`.
+  `fortBonus/reflexBonus/willBonus` plus equipment `equipFort`/`equipReflex`/`equipWill`.
 - **Weapon profile from items**: `weaponFromBaseItem(rules, baseItemRow)`
   reads `baseitems.2da`: `NumDice`, `DieToRoll`, `CritThreat` (1 => 20,
   2 => 19-20), `CritHitMult`, `RangedWeapon` (non-empty => ranged), and
   maps `WeaponType` 1/2/3 to piercing/bludgeoning/slashing. Rows without
-  weapon dice return none. Items/equipment (M2.5) will populate
-  `state.weapon`; `GetWeaponRanged` is a 0 stub until then.
+  weapon dice return none. Equipped items (M2.5, `formats/items.md`)
+  populate the equipment aggregates (`equipWeapon`, `equipAc`, etc.);
+  `GetWeaponRanged` reports whether the effective weapon is ranged.
 
 ## Attacks
 
@@ -65,13 +68,14 @@ Iterative attacks per round: `1 + (BAB - 1) div 5` (BAB 1-5 one, 6-10 two,
 `EngineCtx.applyDamage(targetId, amount, damageType, power)` applies, in
 order:
 
-1. Percent immunity per `DAMAGE_TYPE_*` value (`state.damageImmunity`):
-   `>= 100` => immune (0 damage, `immune = true`); otherwise scales damage.
-2. Flat resistance per damage type (`state.damageResistance`), capped at
-   remaining damage.
-3. Damage reduction (`state.damageReduction` / `damageReductionPower`):
-   applies to physical types (bludgeoning/piercing/slashing) only, bypassed
-   when the attacker weapon's `enhancement` (power) `>=` the DR power.
+1. Percent immunity per `DAMAGE_TYPE_*` value (state, effect and equipment
+   tables): `>= 100` => immune (0 damage, `immune = true`); otherwise scales
+   damage by the largest applicable percentage.
+2. Flat resistance per damage type (state, effect and equipment tables),
+   capped at remaining damage.
+3. Damage reduction (state, effect and equipment DR): applies to physical
+   types (bludgeoning/piercing/slashing) only, bypassed when the attacker
+   weapon's `enhancement` (power) `>=` the DR power.
 
 Applied damage subtracts HP, accumulates `damageTaken[type]` and
 `totalDamageTaken` (`GetDamageDealtByType`, `GetTotalDamageDealt` report
@@ -165,5 +169,5 @@ Effects (M2.4, `formats/effects.md`) populate the derived effect fields on
 immunity mask, resistance/immunity tables, DR, temporary HP) and supply
 `EffectDamage`/`EffectHeal`/`EffectDeath`/`EffectResurrection` through
 `applyDamage`/`heal`/`killCreature`/`raiseCreature`. Temporary hit points
-absorb damage before HP (`DamageResult.absorbed`). Items (M2.5) will resolve
-equipped weapons/armor into `state.weapon` and `state.ac`.
+absorb damage before HP (`DamageResult.absorbed`). Items (M2.5, `formats/items.md`) resolve equipped weapons/armor/properties
+into the separate `equip*` aggregate fields consumed by the same formulas.

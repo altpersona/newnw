@@ -198,7 +198,7 @@ proc abilityScore*(ch: Character, ability: int32, base = false): int32 =
   if ability < 0 or ability > 5: return 0
   if base: ch.baseAbilities[ability]
   else: ch.baseAbilities[ability] + ch.abilityBonuses[ability] +
-        ch.effectAbility[ability]
+        ch.effectAbility[ability] + ch.itemAbility[ability]
 
 proc abilityScore*(ch: Character, ability: Ability, base = false): int32 =
   abilityScore(ch, int32(ability.ord), base)
@@ -391,7 +391,9 @@ proc skillRank*(r: Rules, ch: Character, skillId: int32,
     abilityModifier(ch.abilityScore(si.get().keyAbility)) else: 0
   let effBonus = if ch.effectSkills.len > 0:
     ch.effectSkills.getOrDefault(skillId, 0) else: 0
-  ranks + bonus + effBonus
+  let itemBonus = if ch.itemSkills.len > 0:
+    ch.itemSkills.getOrDefault(skillId, 0) else: 0
+  ranks + bonus + effBonus + itemBonus
 
 proc hasSkill*(r: Rules, ch: Character, skillId: int32): bool =
   ## GetHasSkill: usable skill - trained (rank > 0) or usable untrained.
@@ -700,7 +702,9 @@ proc installCharacterNatives*(vm: Vm, ctx: EngineCtx, rules: Rules) =
     @[nkInt, nkObject, nkInt], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let c = charAt(ctx, args[1].objVal)
-      vmInt(if c.isSome and args[0].intVal in c.get().feats: 1 else: 0))
+      let has = c.isSome and (args[0].intVal in c.get().feats or
+                              args[0].intVal in c.get().itemFeats)
+      vmInt(if has: 1 else: 0))
   vm.defineNative(286'u16, "GetHasSkill", @[nkInt, nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let c = charAt(ctx, args[1].objVal)

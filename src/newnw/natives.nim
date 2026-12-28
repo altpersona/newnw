@@ -16,6 +16,27 @@ const
 
 const RoundMs* = 6_000'i64   # one combat round = 6 s = heartbeat interval
 
+const
+  NumInventorySlots* = 18
+  InvSlotHead* = 0
+  InvSlotChest* = 1
+  InvSlotBoots* = 2
+  InvSlotArms* = 3
+  InvSlotRightHand* = 4
+  InvSlotLeftHand* = 5
+  InvSlotCloak* = 6
+  InvSlotLeftRing* = 7
+  InvSlotRightRing* = 8
+  InvSlotNeck* = 9
+  InvSlotBelt* = 10
+  InvSlotArrows* = 11
+  InvSlotBullets* = 12
+  InvSlotBolts* = 13
+  InvSlotCWeaponL* = 14
+  InvSlotCWeaponR* = 15
+  InvSlotCWeaponB* = 16
+  InvSlotCArmour* = 17
+
 type
   ObjKind* = enum
     okInvalid, okModule, okArea, okCreature, okPlaceable, okDoor, okTrigger,
@@ -62,6 +83,9 @@ type
     sizeCategory*: int32     # CREATURE_SIZE_* from appearance.2da
     effectAbility*: array[6, int32]    # derived from active effects (M2.4)
     effectSkills*: Table[int32, int32] # derived skill bonuses from effects
+    itemAbility*: array[6, int32]      # derived from equipped items (M2.5)
+    itemSkills*: Table[int32, int32]   # derived skill bonuses from items
+    itemFeats*: seq[int32]             # feats granted by equipped items
 
   Rng* = object
     state*: uint64
@@ -118,6 +142,15 @@ type
     effectDamageReduction*: int32
     effectDamageReductionPower*: int32
     tempHp*: int32           # temporary hit points (consumed before HP)
+    # Derived equipment aggregates (M2.5), rebuilt by items.recomputeEquipment.
+    equipAc*, equipAttack*, equipDamage*: int32
+    equipFort*, equipReflex*, equipWill*: int32
+    equipImmunityMask*: uint64
+    equipDamageImmunity*: Table[int32, int32]  # DAMAGE_TYPE_* -> percent
+    equipResistance*: Table[int32, int32]      # DAMAGE_TYPE_* -> flat
+    equipDamageReduction*, equipDamageReductionPower*: int32
+    equipWeapon*: WeaponProfile
+    equipHasWeapon*: bool
 
   Effect* = object
     ## Script-visible effect instance/template (M2.4). Plain value data so
@@ -159,6 +192,47 @@ type
     scale*: float32
     atSimMs*: int64
 
+  ItemProperty* = object
+    ## Script-visible item property (M2.5). Plain value data so save/load
+    ## (M2.6) can serialize `EngineCtx.itemProps` directly.
+    id*: uint32
+    propType*: int32         # ITEM_PROPERTY_*
+    subtype*: int32
+    costTable*: int32
+    costTableValue*: int32
+    param1*: int32
+    param1Value*: int32
+    durationType*: int32     # -1 template; 0 instant; 1 temporary; 2 permanent
+    durationMs*: int64
+    expireMs*: int64         # high(int64) = never
+    attachedItem*: uint32    # 0 when the property is an unattached template
+    tag*: string
+
+  ItemSheet* = object
+    ## Runtime state of an item object (M2.5).
+    resref*: string
+    baseItem*: int32
+    identified*: bool
+    stackSize*: int32
+    charges*: int32
+    droppable*: bool
+    pickpocketable*: bool
+    cursed*: bool
+    possessor*: uint32       # creature/placeable container id; 0 = none
+    equippedSlot*: int32     # INVENTORY_SLOT_*; -1 = not equipped
+    cost*: int32             # gold piece value (0 = derive from baseitems)
+    appearance*: int32
+    properties*: seq[uint32] # attached itemproperty handles, in order
+
+  ItemStore* = object
+    ## Merchant/store state attached to a placeable (M2.5).
+    gold*: int32             # -1 = does not use gold
+    maxBuyPrice*: int32      # -1 = unlimited
+    identifyCost*: int32     # default 100; -1 = does not identify
+    markup*: int32           # percent added to buy price
+    markdown*: int32         # percent subtracted from sell price
+    openFor*: uint32         # player the store is currently open for (0 = none)
+
   EventKind* = enum
     evNone, evModuleLoad, evAreaEnter, evAreaExit, evCreatureSpawn,
     evCreatureDeath, evHeartbeat, evAttacked, evDamaged, evUserDefined
@@ -194,6 +268,17 @@ type
     visualEvents*: seq[VisualEvent]
     lastRunScriptEffect*: uint32
     lastRunScriptEffectType*: int32
+    items*: Table[uint32, ItemSheet]
+    itemProps*: Table[uint32, ItemProperty]
+    nextItemPropId*: uint32
+    inventory*: Table[uint32, seq[uint32]]      # possessor -> item ids (order)
+    invCursor*: Table[uint32, int]              # GetFirst/NextItemInInventory
+    itemPropCursor*: Table[uint32, int]         # GetFirst/NextItemProperty
+    gold*: Table[uint32, int32]
+    stores*: Table[uint32, ItemStore]
+    lastEquipped*, lastEquippedBy*: uint32
+    lastUnequipped*, lastUnequippedBy*: uint32
+    onEquipmentChanged*: proc (ctx: EngineCtx, targetId: uint32) {.closure.}
 
 proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
@@ -210,7 +295,15 @@ proc newEngineCtx*(): EngineCtx =
                      appliedEffects: initTable[uint32, seq[uint32]](),
                      effectCursor: initTable[uint32, int](),
                      visualEvents: @[],
-                     logs: @[], pcs: @[], areas: @[])
+                     logs: @[], pcs: @[], areas: @[],
+                     items: initTable[uint32, ItemSheet](),
+                     itemProps: initTable[uint32, ItemProperty](),
+                     nextItemPropId: 1'u32,
+                     inventory: initTable[uint32, seq[uint32]](),
+                     invCursor: initTable[uint32, int](),
+                     itemPropCursor: initTable[uint32, int](),
+                     gold: initTable[uint32, int32](),
+                     stores: initTable[uint32, ItemStore]())
 
 proc addObject*(ctx: EngineCtx, kind: ObjKind, tag = "", name = "",
                 resref = "", areaId: uint32 = 0,
@@ -261,6 +354,33 @@ proc destroyObject*(ctx: EngineCtx, objRaw: uint32): bool =
   ctx.locals.del id
   ctx.chars.del id
   ctx.combat.del id
+  # Inventory/items: remove an item from its possessor, or detach the
+  # contents of a destroyed container; drop attached item properties.
+  var equipOwner = 0'u32
+  if ctx.items.hasKey(id):
+    let sheet = ctx.items[id]
+    equipOwner = sheet.possessor
+    if equipOwner != 0 and ctx.inventory.hasKey(equipOwner):
+      removeId(ctx.inventory[equipOwner], id)
+    for h in sheet.properties:
+      ctx.itemProps.del h
+    ctx.items.del id
+    ctx.itemPropCursor.del id
+    ctx.invCursor.del id
+  if ctx.inventory.hasKey(id):
+    for itemId in ctx.inventory[id]:
+      if ctx.items.hasKey(itemId):
+        var item = ctx.items[itemId]
+        item.possessor = 0
+        item.equippedSlot = -1
+        ctx.items[itemId] = item
+    ctx.inventory.del id
+    ctx.invCursor.del id
+  ctx.gold.del id
+  ctx.stores.del id
+  if equipOwner != 0 and ctx.objects.hasKey(equipOwner) and
+     not ctx.onEquipmentChanged.isNil:
+    ctx.onEquipmentChanged(ctx, equipOwner)
   # Drop effects applied to the destroyed object.
   if ctx.appliedEffects.hasKey(id):
     for h in ctx.appliedEffects[id]:

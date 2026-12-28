@@ -7,7 +7,7 @@
 import std/[algorithm, math, options, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
-import newnw/[nwvm, natives, host, rules, combat, effects]
+import newnw/[nwvm, natives, host, rules, combat, effects, items]
 
 type
   ResourceResolver* = proc (resref, ext: string): Option[string]
@@ -42,6 +42,7 @@ type
     burstLeft*: int              # runs left at burstAt
     haltedAt*: int64             # sim ms of the last pass's burst halt (-1 = none)
     rng*: Rng                    # deterministic combat dice stream
+    resources*: ResourceResolver # generic resref/ext lookup (e.g. .uti)
 
 proc `$`*(t: CalendarTime): string =
   $t.year & "/" & $t.month & "/" & $t.day & " " & $t.hour & ":" &
@@ -152,6 +153,10 @@ proc newWorld*(resolver: proc (name: string): Option[string],
   if rules != nil: installCharacterNatives(w.host.vm, w.host.ctx, rules)
   w.installCombatNatives()
   installEffectNatives(w.host.vm, w.host.ctx)
+  installItemNatives(w.host.vm, w.host.ctx, rules,
+    proc (resref, ext: string): Option[string] =
+      if w.resources.isNil: return none(string)
+      w.resources(resref, ext))
   result = w
 
 proc dispatch*(w: World, ev: EventArgs, run: proc ()) =
@@ -238,6 +243,7 @@ proc pass(w: World) =
     if not ctx.combat.hasKey(id) or not ctx.combat[id].inCombat: continue
     if spend(): w.combatTurn(id)
   processEffectEvents(ctx, w.simMs)
+  processItemPropEvents(ctx, w.simMs)
   var nextHb = high(int64)
   var i = 0
   while i < w.hbIds.len:
@@ -271,6 +277,8 @@ proc advance*(w: World, deltaMs: int64) =
       if st.inCombat and st.nextAttackMs < t: t = st.nextAttackMs
     let nextEffect = effectNextEventMs(w.host.ctx)
     if nextEffect < t: t = nextEffect
+    let nextProp = itemPropNextEventMs(w.host.ctx)
+    if nextProp < t: t = nextProp
     if w.nextHbMs < t: t = w.nextHbMs
     if t > w.simMs:
       w.simMs = t
@@ -588,8 +596,8 @@ proc installCombatNatives*(w: World) =
       let t = int(args[1].intVal)
       if t <= 0 or t >= 64: return vmInt(0)
       let st = ctx.stateOf(id)
-      vmInt(if ((st.immunityMask or st.effectImmunityMask) and
-                (1'u64 shl t)) != 0: 1 else: 0))
+      vmInt(if ((st.immunityMask or st.effectImmunityMask or
+                 st.equipImmunityMask) and (1'u64 shl t)) != 0: 1 else: 0))
 
   vm.defineNative(316'u16, "GetAttackTarget", @[nkObject], nrObject,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
@@ -648,16 +656,21 @@ proc installCombatNatives*(w: World) =
       if not ctx.isCreature(versus): return vmInt(1)
       let weapon = ctx.effectiveWeapon(selfId)
       let tst = ctx.stateOf(versus)
-      if tst.damageReduction > 0 and weapon.enhancement < tst.damageReductionPower:
+      if (tst.damageReduction > 0 and
+          weapon.enhancement < tst.damageReductionPower) or
+         (tst.equipDamageReduction > 0 and
+          weapon.enhancement < tst.equipDamageReductionPower):
         return vmInt(0)
-      if tst.damageImmunity.getOrDefault(weapon.damageType, 0) >= 100:
+      if max(tst.damageImmunity.getOrDefault(weapon.damageType, 0),
+             tst.equipDamageImmunity.getOrDefault(weapon.damageType, 0)) >= 100:
         return vmInt(0)
       vmInt(1))
 
   vm.defineNative(511'u16, "GetWeaponRanged", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
-      # Items/equipment are M2.5; no concrete item can be ranged yet.
-      vmInt(0))
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(id): return vmInt(0)
+      vmInt(if ctx.effectiveWeapon(id).ranged: 1 else: 0))
 
   vm.defineNative(494'u16, "GetChallengeRating", @[nkObject], nrFloat,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
