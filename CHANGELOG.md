@@ -1,5 +1,22 @@
 # CHANGELOG — newnw
 
+## 0.17.0 — 2026-12-28
+- M2.6 script bridge + save/BIC: `campaign.nim` adds the SQLite server-state
+  campaign variable DB (int/float/string/location/JSON, delete/destroy,
+  file or in-memory store, natives 589-601/1002-1003); locals complete
+  (`DeleteLocal*`, location locals, JSON locals); location handles and
+  position/facing/distance natives; user-defined events
+  (`EventUserDefined`, `SignalEvent`, `GetUserDefinedEventNumber`,
+  `GetCurrentlyRunningEvent`, `Get/SetEventScript`, `onUserDefined` slot).
+- `save.nim` adds the versioned JSON save/load format (`newnw-save` v1)
+  covering clock, objects, locals, characters, combat, effects, items,
+  properties, inventory, gold, stores, locations and in-memory campaign
+  snapshot (transient actions/queues excluded), plus `.bic` GFF character
+  import into the runtime model with items/equipment/gold and CLI
+  `newnw bic import`. `formats/save.md`, `formats/world.md`, `formats/cli.md`;
+  fixtures `tests/fixtures/save_v1.json`, `tests/fixtures/char_sample.bic`;
+  `tests/bridge_tests.nim`, `tests/save_tests.nim`; 118/118 tests.
+
 ## 0.16.0 — 2026-12-28
 - M2.5 items/inventory: `src/newnw/items.nim` adds item sheets, inventory
   and equipment slots (`INVENTORY_SLOT_*`), `.uti` GFF template creation

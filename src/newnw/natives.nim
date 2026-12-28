@@ -3,7 +3,7 @@
 ## Builtin IDs/arg counts are from nwscript.nss (base 8193.37-17) and the
 ## mined corpus (reports/builtin-frequency.csv).
 
-import std/[tables, strutils]
+import std/[math, tables, strutils]
 
 import newnw/[ncs, nwvm]
 
@@ -55,8 +55,18 @@ type
     onAttacked*: string      # creature script slots (combat events)
     onDamaged*: string
     onDeath*: string
+    onUserDefined*: string   # OnUserDefined script (SignalEvent)
+    eventScripts*: Table[int32, string]  # SetEventScript slots (opaque ids)
+    posX*, posY*, posZ*: float32  # area-relative position (0 until space M2.7)
+    facing*: float32
     queue*: seq[VmValue]     # assigned actions, front first
     nextHeartbeatMs*: int64  # sim time of the next heartbeat
+
+  Location* = object
+    ## Script-visible location (M2.6): area handle, position, facing radians.
+    areaId*: uint32
+    x*, y*, z*: float32
+    facing*: float32
 
   Ability* = enum
     abStr, abDex, abCon, abInt, abWis, abCha
@@ -243,6 +253,7 @@ type
     otherId*: uint32
     spellTargetId*: uint32
     speakerId*: uint32
+    userDefined*: int32      # GetUserDefinedEventNumber for evUserDefined
 
   EngineCtx* = ref object
     objects*: Table[uint32, WorldObject]
@@ -279,6 +290,9 @@ type
     lastEquipped*, lastEquippedBy*: uint32
     lastUnequipped*, lastUnequippedBy*: uint32
     onEquipmentChanged*: proc (ctx: EngineCtx, targetId: uint32) {.closure.}
+    locations*: Table[uint32, Location]
+    nextLocId*: uint32
+    lastLocation*: uint32
 
 proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
@@ -303,7 +317,9 @@ proc newEngineCtx*(): EngineCtx =
                      invCursor: initTable[uint32, int](),
                      itemPropCursor: initTable[uint32, int](),
                      gold: initTable[uint32, int32](),
-                     stores: initTable[uint32, ItemStore]())
+                     stores: initTable[uint32, ItemStore](),
+                     locations: initTable[uint32, Location](),
+                     nextLocId: 1'u32)
 
 proc addObject*(ctx: EngineCtx, kind: ObjKind, tag = "", name = "",
                 resref = "", areaId: uint32 = 0,
@@ -582,6 +598,136 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
     @[nkObject, nkString, nkObject], nrVoid,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       setLocal(args, vmObject(args[2].objVal)); vmInt(0))
+
+  # Local variable deletions and Location locals (M2.6): DeleteLocalInt(265),
+  # DeleteLocalFloat(266), DeleteLocalString(267), DeleteLocalObject(268),
+  # DeleteLocalLocation(269), SetLocalLocation(152), GetLocalLocation(153);
+  # JSON locals SetLocalJson(998), GetLocalJson(997), DeleteLocalJson(999)
+  # store opaque JSON text as a string local.
+  proc delLocal(raw: uint32, name: string) =
+    let id = validId(ctx, raw)
+    if id != 0 and ctx.locals.hasKey(id): ctx.locals[id].del(name)
+  vm.defineNative(265'u16, "DeleteLocalInt", @[nkObject, nkString], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      delLocal(args[0].objVal, args[1].strVal); vmInt(0))
+  vm.defineNative(266'u16, "DeleteLocalFloat", @[nkObject, nkString], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      delLocal(args[0].objVal, args[1].strVal); vmInt(0))
+  vm.defineNative(267'u16, "DeleteLocalString", @[nkObject, nkString], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      delLocal(args[0].objVal, args[1].strVal); vmInt(0))
+  vm.defineNative(268'u16, "DeleteLocalObject", @[nkObject, nkString], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      delLocal(args[0].objVal, args[1].strVal); vmInt(0))
+  vm.defineNative(269'u16, "DeleteLocalLocation", @[nkObject, nkString],
+    nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      delLocal(args[0].objVal, args[1].strVal); vmInt(0))
+  vm.defineNative(152'u16, "SetLocalLocation",
+    @[nkObject, nkString, nkLocation], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      setLocal(args, vmLocation(args[2].locVal)); vmInt(0))
+  vm.defineNative(153'u16, "GetLocalLocation", @[nkObject, nkString],
+    nrLocation,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[0].objVal)
+      if id != 0 and ctx.locals.hasKey(id) and
+         ctx.locals[id].hasKey(args[1].strVal) and
+         ctx.locals[id][args[1].strVal].kind == vkLocation:
+        return ctx.locals[id][args[1].strVal]
+      vmLocation(0))
+  vm.defineNative(998'u16, "SetLocalJson",
+    @[nkObject, nkString, nkString], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      setLocal(args, vmString(args[2].strVal)); vmInt(0))
+  vm.defineNative(997'u16, "GetLocalJson", @[nkObject, nkString], nrString,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[0].objVal)
+      if id != 0 and ctx.locals.hasKey(id) and
+         ctx.locals[id].hasKey(args[1].strVal) and
+         ctx.locals[id][args[1].strVal].kind == vkString:
+        return ctx.locals[id][args[1].strVal]
+      vmString("null"))
+  vm.defineNative(999'u16, "DeleteLocalJson", @[nkObject, nkString], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      delLocal(args[0].objVal, args[1].strVal); vmInt(0))
+
+  # Locations (M2.6): locations are handles into EngineCtx.locations.
+  # GetLocation(213), Location(215), GetPosition(27), GetFacing(28),
+  # GetPositionFromLocation(223), GetAreaFromLocation(224),
+  # GetFacingFromLocation(225), GetDistanceBetween(151),
+  # GetDistanceBetweenLocations(298), GetDistanceToObject(41).
+  proc locHandle(ctx: EngineCtx, l: Location): uint32 =
+    let id = ctx.nextLocId
+    inc ctx.nextLocId
+    ctx.locations[id] = l
+    ctx.lastLocation = id
+    id
+  proc getLoc(ctx: EngineCtx, raw: uint32): Location =
+    if raw != 0 and ctx.locations.hasKey(raw): ctx.locations[raw]
+    else: Location()
+  proc objLocation(ctx: EngineCtx, id: uint32): Location =
+    if id != 0 and ctx.objects.hasKey(id):
+      let o = ctx.objects[id]
+      result = Location(areaId: o.areaId, x: o.posX, y: o.posY, z: o.posZ,
+                        facing: o.facing)
+  proc dist(a, b: Location): float32 =
+    let dx = a.x - b.x
+    let dy = a.y - b.y
+    let dz = a.z - b.z
+    sqrt(dx * dx + dy * dy + dz * dz)
+  vm.defineNative(213'u16, "GetLocation", @[nkObject], nrLocation,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[0].objVal)
+      if id == 0: return vmLocation(0)
+      vmLocation(locHandle(ctx, objLocation(ctx, id))))
+  vm.defineNative(215'u16, "Location",
+    @[nkVector, nkObject, nkFloat], nrLocation,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let areaId = validId(ctx, args[1].objVal)
+      let area = if areaId != 0 and ctx.objects[areaId].kind == okArea:
+                   areaId else: 0'u32
+      let v = args[0].vecVal
+      vmLocation(locHandle(ctx, Location(areaId: area, x: v[0], y: v[1],
+                                         z: v[2], facing: args[2].floatVal))))
+  vm.defineNative(27'u16, "GetPosition", @[nkObject], nrVector,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let l = objLocation(ctx, validId(ctx, args[0].objVal))
+      vmVector(l.x, l.y, l.z))
+  vm.defineNative(28'u16, "GetFacing", @[nkObject], nrFloat,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[0].objVal)
+      vmFloat(if id != 0: ctx.objects[id].facing else: 0.0'f32))
+  vm.defineNative(223'u16, "GetPositionFromLocation", @[nkLocation], nrVector,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let l = getLoc(ctx, args[0].locVal)
+      vmVector(l.x, l.y, l.z))
+  vm.defineNative(224'u16, "GetAreaFromLocation", @[nkLocation], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let l = getLoc(ctx, args[0].locVal)
+      if l.areaId != 0 and ctx.objects.hasKey(l.areaId):
+        vmObject(l.areaId)
+      else: vmObject(ObjInvalidRaw2))
+  vm.defineNative(225'u16, "GetFacingFromLocation", @[nkLocation], nrFloat,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmFloat(getLoc(ctx, args[0].locVal).facing))
+  vm.defineNative(151'u16, "GetDistanceBetween", @[nkObject, nkObject],
+    nrFloat,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let a = objLocation(ctx, validId(ctx, args[0].objVal))
+      let b = objLocation(ctx, validId(ctx, args[1].objVal))
+      vmFloat(dist(a, b)))
+  vm.defineNative(298'u16, "GetDistanceBetweenLocations",
+    @[nkLocation, nkLocation], nrFloat,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmFloat(dist(getLoc(ctx, args[0].locVal),
+                   getLoc(ctx, args[1].locVal))))
+  vm.defineNative(41'u16, "GetDistanceToObject", @[nkObject, nkObject],
+    nrFloat,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let a = objLocation(ctx, validId(ctx, args[0].objVal))
+      let b = objLocation(ctx, validId(ctx, args[1].objVal))
+      vmFloat(dist(a, b)))
 
   # Action stack: AssignCommand(6) queues on the subject's front,
   # ActionDoCommand(294) queues on OBJECT_SELF's front; SetCommandable(162)

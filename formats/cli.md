@@ -18,6 +18,7 @@ _Status: 2026-12-26, M0.5. Binary: `bin/newnw` (built with
 | `newnw dump twoda <sheet> [--session <id>] [--db <path>]` | effective 2DA as TSV; missing/`****` cells shown as `****` |
 | `newnw dump tlk <strref> [--language en] [--db <path>]` | effective TLK text for a strref (highest-priority layer) |
 | `newnw dump gff <resref> [--kind <kind>] [--session <id>] [--db <path>]` | effective GFF object's stored canonical JSON |
+| `newnw bic import <file.bic> [--out <save.json>]` | import a BIC character into a `newnw-save` JSON document (stdout without `--out`) |
 
 - Layer refs: numeric id, exact `layer_key` (e.g. `base:data/base`,
   `module:PRC8_Tester.mod`), or a unique substring (`base`, `PRC8_Tester`).

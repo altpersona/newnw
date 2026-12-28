@@ -546,7 +546,8 @@ proc effectNextEventMs*(ctx: EngineCtx): int64 =
       let e = ctx.effects[h]
       if not e.applied: continue
       if e.expireMs < result: result = e.expireMs
-      if e.nextTickMs < result: result = e.nextTickMs
+      if e.tickIntervalMs > 0 and e.nextTickMs < result:
+        result = e.nextTickMs
 
 proc processEffectEvents*(ctx: EngineCtx, simMs: int64) =
   ## Expires due temporary effects and runs due regeneration ticks at

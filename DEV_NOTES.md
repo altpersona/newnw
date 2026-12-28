@@ -195,3 +195,15 @@ greenfield (V0 exists to kill that risk early).
   builds from M4 on.
 - **Legal line**: assets are owned copies; personal/server play fine; no
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
+
+## Handoff (2026-12-28, segment #7)
+
+M2.6 script bridge + save/BIC complete (0.17.0, 118/118 tests). Next up is
+M2.7 space: WOK/PWK/DWK parsers, pathfinding, triggers/doors/placeables/
+transitions. Useful starting points: `EngineCtx.objects` already carries
+`posX/posY/posZ/facing` and `EngineCtx.locations` holds script locations;
+`formats/save.md` documents the save shape that any new space fields must be
+added to; `formats/world.md` "M2.6 script bridge" lists the bridge natives.
+Deferred bits are listed in TODO under M2.6 (Store/RetrieveCampaignObject,
+BIC spellbook/quickslots/appearance/faction/level history, area enter/exit +
+spawn event hooks). The tree is clean and committed; no lock held.

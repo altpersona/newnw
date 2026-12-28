@@ -44,8 +44,14 @@ open decisions). Execution plan: ACTION_PLAN.md.
   Deferred (revisit when scripts need them): `.utm` StoreList stock import,
   on-hit/CastSpell/regeneration item-property effects, vs-race/alignment
   property scoring, item container weight reduction.
-- [ ] **M2.6 Script bridge**: object handles, events→VM, locals, campaign DB
-  natives; save/load format spec + fixtures + BIC import (user 2026-12-26).
+- [x] **M2.6 Script bridge**: object handles (existing raw-handle model),
+  events→VM (user-defined events, SignalEvent, event-script slots, running
+  event), locals (all types incl. location/JSON + deletes), locations/
+  positions, campaign DB natives on SQLite (`campaign.nim`), versioned JSON
+  save/load (`save.nim`, fixtures), BIC GFF import + CLI `newnw bic import`
+  — `formats/save.md`, `formats/world.md`. Deferred: Store/RetrieveCampaign
+  Object (EE arity unconfirmed), BIC spellbook/quickslots/appearance/
+  faction/per-level history, area enter/exit + spawn event hooks.
 - [ ] **M2.7 Space**: WOK/PWK/DWK parsers (greenfield), pathfinding,
   triggers, doors, placeables, transitions.
 - [ ] **M2.8 Interaction**: dialogue runtime (DLG), quests/journal glue,
@@ -53,9 +59,9 @@ open decisions). Execution plan: ACTION_PLAN.md.
 - [ ] **M2.9 Oracle stat comparison**: round counts, damage distributions,
   XP totals with annotated tolerance; PRC8 class levels 1→20.
 - [ ] **Grow natives on demand** from `reports/builtin-frequency.csv` and
-  fixture chain stops (DelayCommand #7 and Get2DAString #710 wired; next
-  from PRC8_Tester round ticks: #1151, #513, #197, #599; scripts
-  mod_events, hd_o0_heartbeat missing).
+  fixture chain stops (DelayCommand #7, Get2DAString #710, campaign locals
+  and #599 now wired; next from PRC8_Tester round ticks: #1151, #513, #197;
+  scripts mod_events, hd_o0_heartbeat missing).
 - [ ] **P0.6 legacy protocol spike** (fixed session budget, parallel):
   handshake/login/enter/move/chat/dialog against local stock nwserver; query
   legacy listing; go/no-go for M3.5.

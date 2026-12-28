@@ -1,7 +1,7 @@
 ## Script host (M1.5): runs fixture scripts with resource-based ExecuteScript,
 ## logging natives, and graceful stop at unimplemented natives.
 
-import std/[options, strutils, tables]
+import std/[options, strutils]
 
 import neverwinter/resman
 import newnw/[ncs, nwvm, natives]
@@ -68,12 +68,6 @@ proc newScriptHost*(resolver: proc (name: string): Option[string],
       vmString(o.name))
   vm.defineNative(881'u16, "SetAbilityBonusLimit", @[nkInt], nrVoid,
     proc (vm: Vm, args: seq[VmValue]): VmValue = vmInt(0))
-  vm.defineNative(265'u16, "DeleteLocalInt", @[nkObject, nkString], nrVoid,
-    proc (vm: Vm, args: seq[VmValue]): VmValue =
-      let id = host.ctx.resolveObj(args[0].objVal)
-      if host.ctx.locals.hasKey(id):
-        host.ctx.locals[id].del(args[1].strVal)
-      vmInt(0))
   result = host
 
 proc runBytes(host: ScriptHost, bytes: string, label: string,

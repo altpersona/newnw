@@ -197,6 +197,26 @@ Session log:
   `formats/world.md`, `formats/combat.md`, `formats/characters.md` synced;
   `tests/items_tests.nim`; 102/102 tests. **Progress 21/39 WPs (~54%).**
   Next: M2.6 script bridge + save/BIC.
+- 2026-12-28 S2k (ocgo, segment #7) — M2.6 script bridge + save/BIC:
+  `campaign.nim` (SQLite server-state campaign variables: int/float/string/
+  location/JSON, delete/destroy, file-backed or lazy in-memory store,
+  campaign natives 589-601/1002-1003); `natives.nim` locals completion
+  (DeleteLocal* 265-269, Set/GetLocalLocation 152/153, JSON locals 997-999),
+  location values (`EngineCtx.locations`, `Location` 215 + GetLocation,
+  position/facing/distance natives), object position/facing fields; world
+  events `EventUserDefined`/SignalEvent/GetUserDefinedEventNumber/
+  GetCurrentlyRunningEvent/Get/SetEventScript + `onUserDefined` script slot;
+  `save.nim` versioned JSON save/load of world state (clock, objects, locals,
+  chars, combat, effects, items/properties/inventory/gold/stores, locations,
+  in-memory campaign snapshot; transient actions/queues excluded), BIC GFF
+  import into the runtime character/item model + CLI `newnw bic import`;
+  `formats/save.md`, `formats/world.md`, `formats/cli.md` synced; golden
+  `tests/fixtures/save_v1.json` + `char_sample.bic`;
+  `tests/bridge_tests.nim`, `tests/save_tests.nim`; 118/118 tests.
+  **Progress 22/39 WPs (~56%).** Next: M2.7 space (WOK/PWK/DWK, pathfinding,
+  triggers/doors/placeables/transitions). Deferred: StoreCampaignObject/
+  RetrieveCampaignObject (EE arity unconfirmed), BIC spellbook/quickslots/
+  appearance/faction/per-level history, area enter/exit + spawn event hooks.
 
 ## 2. Proposed source layout
 

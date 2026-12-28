@@ -7,7 +7,7 @@
 import std/[algorithm, math, options, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
-import newnw/[nwvm, natives, host, rules, combat, effects, items]
+import newnw/[nwvm, natives, host, rules, combat, effects, items, campaign]
 
 type
   ResourceResolver* = proc (resref, ext: string): Option[string]
@@ -43,6 +43,7 @@ type
     haltedAt*: int64             # sim ms of the last pass's burst halt (-1 = none)
     rng*: Rng                    # deterministic combat dice stream
     resources*: ResourceResolver # generic resref/ext lookup (e.g. .uti)
+    campaignDb*: CampaignStore   # campaign variables (lazy in-memory default)
 
 proc `$`*(t: CalendarTime): string =
   $t.year & "/" & $t.month & "/" & $t.day & " " & $t.hour & ":" &
@@ -134,19 +135,29 @@ proc isDusk*(c: GameClock): bool = parts(c).hour == c.duskHour
 
 proc installWorldNatives*(w: World)
 proc installCombatNatives*(w: World)
+proc installBridgeNatives*(w: World)
 proc combatTurn(w: World, id: uint32)
+
+proc campaign*(w: World): CampaignStore =
+  ## Campaign variable store; lazily opens an in-memory DB when none was
+  ## configured at construction.
+  if w.campaignDb.isNil: w.campaignDb = openCampaignDb("")
+  w.campaignDb
 
 proc newWorld*(resolver: proc (name: string): Option[string],
                moduleTag = "module", moduleName = "Module",
-               rules: Rules = nil): World =
+               rules: Rules = nil, campaignPath = ""): World =
   ## Module object only; loadModule adds areas. The sim clock is injected
   ## into the object model (heartbeat scheduling) and the VM. With `rules`,
-  ## the character/class natives are installed too.
+  ## the character/class natives are installed too. `campaignPath` selects a
+  ## SQLite campaign DB file; empty uses an in-memory store opened on demand.
   let w = World(host: newScriptHost(resolver, moduleName, moduleTag,
                                     withPlaceholderArea = false),
                 clock: newGameClock(), nextHbMs: high(int64),
                 maxBurst: 10_000, burstAt: -1, haltedAt: -1, rules: rules,
                 rng: Rng(state: DefaultCombatSeed))
+  if campaignPath.len > 0:
+    w.campaignDb = openCampaignDb(campaignPath)
   w.host.ctx.now = proc (): int64 = w.simMs
   w.host.vm.clock = proc (): int64 = w.simMs
   w.installWorldNatives()
@@ -157,6 +168,7 @@ proc newWorld*(resolver: proc (name: string): Option[string],
     proc (resref, ext: string): Option[string] =
       if w.resources.isNil: return none(string)
       w.resources(resref, ext))
+  w.installBridgeNatives()
   result = w
 
 proc dispatch*(w: World, ev: EventArgs, run: proc ()) =
@@ -435,6 +447,75 @@ proc runHookFrom*(w: World, objId: uint32, script: string, kind: EventKind,
   if script.len == 0 or not ctx.objects.hasKey(objId): return
   w.dispatch(EventArgs(kind: kind, selfId: objId, otherId: otherId),
              proc () = discard w.host.runNamed(script))
+
+proc runUserEvent*(w: World, objId: uint32, number: int32) =
+  ## Runs an object's OnUserDefined script with the user-defined event
+  ## number (SignalEvent / EventUserDefined).
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(objId): return
+  let script = ctx.objects[objId].onUserDefined
+  if script.len == 0: return
+  w.dispatch(EventArgs(kind: evUserDefined, selfId: objId,
+                       userDefined: number),
+             proc () = discard w.host.runNamed(script))
+
+proc installBridgeNatives*(w: World) =
+  ## Script bridge natives (M2.6): user-defined events, opaque event-script
+  ## slots, running-event query and the campaign DB surface.
+  let vm = w.host.vm
+  let ctx = w.host.ctx
+  installCampaignNatives(vm, ctx, proc (): CampaignStore = w.campaign)
+
+  # User-defined events: EventUserDefined(132), GetUserDefinedEventNumber
+  # (247), SignalEvent(131), GetCurrentlyRunningEvent(938).
+  vm.defineNative(132'u16, "EventUserDefined", @[nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmInt(args[0].intVal))
+  vm.defineNative(247'u16, "GetUserDefinedEventNumber", @[], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmInt(ctx.events.userDefined))
+  vm.defineNative(131'u16, "SignalEvent", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if ctx.objects.hasKey(id): w.runUserEvent(id, args[1].intVal)
+      vmInt(0))
+  vm.defineNative(938'u16, "GetCurrentlyRunningEvent", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if id == ctx.events.selfId: vmInt(int32(ord(ctx.events.kind)))
+      else: vmInt(0))
+
+  # Event-script slots: GetEventScript(885), SetEventScript(886). Slot ids
+  # are opaque NWScript enum values stored per object; slot 0 on the module
+  # mirrors its heartbeat and slot 1 its OnUserDefined script.
+  vm.defineNative(885'u16, "GetEventScript", @[nkObject, nkInt], nrString,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.objects.hasKey(id): return vmString("")
+      let o = ctx.objects[id]
+      if o.eventScripts.hasKey(args[1].intVal):
+        return vmString(o.eventScripts[args[1].intVal])
+      if o.kind == okModule and args[1].intVal == 0: return vmString(o.onHeartbeat)
+      if o.kind == okModule and args[1].intVal == 1:
+        return vmString(o.onUserDefined)
+      vmString(""))
+  vm.defineNative(886'u16, "SetEventScript",
+    @[nkObject, nkInt, nkString], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.objects.hasKey(id): return vmInt(0)
+      var o = ctx.objects[id]
+      let script = args[2].strVal.toLowerAscii
+      if script.len == 0:
+        o.eventScripts.del args[1].intVal
+      else:
+        o.eventScripts[args[1].intVal] = script
+      ctx.objects[id] = o
+      if o.kind == okModule and args[1].intVal == 0:
+        w.setHeartbeat(id, script)
+      elif o.kind == okModule and args[1].intVal == 1:
+        ctx.objects[id].onUserDefined = script
+      vmInt(0))
 
 proc endCombat*(w: World, id: uint32) =
   let ctx = w.host.ctx

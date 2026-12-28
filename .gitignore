@@ -16,3 +16,5 @@ __pycache__/
 
 # scheduled session state
 Saved/
+tests/bridge_tests
+tests/save_tests

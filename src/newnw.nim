@@ -1,15 +1,15 @@
 ## newnw CLI entry point.
 
-import std/[os, strutils]
+import std/[options, os, strutils]
 
 import newnw/layers
 import newnw/resman_cmd
 import newnw/[contentdb, importer, dbcli]
 import newnw/[oracle, runner]
-import newnw/fixture
+import newnw/[fixture, world, save]
 
 const AppName = "newnw"
-const AppVersion = "0.16.0"
+const AppVersion = "0.17.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -40,6 +40,7 @@ Usage:
   newnw fixture run --assertions <json> [--root data/base] [--hak-dir <dir>]
                     [--module <path>] [--entry <script>] [--two-da-db <path>]
                     [--oracle-log <path>] [--rounds N] [--jsonl]
+  newnw bic import <file.bic> [--out <save.json>]
 """
 
 proc usage() =
@@ -404,6 +405,41 @@ proc runFixtureCmd(args: seq[string]): int =
     stderr.writeLine("newnw: ", e.msg)
     result = 1
 
+proc runBic(args: seq[string]): int =
+  if args.len == 0 or args[0] != "import":
+    stderr.writeLine("usage: newnw bic import <file.bic> [--out <save.json>]")
+    return 2
+  var path = ""
+  var outPath = ""
+  var i = 1
+  while i < args.len:
+    case args[i]
+    of "--out":
+      inc i
+      if i < args.len: outPath = args[i]
+      else: return 2
+    else:
+      if path.len == 0: path = args[i]
+      else:
+        stderr.writeLine("unknown argument: " & args[i])
+        return 2
+    inc i
+  if path.len == 0 or not fileExists(path):
+    stderr.writeLine("bic not found: " & path)
+    return 1
+  let w = newWorld(proc (name: string): Option[string] = none(string))
+  let id = importBic(w, readFile(path))
+  if id == 0:
+    stderr.writeLine("newnw: not a readable BIC GFF: " & path)
+    return 1
+  let doc = saveWorld(w)
+  if outPath.len > 0:
+    writeFile(outPath, doc)
+    echo "imported BIC as object 0x", toHex(id), " -> ", outPath
+  else:
+    echo doc
+  result = 0
+
 proc main(): int =
   let args = commandLineParams()
   if args.len == 0 or args[0] in ["-h", "--help"]:
@@ -430,6 +466,8 @@ proc main(): int =
     return runVerify(args[1 .. ^1])
   if args[0] == "fixture":
     return runFixtureCmd(args[1 .. ^1])
+  if args[0] == "bic":
+    return runBic(args[1 .. ^1])
   stderr.writeLine("unknown command; try --help")
   return 2
 

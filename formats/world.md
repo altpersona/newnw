@@ -68,3 +68,54 @@ stops at that timestamp.
 settings, the `Mod_Area_list` (each area's `.are` supplies tag and name),
 and module `VarTable` int/string locals. A module name that is only a TLK
 strref keeps the existing name until a talk table is loaded.
+
+## M2.6 script bridge
+
+### Locals
+
+Object locals live in `EngineCtx.locals[objectId]` keyed by variable name;
+valid object handles are required for get/set/delete (invalid handles are
+no-ops / neutral defaults). Types: int, float, string, object, location.
+JSON locals read/write opaque JSON text through the string slot; a missing
+JSON local reads as `"null"`.
+
+| ID | Native |
+|---:|---|
+| 51-54 / 55-58 | `GetLocalInt/Float/String/Object` / `SetLocalInt/Float/String/Object` |
+| 152/153 | `SetLocalLocation` / `GetLocalLocation` |
+| 265-269 | `DeleteLocalInt/Float/String/Object/Location` |
+| 997/998/999 | `GetLocalJson` / `SetLocalJson` / `DeleteLocalJson` |
+
+### Locations and positions
+
+A location is a handle into `EngineCtx.locations` (`areaId`, `x`, `y`, `z`,
+`facing`); handle 0 is the empty location. Objects carry `posX/posY/posZ/
+facing` (default 0 — full space/movement lands in M2.7). Natives: `GetLocation`
+(213), `Location` (215, vector + area + facing), `GetPosition` (27),
+`GetFacing` (28), `GetPositionFromLocation` (223), `GetAreaFromLocation`
+(224), `GetFacingFromLocation` (225), `GetDistanceBetween` (151),
+`GetDistanceBetweenLocations` (298), `GetDistanceToObject` (41).
+
+### Events
+
+- `EventUserDefined(n)` (132) returns the opaque event cookie `n`;
+  `SignalEvent(obj, ev)` (131) dispatches `obj`'s `onUserDefined` script with
+  `GetUserDefinedEventNumber()` (247) = `n` and event kind `evUserDefined`.
+- `GetCurrentlyRunningEvent(obj)` (938) returns the internal `EventKind`
+  ordinal when `obj` is the running event's `OBJECT_SELF`, else 0.
+- `GetEventScript(obj, slot)` (885) / `SetEventScript(obj, slot, script)`
+  (886) read/write a per-object opaque slot table (`WorldObject.eventScripts`,
+  script resrefs normalized to lowercase; empty string removes the slot).
+  On the module, slot 0 mirrors the heartbeat and slot 1 mirrors the
+  OnUserDefined script.
+- Existing event plumbing: module load/heartbeat, combat hooks
+  (`onAttacked`/`onDamaged`/`onDeath`), area residency helpers.
+
+### Campaign variables and save/load
+
+Campaign variables are SQLite-backed (`campaign.nim`, lazy in-memory store
+on `World.campaign` or a file via `newWorld(..., campaignPath = path)`) and
+native IDs 589-601/1002-1003 map to the schema. The full save document, BIC
+import mapping, and persistence boundaries are specified in
+`formats/save.md` (`save.nim`: `saveWorld` / `loadWorld` / `importBic`;
+`tests/save_tests.nim`, `tests/bridge_tests.nim`).
