@@ -6,9 +6,10 @@ import newnw/layers
 import newnw/resman_cmd
 import newnw/[contentdb, importer, dbcli]
 import newnw/[oracle, runner]
+import newnw/fixture
 
 const AppName = "newnw"
-const AppVersion = "0.10.0"
+const AppVersion = "0.11.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -36,6 +37,9 @@ Usage:
                   [--area-name N] [--area-tag T]
   newnw verify --ncs <file.ncs> --oracle-log <path> [--annotations <path>]
                [--module-name N] [--module-tag T] [--area-name N] [--area-tag T]
+  newnw fixture run --assertions <json> [--root data/base] [--hak-dir <dir>]
+                    [--module <path>] [--entry <script>] [--two-da-db <path>]
+                    [--oracle-log <path>] [--jsonl]
 """
 
 proc usage() =
@@ -284,6 +288,117 @@ proc runVerify(args: seq[string]): int =
     stderr.writeLine("newnw: ", e.msg)
     return 1
 
+proc runFixtureCmd(args: seq[string]): int =
+  if args.len == 0 or args[0] != "run":
+    stderr.writeLine("usage: newnw fixture run --assertions <json> ...")
+    return 2
+  var assertionsPath = ""
+  var root = "data/base"
+  var hakDir = defaultHakDir()
+  var moduleOverride = ""
+  var entryOverride = ""
+  var twoDaDb = "data/db/prc8.sqlite"
+  var oracleLog = ""
+  var jsonl = false
+  var i = 1
+  while i < args.len:
+    case args[i]
+    of "--assertions":
+      inc i
+      if i < args.len: assertionsPath = args[i]
+      else: return 2
+    of "--root":
+      inc i
+      if i < args.len: root = args[i]
+      else: return 2
+    of "--hak-dir":
+      inc i
+      if i < args.len: hakDir = args[i]
+      else: return 2
+    of "--module":
+      inc i
+      if i < args.len: moduleOverride = args[i]
+      else: return 2
+    of "--entry":
+      inc i
+      if i < args.len: entryOverride = args[i]
+      else: return 2
+    of "--two-da-db":
+      inc i
+      if i < args.len: twoDaDb = args[i]
+      else: return 2
+    of "--oracle-log":
+      inc i
+      if i < args.len: oracleLog = args[i]
+      else: return 2
+    of "--jsonl": jsonl = true
+    else:
+      stderr.writeLine("unknown option: " & args[i])
+      return 2
+    inc i
+  if assertionsPath.len == 0:
+    stderr.writeLine("--assertions is required")
+    return 2
+  if not fileExists(assertionsPath):
+    stderr.writeLine("assertions not found: " & assertionsPath)
+    return 1
+  if not dirExists(root):
+    stderr.writeLine("root not found: " & root)
+    return 1
+  var assertions: FixtureAssertions
+  try:
+    assertions = loadAssertions(assertionsPath)
+  except CatchableError as e:
+    stderr.writeLine("newnw: ", e.msg)
+    return 1
+  let moduleFile = if moduleOverride.len > 0: moduleOverride
+                   else: assertions.moduleFile
+  let entry = if entryOverride.len > 0: entryOverride
+              else: assertions.entryScript
+  if not fileExists(moduleFile):
+    stderr.writeLine("module not found: " & moduleFile)
+    return 1
+  let haks = prc8HakPaths(hakDir)
+  var missing: seq[string] = @[]
+  for h in haks:
+    if not fileExists(h): missing.add h
+  if missing.len > 0:
+    stderr.writeLine("missing PRC8 haks: " & missing.join(", "))
+    return 1
+  try:
+    let run = runModuleFixture(root, haks, moduleFile, entry,
+                               "PRC8 Tester", twoDaDb)
+    if jsonl:
+      stdout.write(eventsJsonl(run.events))
+    else:
+      for e in run.events: echo e
+    if run.errors.len > 0:
+      stderr.writeLine("fixture: stopped_at=", run.stoppedAt,
+                       " errors=", run.errors.len)
+      for e in run.errors:
+        if e.len > 0: stderr.writeLine("  ", e)
+    if oracleLog.len > 0:
+      if not fileExists(oracleLog):
+        stderr.writeLine("oracle log not found: " & oracleLog)
+        return 1
+      let oEv = filterCovered(normalizeOracleLog(readFile(oracleLog)),
+                              assertions.coveredEvents)
+      let nEv = filterCovered(normalizeEvents(run.events),
+                              assertions.coveredEvents)
+      echo "covered_events: oracle=", oEv.len, " newnw=", nEv.len
+      let d = diffEvents(oEv, nEv)
+      if d.clean:
+        echo "status: clean"
+        return 0
+      else:
+        echo "status: DIFF"
+        stdout.write(d.report)
+        return 1
+    result = 0
+  except CatchableError as e:
+    stderr.writeLine("newnw: ", e.msg)
+    result = 1
+
 proc main(): int =
   let args = commandLineParams()
   if args.len == 0 or args[0] in ["-h", "--help"]:
@@ -308,6 +423,8 @@ proc main(): int =
     return runScript(args[1 .. ^1])
   if args[0] == "verify":
     return runVerify(args[1 .. ^1])
+  if args[0] == "fixture":
+    return runFixtureCmd(args[1 .. ^1])
   stderr.writeLine("unknown command; try --help")
   return 2
 

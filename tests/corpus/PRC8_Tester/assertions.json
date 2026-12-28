@@ -1,0 +1,9 @@
+{
+  "fixture": "PRC8_Tester",
+  "module_file": "../prc/PRC8/nwn/nwnprc/trunk/CompiledResources/PRC8_Tester.mod",
+  "entry_script": "hif_onmoduleload",
+  "covered_events": [
+    "PersonalSwitch Running"
+  ],
+  "notes": "Entry hif_onmoduleload from module.ifo Mod_OnModLoad calls ExecuteScript(prc_onmodload); the real PRC8 script's first WriteTimestampedLogEntry line is PersonalSwitch Running, also present in the nwnxee oracle smoke log (2026-12-26)."
+}

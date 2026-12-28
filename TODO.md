@@ -22,25 +22,20 @@ Execution plan: ACTION_PLAN.md.
   P0.4 asset census (`reports/asset-census.md`); P0.5 oracle spec + pinned
   image + smoke prototype (`formats/oracle-log.md`, `tools/oracle/`).
 
-## Next build items (M0 complete; M1 + P0.6 next)
-M0 is done (6/6): content pipeline, DB schema/importers, CLI/query surface,
-corpus prep/import, feature audit (2026-12-27; `reports/import-report.md`,
-`reports/m0-gate-prc8.md`).
+## Next build items (M1 complete; M2 + P0.6 next)
+M1 is done (5/5): NCS loader/VM, native surface v1 + miner, oracle harness,
+fixture assertions (OnModuleLoad chain covered event clean).
 
-1. **P0.6 legacy protocol spike** (fixed session budget, parallel):
-   handshake/login/enter/move/chat/dialog against local stock nwserver;
-   query legacy listing; go/no-go for M3.5.
-2. **Full EE data set** for V0 audio/VFX: local GOG archive is inconsistent
-   (key/bif mismatch); get/refresh a consistent EE data tree (Steam
-   8193.37.17 or repaired GOG) — P0.4 finding, blocks V0 only.
-3. **M1 NCS executor + oracle**: M1.1–M1.4 done (loader/decode, VM core,
-   native surface v1 + miner, oracle harness + `newnw verify`). Next:
-   **M1.5 fixture assertions** — extract fixture scripts from
-   `PRC8_Tester.mod`, run its OnModuleLoad chain incl. one real PRC8 script,
-   build assertion events + oracle run, clean diff on covered events.
-4. **M1 priorities from feature audit**: 2DA lookup natives (Get2DAString in
-   63 projects), NWNX_* call handling (55 projects), EE builtins (NUI 50
-   projects, GetObjectUUID, JsonParse, VisualTransform).
+1. **P0.6 legacy protocol spike** (fixed session budget, parallel).
+2. **Full EE data set** for V0 audio/VFX (P0.4 finding, blocks V0 only).
+3. **M2 d20 sim core**: M2.1 world/time (objects, areas, clock/rounds,
+   heartbeat, events), then characters/classes (PRC8 native), combat,
+   effects, items/inventory, script bridge/save+BIC, space/pathfinding
+   (WOK/PWK/DWK), interaction (DLG, merchants, rest/death, henchmen),
+   oracle stat comparison.
+4. **Grow natives on demand** from `reports/builtin-frequency.csv` and
+   fixture chain stops (next: DelayCommand #7, 2DA string lookups #710 wired
+   to content DB, events/module scripts).
 5. **Corpus issues to revisit**: 4 projects fail pack (missing Mod_StartArea:
    Alangara, Ancordia, AOC, BeyondTheCage), 2 nasher projects lack src
    (LordsOfDarkness, Shadohaunt), 26 source_only dirs.

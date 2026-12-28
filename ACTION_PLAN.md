@@ -56,7 +56,7 @@ Scored at session close. A phase is complete when its gate check passes.
 |---|---:|---:|---|
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
-| M1 — NCS VM + oracle | 5 | 4 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
+| M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 0 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
@@ -119,6 +119,12 @@ Session log:
   LCS diff, `runner.nim`, CLI `script run` + `verify`; clean/mismatch/
   annotation verified on synthetic logs and real oracle smoke log; 37/37
   tests; `formats/oracle-log.md` updated. **Progress 15/39 WPs.**)
+- 2026-12-28 S2e — M1.5 (fixture assertions: `host.nim`, `fixture.nim`,
+  CLI `fixture run`, `tests/corpus/PRC8_Tester/assertions.json`; OnModuleLoad
+  chain `hif_onmoduleload → ExecuteScript(prc_onmodload)` emits
+  `PersonalSwitch Running`; oracle covered diff 1=1 clean exit 0; next
+  missing native DelayCommand #7; 38/38 tests). **M1 complete (5/5);
+  progress 16/39 WPs (~41%).**
 
 ## 2. Proposed source layout
 

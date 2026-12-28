@@ -68,7 +68,7 @@ proc addObject*(ctx: EngineCtx, kind: ObjKind, tag = "", name = "",
   if ctx.events.selfId == 0: ctx.events.selfId = id
   result = id
 
-proc resolveObj(ctx: EngineCtx, raw: uint32): uint32 =
+proc resolveObj*(ctx: EngineCtx, raw: uint32): uint32 =
   if raw == ObjSelfRaw: return ctx.events.selfId
   if raw in [ObjInvalidRaw, ObjInvalidRaw2, ObjInvalidRaw3]: return 0
   raw

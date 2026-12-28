@@ -81,6 +81,11 @@ proc filterAnnotated*(events: seq[string], side: string,
       if e.contains(a.contains): drop = true; break
     if not drop: result.add e
 
+proc filterCovered*(events: seq[string], covered: seq[string]): seq[string] =
+  ## Keeps events that match an entry in `covered` (exact match).
+  for e in events:
+    if e in covered: result.add e
+
 proc diffEvents*(oracle, newnw: seq[string]): tuple[clean: bool, report: string] =
   ## Line diff (LCS) between normalized event streams.
   let n = oracle.len

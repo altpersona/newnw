@@ -62,6 +62,28 @@ the same lines a second time / with shell noise and are ignored.
   file (`tests/corpus/<fixture>/annotations.jsonl`, format defined with M1
   harness: expected side, seq/regex, reason).
 
+## Fixture assertions (M1.5)
+
+- `tests/corpus/PRC8_Tester/assertions.json`: `fixture` (name),
+  `module_file`, `entry_script` (`hif_onmoduleload`), `covered_events`
+  (exact event strings), `notes`.
+- Run: `newnw fixture run --assertions tests/corpus/PRC8_Tester/assertions.json
+  [--root data/base] [--hak-dir <dir>] [--module <path>] [--entry <script>]
+  [--two-da-db data/db/prc8.sqlite] [--oracle-log <path>] [--jsonl]`.
+- Execution: `ScriptHost` resolves `ExecuteScript` resrefs through the layer
+  stack (base + PRC8 haks + module), supplies logging natives
+  (WriteTimestampedLogEntry/PrintString → ctx.logs), 2DA lookups from the
+  content DB, no-ops for SendMessageToPC/FloatingTextStringOnCreature, and
+  stops gracefully at unimplemented natives (errors/stoppedAt recorded).
+- Covered-event diff: both sides are normalized and filtered to
+  `covered_events` before `diffEvents`.
+- Verified 2026-12-28: chain `hif_onmoduleload → ExecuteScript("prc_onmodload")
+  → WriteTimestampedLogEntry("PersonalSwitch Running")` emits the covered
+  event; with the nwnxee smoke log: `covered_events: oracle=1 newnw=1`,
+  `status: clean`, exit 0. Next stop (on demand): DelayCommand #7.
+- Coverage grows with natives (miner CSV) and new assertion entries; do not
+  add events to `covered_events` until the newnw side can emit them.
+
 ## Harness (M1.4)
 
 - Newnw side: `newnw script run <file.ncs> [--jsonl] [--module-name N]

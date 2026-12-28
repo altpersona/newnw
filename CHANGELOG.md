@@ -1,5 +1,22 @@
 # CHANGELOG — newnw
 
+## 0.11.0 — 2026-12-28
+- M1.5 fixture assertions: `src/newnw/host.nim` (ScriptHost with resource
+  `ExecuteScript`, logging native WriteTimestampedLogEntry=560, no-ops for
+  SendMessageToPC/FloatingTextStringOnCreature, 2DA lookup hook via content
+  DB, graceful stop at unimplemented natives), `src/newnw/fixture.nim`
+  (assertions loader, PRC8 hak path helper, script resolver, fixture run),
+  `tests/corpus/PRC8_Tester/assertions.json` (entry `hif_onmoduleload`,
+  covered event `PersonalSwitch Running`).
+- CLI: `newnw fixture run --assertions <json> [--root] [--hak-dir]
+  [--module] [--entry] [--two-da-db] [--oracle-log] [--jsonl]`; filters both
+  sides to covered_events and diff status clean/DIFF.
+- Verified: OnModuleLoad chain `hif_onmoduleload -> ExecuteScript(prc_onmodload)
+  -> WriteTimestampedLogEntry` produces `PersonalSwitch Running`; oracle
+  smoke log covered diff clean (oracle=1 newnw=1, exit 0); stops next at
+  DelayCommand (#7) — next native on demand. Tests (`tests/fixture_tests.nim`)
+  env-gated; 38/38 total. M1 complete (5/5).
+
 ## 0.10.0 — 2026-12-27
 - M1.4 oracle harness: `src/newnw/oracle.nim` (NWNX redirector log
   normalization mirroring normalize.py, JSONL annotations
