@@ -57,7 +57,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
-| M2 — d20 sim | 9 | 2 | scripted combat; dual-run stats; PRC8 1→20 |
+| M2 — d20 sim | 9 | 3 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
@@ -152,6 +152,23 @@ Session log:
   optional `Rules`, fixture runner builds rules from its stack);
   `formats/characters.md`; `tests/rules_tests.nim`; 70/70 tests.
   **Progress 18/39 WPs (~46%).** Next: M2.3 combat.
+- 2026-12-28 S2h (ocgo, segment #4) — M2.3 combat core: `combat.nim`
+  (deterministic SplitMix64 RNG + dice, BAB/ability/size attack bonus, AC
+  with capped DEX and components, `resolveAttack` natural 1/20 + crit
+  range/confirm/multiplier + iterative attacks, saving throws with immunity
+  return 2, skill checks, `applyDamage` immunity%/resistance/DR(magical
+  bypass via weapon power), death/heal, `weaponFromBaseItem` from
+  baseitems.2da); `CombatState`/weapon/AC types + combat script slots in
+  `natives.nim`; `World` owns deterministic RNG, runs combat turns in the
+  event loop (delayed -> actions -> combat -> heartbeats) with initiative
+  order, retaliation, OnAttacked/OnDamaged/OnDeath scripts, `startCombat`/
+  `endCombat`; combat natives wired (`Random`, `d2`..`d100`,
+  `ActionAttack`, saves, `GetAC`, `GetIsImmune`, targets, combat flags,
+  damage totals, `GetLastKiller`/`GetLastDamager`, `GetIsWeaponEffective`,
+  `GetChallengeRating`, `GetCurrentAction`, `GetIsSkillSuccessful`,
+  `SetBaseAttackBonus`, `SetIsDestroyable`); HP/death/BAB character natives
+  consult combat state. `formats/combat.md`; `tests/combat_tests.nim`;
+  81/81 tests. **Progress 19/39 WPs (~49%).** Next: M2.4 effects system.
 
 ## 2. Proposed source layout
 

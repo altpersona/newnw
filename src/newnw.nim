@@ -9,7 +9,7 @@ import newnw/[oracle, runner]
 import newnw/fixture
 
 const AppName = "newnw"
-const AppVersion = "0.13.0"
+const AppVersion = "0.14.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)

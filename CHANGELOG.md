@@ -1,5 +1,28 @@
 # CHANGELOG — newnw
 
+## 0.14.0 — 2026-12-28
+- M2.3 combat core: `src/newnw/combat.nim` adds deterministic SplitMix64 RNG
+  (`Random`, `d2`..`d100`), BAB/STR-or-DEX/size attack bonus, AC with armor/
+  shield/natural/deflection/dodge/misc + capped DEX, attack resolution
+  (natural 1/20, crit range/confirmation/multiplier), iterative attacks by
+  BAB, saving throws (natural 1/20, immunity returns 2), skill checks,
+  damage mitigation (percent immunity, per-type resistance, physical DR
+  bypassed by weapon power), death/heal bookkeeping and `baseitems.2da`
+  weapon profiles. `CombatState`/weapon/AC/effect-hook types and combat
+  event script slots (`onAttacked/onDamaged/onDeath`) live in `natives.nim`;
+  `World` owns the deterministic RNG and runs combat turns in the event loop
+  (delayed -> actions -> combat -> heartbeats), with initiative order,
+  target death ending combat, retaliation and event scripts; `startCombat`/
+  `endCombat` exposed.
+- Combat natives: `Random`, `d2`..`d100`, `ActionAttack`,
+  `FortitudeSave`/`ReflexSave`/`WillSave`, `GetAC`, `GetIsImmune`,
+  `GetAttackTarget`, `GetIsInCombat`, `GetAttemptedAttackTarget`,
+  `GetDamageDealtByType`, `GetTotalDamageDealt`, `GetLastDamager`,
+  `GetLastKiller`, `GetIsWeaponEffective`, `GetWeaponRanged` (0 stub),
+  `GetChallengeRating`, `GetCurrentAction`, `GetIsSkillSuccessful`,
+  `SetBaseAttackBonus`, `SetIsDestroyable`; HP/death/BAB natives now consult
+  combat state. `formats/combat.md`; `tests/combat_tests.nim`; 81/81 tests.
+
 ## 0.13.0 — 2026-12-28
 - M2.2 characters/classes: `src/newnw/rules.nim` loads races, classes,
   skills, feats and spells from 2DA sheets through the live resman stack

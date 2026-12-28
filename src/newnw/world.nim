@@ -7,7 +7,7 @@
 import std/[algorithm, math, options, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
-import newnw/[nwvm, natives, host, rules]
+import newnw/[nwvm, natives, host, rules, combat]
 
 type
   ResourceResolver* = proc (resref, ext: string): Option[string]
@@ -41,6 +41,7 @@ type
     burstAt*: int64              # sim timestamp the budget belongs to (-1 = none)
     burstLeft*: int              # runs left at burstAt
     haltedAt*: int64             # sim ms of the last pass's burst halt (-1 = none)
+    rng*: Rng                    # deterministic combat dice stream
 
 proc `$`*(t: CalendarTime): string =
   $t.year & "/" & $t.month & "/" & $t.day & " " & $t.hour & ":" &
@@ -131,6 +132,8 @@ proc isDusk*(c: GameClock): bool = parts(c).hour == c.duskHour
 # ---- event loop ----
 
 proc installWorldNatives*(w: World)
+proc installCombatNatives*(w: World)
+proc combatTurn(w: World, id: uint32)
 
 proc newWorld*(resolver: proc (name: string): Option[string],
                moduleTag = "module", moduleName = "Module",
@@ -141,11 +144,13 @@ proc newWorld*(resolver: proc (name: string): Option[string],
   let w = World(host: newScriptHost(resolver, moduleName, moduleTag,
                                     withPlaceholderArea = false),
                 clock: newGameClock(), nextHbMs: high(int64),
-                maxBurst: 10_000, burstAt: -1, haltedAt: -1, rules: rules)
+                maxBurst: 10_000, burstAt: -1, haltedAt: -1, rules: rules,
+                rng: Rng(state: DefaultCombatSeed))
   w.host.ctx.now = proc (): int64 = w.simMs
   w.host.vm.clock = proc (): int64 = w.simMs
   w.installWorldNatives()
   if rules != nil: installCharacterNatives(w.host.vm, w.host.ctx, rules)
+  w.installCombatNatives()
   result = w
 
 proc dispatch*(w: World, ev: EventArgs, run: proc ()) =
@@ -219,6 +224,18 @@ proc pass(w: World) =
     ctx.objects[id].queue = @[]
     for a in pending:
       if spend(): w.runAction(id, a)
+  var dueCombat: seq[uint32] = @[]
+  for id, st in ctx.combat:
+    if st.inCombat and st.nextAttackMs <= w.simMs and ctx.objects.hasKey(id):
+      dueCombat.add id
+  if dueCombat.len > 1:
+    dueCombat.sort(proc (a, b: uint32): int =
+      let ia = ctx.combat[a].initiative
+      let ib = ctx.combat[b].initiative
+      if ia != ib: cmp(ib, ia) else: cmp(a, b))
+  for id in dueCombat:
+    if not ctx.combat.hasKey(id) or not ctx.combat[id].inCombat: continue
+    if spend(): w.combatTurn(id)
   var nextHb = high(int64)
   var i = 0
   while i < w.hbIds.len:
@@ -248,6 +265,8 @@ proc advance*(w: World, deltaMs: int64) =
     var t = target
     for e in w.delayed:
       if e.dueMs < t: t = e.dueMs     # earliest scheduled event
+    for id, st in w.host.ctx.combat:
+      if st.inCombat and st.nextAttackMs < t: t = st.nextAttackMs
     if w.nextHbMs < t: t = w.nextHbMs
     if t > w.simMs:
       w.simMs = t
@@ -257,6 +276,8 @@ proc advance*(w: World, deltaMs: int64) =
     var pending = false
     for e in w.delayed:
       if e.dueMs <= w.simMs: pending = true
+    for id, st in w.host.ctx.combat:
+      if st.inCombat and st.nextAttackMs <= w.simMs: pending = true
     if t >= target and not pending: break
   if w.simMs < target:
     w.simMs = target
@@ -391,3 +412,287 @@ proc loadModule*(w: World, getResource: ResourceResolver): bool =
     else: discard
   w.setHeartbeat(modId, m.onHeartbeat)
   result = true
+
+# ---- combat (M2.3) ----
+
+proc runHookFrom*(w: World, objId: uint32, script: string, kind: EventKind,
+                  otherId: uint32) =
+  ## Runs an object script with `otherId` as the event's other object (e.g.
+  ## attacker/damager/killer for combat events).
+  let ctx = w.host.ctx
+  if script.len == 0 or not ctx.objects.hasKey(objId): return
+  w.dispatch(EventArgs(kind: kind, selfId: objId, otherId: otherId),
+             proc () = discard w.host.runNamed(script))
+
+proc endCombat*(w: World, id: uint32) =
+  let ctx = w.host.ctx
+  if not ctx.combat.hasKey(id): return
+  var st = ctx.combat[id]
+  st.inCombat = false
+  st.attackTarget = 0
+  st.attemptedTarget = 0
+  ctx.combat[id] = st
+
+proc startCombat*(w: World, attackerId, targetId: uint32) =
+  ## Puts `attackerId` into combat against `targetId`; initiative is rolled
+  ## on the first entry and its attacks land on round boundaries.
+  let ctx = w.host.ctx
+  if attackerId == targetId: return
+  if not ctx.isCreature(attackerId) or not ctx.isCreature(targetId): return
+  if creatureDead(ctx, attackerId) or creatureDead(ctx, targetId): return
+  var st = ctx.stateOf(attackerId)
+  let was = st.inCombat
+  let changed = not was or st.attackTarget != targetId
+  st.inCombat = true
+  st.attackTarget = targetId
+  st.attemptedTarget = targetId
+  let boundary = (w.simMs div RoundMs + 1) * RoundMs
+  if not was:
+    st.initiative = w.rng.initiativeRoll(ctx, attackerId)
+    st.nextAttackMs = boundary
+  elif changed or st.nextAttackMs <= w.simMs:
+    st.nextAttackMs = boundary
+  ctx.combat[attackerId] = st
+
+proc performAttack(w: World, attackerId, targetId: uint32) =
+  let ctx = w.host.ctx
+  let weapon = ctx.effectiveWeapon(attackerId)
+  var dmgBonus = ctx.stateOf(attackerId).damageBonus
+  if ctx.chars.hasKey(attackerId):
+    let ch = ctx.chars[attackerId]
+    let abil = if weapon.ranged: int32(abDex.ord) else: int32(abStr.ord)
+    dmgBonus += abilityModifier(ch.abilityScore(abil))
+  let ab = ctx.attackBonus(w.rules, attackerId)
+  let ac = ctx.armorClass(w.rules, targetId)
+  let roll = resolveAttack(w.rng, ab, ac, weapon, dmgBonus)
+  block:
+    var atk = ctx.stateOf(attackerId)
+    atk.attemptedTarget = targetId
+    ctx.combat[attackerId] = atk
+  if not ctx.objects.hasKey(targetId): return
+  w.runHookFrom(targetId, ctx.objects[targetId].onAttacked, evAttacked,
+                attackerId)
+  var killed = false
+  if roll.hit:
+    block:
+      var tst = ctx.stateOf(targetId)
+      tst.lastAttacker = attackerId
+      tst.lastDamager = attackerId
+      ctx.combat[targetId] = tst
+    let res = ctx.applyDamage(targetId, roll.damage, roll.damageType,
+                              weapon.enhancement)
+    killed = res.killed
+    if res.applied > 0 and ctx.objects.hasKey(targetId):
+      w.runHookFrom(targetId, ctx.objects[targetId].onDamaged, evDamaged,
+                    attackerId)
+    if killed and ctx.objects.hasKey(targetId):
+      w.runHookFrom(targetId, ctx.objects[targetId].onDeath, evCreatureDeath,
+                    attackerId)
+      w.endCombat(targetId)
+      var others: seq[uint32] = @[]
+      for id, st in ctx.combat:
+        if st.attackTarget == targetId: others.add id
+      for id in others: w.endCombat(id)
+  if not killed and ctx.isCreature(targetId) and not creatureDead(ctx, targetId):
+    if not ctx.stateOf(targetId).inCombat:
+      w.startCombat(targetId, attackerId)
+
+proc combatTurn(w: World, id: uint32) =
+  ## One combatant's round: an attack sequence based on BAB, then the next
+  ## turn a round later. Dead or missing targets end combat.
+  let ctx = w.host.ctx
+  if not ctx.combat.hasKey(id): return
+  var st = ctx.combat[id]
+  if not st.inCombat: return
+  let target = st.attackTarget
+  if target == 0 or not ctx.isCreature(target) or creatureDead(ctx, target):
+    w.endCombat(id)
+    return
+  if creatureDead(ctx, id):
+    w.endCombat(id)
+    return
+  let bab = baseBab(ctx, w.rules, id)
+  for i in 0 ..< attackCount(bab):
+    if creatureDead(ctx, id) or creatureDead(ctx, target): break
+    w.performAttack(id, target)
+  if not ctx.combat.hasKey(id): return
+  st = ctx.combat[id]
+  if st.inCombat:
+    if creatureDead(ctx, id) or st.attackTarget == 0 or
+       not ctx.isCreature(st.attackTarget) or
+       creatureDead(ctx, st.attackTarget):
+      w.endCombat(id)
+    else:
+      st.nextAttackMs = w.simMs + RoundMs
+      ctx.combat[id] = st
+
+proc installCombatNatives*(w: World) =
+  ## Combat natives (M2.3): dice/RNG, attacks, saves, AC, immunity, death
+  ## and damage bookkeeping. IDs/arg counts from nwscript.nss (8193.37-17).
+  let vm = w.host.vm
+  let ctx = w.host.ctx
+
+  vm.defineNative(0'u16, "Random", @[nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmInt(w.rng.randomInt(args[0].intVal)))
+
+  proc addDie(id: uint16, name: string, sides: int32) =
+    vm.defineNative(id, name, @[nkInt], nrInt,
+      proc (vm: Vm, args: seq[VmValue]): VmValue =
+        vmInt(w.rng.rollDice(args[0].intVal, sides)))
+  addDie(95'u16, "d2", 2)
+  addDie(96'u16, "d3", 3)
+  addDie(97'u16, "d4", 4)
+  addDie(98'u16, "d6", 6)
+  addDie(99'u16, "d8", 8)
+  addDie(100'u16, "d10", 10)
+  addDie(101'u16, "d12", 12)
+  addDie(102'u16, "d20", 20)
+  addDie(103'u16, "d100", 100)
+
+  vm.defineNative(37'u16, "ActionAttack", @[nkObject, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let selfId = resolveObj(ctx, ObjSelfRaw)
+      let target = resolveObj(ctx, args[0].objVal)
+      w.startCombat(selfId, target)
+      vmInt(0))
+
+  proc addSave(id: uint16, name: string, kind: SavingThrowKind) =
+    vm.defineNative(id, name, @[nkObject, nkInt, nkInt, nkObject], nrInt,
+      proc (vm: Vm, args: seq[VmValue]): VmValue =
+        let target = resolveObj(ctx, args[0].objVal)
+        vmInt(savingThrowNative(w.rng, ctx, w.rules, target, kind,
+                                args[1].intVal, args[2].intVal)))
+  addSave(108'u16, "FortitudeSave", stFort)
+  addSave(109'u16, "ReflexSave", stReflex)
+  addSave(110'u16, "WillSave", stWill)
+
+  vm.defineNative(116'u16, "GetAC", @[nkObject, nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.objects.hasKey(id): return vmInt(-1)
+      let kind = ctx.objects[id].kind
+      if kind == okCreature: return vmInt(armorClass(ctx, w.rules, id))
+      if kind in [okItem, okDoor, okPlaceable]: return vmInt(0)
+      vmInt(-1))
+
+  vm.defineNative(274'u16, "GetIsImmune", @[nkObject, nkInt, nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(id): return vmInt(0)
+      let t = int(args[1].intVal)
+      if t <= 0 or t >= 64: return vmInt(0)
+      let st = ctx.stateOf(id)
+      vmInt(if (st.immunityMask and (1'u64 shl t)) != 0: 1 else: 0))
+
+  vm.defineNative(316'u16, "GetAttackTarget", @[nkObject], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(id): return vmObject(ObjInvalidRaw2)
+      let st = ctx.stateOf(id)
+      if not st.inCombat or not ctx.isCreature(st.attackTarget):
+        return vmObject(ObjInvalidRaw2)
+      vmObject(st.attackTarget))
+
+  vm.defineNative(320'u16, "GetIsInCombat", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(id): return vmInt(0)
+      let st = ctx.stateOf(id)
+      vmInt(if st.inCombat and not creatureDead(ctx, id): 1 else: 0))
+
+  vm.defineNative(361'u16, "GetAttemptedAttackTarget", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, ObjSelfRaw)
+      if not ctx.isCreature(id): return vmObject(ObjInvalidRaw2)
+      let st = ctx.stateOf(id)
+      if not ctx.isCreature(st.attemptedTarget):
+        return vmObject(ObjInvalidRaw2)
+      vmObject(st.attemptedTarget))
+
+  vm.defineNative(344'u16, "GetDamageDealtByType", @[nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, ObjSelfRaw)
+      let st = ctx.stateOf(id)
+      vmInt(st.damageTaken.getOrDefault(args[0].intVal, 0)))
+
+  vm.defineNative(345'u16, "GetTotalDamageDealt", @[], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, ObjSelfRaw)
+      vmInt(ctx.stateOf(id).totalDamageTaken))
+
+  vm.defineNative(346'u16, "GetLastDamager", @[nkObject], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(id): return vmObject(ObjInvalidRaw2)
+      let last = ctx.stateOf(id).lastDamager
+      if ctx.isCreature(last): vmObject(last) else: vmObject(ObjInvalidRaw2))
+
+  vm.defineNative(437'u16, "GetLastKiller", @[], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let other = ctx.events.otherId
+      if ctx.isCreature(other): vmObject(other) else: vmObject(ObjInvalidRaw2))
+
+  vm.defineNative(422'u16, "GetIsWeaponEffective",
+    @[nkObject, nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let selfId = resolveObj(ctx, ObjSelfRaw)
+      let versus = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(selfId): return vmInt(0)
+      if not ctx.isCreature(versus): return vmInt(1)
+      let weapon = ctx.effectiveWeapon(selfId)
+      let tst = ctx.stateOf(versus)
+      if tst.damageReduction > 0 and weapon.enhancement < tst.damageReductionPower:
+        return vmInt(0)
+      if tst.damageImmunity.getOrDefault(weapon.damageType, 0) >= 100:
+        return vmInt(0)
+      vmInt(1))
+
+  vm.defineNative(511'u16, "GetWeaponRanged", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      # Items/equipment are M2.5; no concrete item can be ranged yet.
+      vmInt(0))
+
+  vm.defineNative(494'u16, "GetChallengeRating", @[nkObject], nrFloat,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(id) or not ctx.chars.hasKey(id):
+        return vmFloat(0.0'f32)
+      vmFloat(float32(ctx.chars[id].totalLevel)))
+
+  vm.defineNative(522'u16, "GetCurrentAction", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if ctx.isCreature(id) and ctx.stateOf(id).inCombat and
+         not creatureDead(ctx, id):
+        return vmInt(ActionAttackObject)
+      vmInt(ActionInvalid))
+
+  vm.defineNative(689'u16, "GetIsSkillSuccessful",
+    @[nkObject, nkInt, nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if not ctx.isCreature(id): return vmInt(0)
+      let total = skillTotal(ctx, w.rules, id, args[1].intVal)
+      vmInt(if skillCheck(w.rng, total, args[2].intVal): 1 else: 0))
+
+  vm.defineNative(755'u16, "SetBaseAttackBonus", @[nkInt, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[1].objVal)
+      if ctx.isCreature(id):
+        var st = ctx.stateOf(id)
+        st.babOverride = max(0'i32, args[0].intVal)
+        ctx.combat[id] = st
+      vmInt(0))
+
+  vm.defineNative(323'u16, "SetIsDestroyable",
+    @[nkInt, nkInt, nkInt, nkObject], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[3].objVal)
+      if ctx.objects.hasKey(id):
+        var st = ctx.stateOf(id)
+        st.destroyable = args[0].intVal != 0
+        st.raiseable = args[1].intVal != 0
+        st.selectableWhenDead = args[2].intVal != 0
+        ctx.combat[id] = st
+      vmInt(0))

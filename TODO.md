@@ -26,7 +26,7 @@ open decisions). Execution plan: ACTION_PLAN.md.
   clock/rounds/heartbeat, event loop; engine clock injected into VM; tests.
 - [x] **M2.2 Characters/classes**: abilities, races, classes as data (PRC8
   native, no caps), levels, skills/feats, spells/powers.
-- [ ] **M2.3 Combat**: initiative, AB/AC, saves/DC, damage, crits, death,
+- [x] **M2.3 Combat**: initiative, AB/AC, saves/DC, damage, crits, death,
   effects integration.
 - [ ] **M2.4 Effects system**: duration, stacking/priority/expiry, icons,
   persistence (fidelity linchpin for PRC8).

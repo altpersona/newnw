@@ -639,12 +639,18 @@ proc installCharacterNatives*(vm: Vm, ctx: EngineCtx, rules: Rules) =
   ## neutral defaults documented in formats/characters.md.
   vm.defineNative(49'u16, "GetCurrentHitPoints", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
       let c = charAt(ctx, args[0].objVal)
-      vmInt(if c.isSome: c.get().currentHp else: 0))
+      if c.isSome: return vmInt(c.get().currentHp)
+      if ctx.combat.hasKey(id): return vmInt(ctx.combat[id].hp)
+      vmInt(0))
   vm.defineNative(50'u16, "GetMaxHitPoints", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
       let c = charAt(ctx, args[0].objVal)
-      vmInt(if c.isSome: c.get().maxHp else: 0))
+      if c.isSome: return vmInt(c.get().maxHp)
+      if ctx.combat.hasKey(id): return vmInt(ctx.combat[id].maxHp)
+      vmInt(0))
   vm.defineNative(107'u16, "GetRacialType", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let c = charAt(ctx, args[0].objVal)
@@ -677,8 +683,11 @@ proc installCharacterNatives*(vm: Vm, ctx: EngineCtx, rules: Rules) =
       vmInt(c.get().abilityScore(ability, args[2].intVal != 0)))
   vm.defineNative(140'u16, "GetIsDead", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
       let c = charAt(ctx, args[0].objVal)
-      vmInt(if c.isSome and c.get().currentHp <= 0: 1 else: 0))
+      var dead = c.isSome and c.get().currentHp <= 0
+      if ctx.combat.hasKey(id) and ctx.combat[id].dead: dead = true
+      vmInt(if dead: 1 else: 0))
   vm.defineNative(166'u16, "GetHitDice", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let c = charAt(ctx, args[0].objVal)
@@ -767,6 +776,9 @@ proc installCharacterNatives*(vm: Vm, ctx: EngineCtx, rules: Rules) =
       vmInt(if c.isSome: rules.savingThrow(c.get(), stReflex) else: 0))
   vm.defineNative(699'u16, "GetBaseAttackBonus", @[nkObject], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if ctx.combat.hasKey(id) and ctx.combat[id].babOverride >= 0:
+        return vmInt(ctx.combat[id].babOverride)
       let c = charAt(ctx, args[0].objVal)
       vmInt(if c.isSome: rules.baseAttackBonus(c.get()) else: 0))
   vm.defineNative(937'u16, "SetCurrentHitPoints", @[nkObject, nkInt], nrVoid,
@@ -776,4 +788,15 @@ proc installCharacterNatives*(vm: Vm, ctx: EngineCtx, rules: Rules) =
         var c = ctx.chars[id]
         c.currentHp = min(max(0'i32, args[1].intVal), max(0'i32, c.maxHp))
         ctx.chars[id] = c
+        if ctx.combat.hasKey(id):
+          var st = ctx.combat[id]
+          st.dead = c.currentHp <= 0
+          ctx.combat[id] = st
+      else:
+        let rid = resolveObj(ctx, args[0].objVal)
+        if ctx.combat.hasKey(rid):
+          var st = ctx.combat[rid]
+          st.hp = clamp(args[1].intVal, 0, max(0'i32, st.maxHp))
+          st.dead = st.hp <= 0 and st.maxHp > 0
+          ctx.combat[rid] = st
       vmInt(0))

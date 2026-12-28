@@ -31,6 +31,9 @@ type
     isPC*: bool
     commandable*: bool       # action stack accepts AssignCommand
     onHeartbeat*: string     # script resref run once per round
+    onAttacked*: string      # creature script slots (combat events)
+    onDamaged*: string
+    onDeath*: string
     queue*: seq[VmValue]     # assigned actions, front first
     nextHeartbeatMs*: int64  # sim time of the next heartbeat
 
@@ -58,9 +61,56 @@ type
     feats*: seq[int32]
     sizeCategory*: int32     # CREATURE_SIZE_* from appearance.2da
 
+  Rng* = object
+    state*: uint64
+
+  WeaponProfile* = object
+    ## Weapon damage/crit profile (M2.3). diceCount == 0 means unarmed/none
+    ## and is replaced by the size-based unarmed profile.
+    diceCount*: int32
+    dieSides*: int32
+    flatDamage*: int32
+    damageType*: int32       # DAMAGE_TYPE_* value
+    critRange*: int32        # threat values: 1 = 20 only, 2 = 19-20
+    critMultiplier*: int32   # x2, x3, ...
+    attackBonus*: int32
+    enhancement*: int32      # weapon power (bypasses DR up to this)
+    ranged*: bool
+
+  AcModifiers* = object
+    armor*, shield*, natural*, deflection*, dodge*, misc*: int32
+    maxDex*: int32           # -1 = uncapped
+
+  CombatState* = object
+    ## Per-object combat state (M2.3). Static bonuses are inputs for items/
+    ## effects; the engine fills in combat/target/death fields.
+    ac*: AcModifiers
+    attackBonus*: int32
+    damageBonus*: int32
+    fortBonus*, reflexBonus*, willBonus*: int32
+    babOverride*: int32      # -1 = derive from class tables
+    inCombat*: bool
+    attackTarget*: uint32
+    attemptedTarget*: uint32
+    lastAttacker*: uint32
+    lastDamager*: uint32
+    initiative*: int32
+    nextAttackMs*: int64
+    hp*, maxHp*: int32       # used only for creatures without a character sheet
+    dead*: bool
+    destroyable*, raiseable*, selectableWhenDead*: bool
+    weapon*: WeaponProfile
+    immunityMask*: uint64    # bit n = IMMUNITY_TYPE_n
+    damageResistance*: Table[int32, int32]  # DAMAGE_TYPE_* -> flat reduction
+    damageImmunity*: Table[int32, int32]    # DAMAGE_TYPE_* -> percent (0..100)
+    damageTaken*: Table[int32, int32]       # damage received by type
+    totalDamageTaken*: int32
+    damageReduction*: int32
+    damageReductionPower*: int32
+
   EventKind* = enum
     evNone, evModuleLoad, evAreaEnter, evAreaExit, evCreatureSpawn,
-    evCreatureDeath, evHeartbeat, evUserDefined
+    evCreatureDeath, evHeartbeat, evAttacked, evDamaged, evUserDefined
 
   EventArgs* = object
     kind*: EventKind
@@ -78,6 +128,7 @@ type
     logs*: seq[string]
     locals*: Table[uint32, Table[string, VmValue]]
     chars*: Table[uint32, Character]
+    combat*: Table[uint32, CombatState]
     pcs*: seq[uint32]
     now*: proc (): int64                       # injected sim clock (ms)
     areas*: seq[uint32]                        # areas in creation order
@@ -90,6 +141,7 @@ proc newEngineCtx*(): EngineCtx =
                      objects: initTable[uint32, WorldObject](),
                      locals: initTable[uint32, Table[string, VmValue]](),
                      chars: initTable[uint32, Character](),
+                     combat: initTable[uint32, CombatState](),
                      now: proc (): int64 = 0,
                      residents: initTable[uint32, seq[uint32]](),
                      tags: initTable[string, seq[uint32]](),
@@ -144,6 +196,7 @@ proc destroyObject*(ctx: EngineCtx, objRaw: uint32): bool =
   ctx.objects.del id
   ctx.locals.del id
   ctx.chars.del id
+  ctx.combat.del id
   removeId(ctx.pcs, id)
   true
 
