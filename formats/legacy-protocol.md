@@ -558,3 +558,78 @@ port 5122, six character files in the server vault):
 select `delldavis` → entered area001 (id 535, pos 72,8,5), chat echo
 `wp3 probe hello`, dialog entry + 2 replies from shopkeeper 552,
 reply id 0 accepted, DriveControl moved to (74,8), `WP3 probe PASS`.
+
+## WP4 — full Area_ClientArea payload and auxiliary handlers (2026-12-29, verified live)
+
+Implemented in Nim: `src/newnw/legacy_msg.nim` (`parseAreaClientArea`
+extended to the full payload; `guiEventDisable`/`parseGuiEventDisable`,
+`deviceEcho`/`parseDeviceEcho`); `tools/legacy_spike/legacy_probe.nim`
+validates the decoded area grid and device echo frames. Pinned from
+`nwserver-linux` 8193.37.17 disassembly (`CNWSArea::PackAreaIntoMessage`,
+`CNWSSoundObject::PackIntoMessage`, `SendServerToPlayerGuiEvent_Disable`,
+`SendServerToPlayerDevice_EchoRequest`) and the captured PRC8_Tester
+`area001` message.
+
+### Area_ClientArea (0x04/0x01) full layout
+
+Prefix (after the 7-byte CNW header): `INT token, FLOAT x,y,z,facing,
+BOOL, OBJECTIDServer areaId, CResRef(16), BOOL, CExoLocString name`
+(unchanged from WP3). `PackAreaIntoMessage` then continues:
+
+1. `INT spawnX, spawnY, spawnZ` (entry position truncated to ints),
+   `DWORD areaFlags, DWORD moonAmbientColor, DWORD moonDiffuseColor`,
+   3 FLOATs (moon light), `DWORD fieldA0`, `BYTE moonFogAmount`,
+   `BOOL boolA8`, `DWORD sunAmbientColor, DWORD sunDiffuseColor`,
+   3 FLOATs (sun light), `DWORD sunFogColor`, `BYTE sunFogAmount`,
+   `BOOL sunShadows, BOOL dayNightCycle, BOOL moonShadows`,
+   `BYTE playerVsPlayer`, `BOOL bool100`, `BYTE shadowOpacity`,
+   `FLOAT fogClipDist`, `INT envAudio`.
+2. Ambient sound/music (`CNWSAmbientSound::PackIntoMessage`):
+   `BOOL active, BOOL unknown, BOOL unknown`; 6 INTs
+   (`musicDelay, musicDay, musicNight, musicBattle, ambientDay,
+   ambientNight`); `BYTE ambientVolDay, BYTE ambientVolNight`.
+3. `CNWSModule::GetTime` block: `BYTE, DWORD, BYTE, BYTE, BYTE, DWORD`
+   (clock fields; values observed 1/0/13/1/6/1372); `BYTE, BYTE`
+   (module bytes); `BYTE e0, BYTE e3, BYTE e4`; if `e4 == 3`, six
+   additional FLOATs.
+4. Tile-set block: `BYTE tilesetSelector` (0xff selects the alternate
+   field), `BOOL tilesetFlag`, `INT width, INT height`,
+   `CResRef(16) tileset`, `BOOL tilesetBool2`, `INT extraNodeCount`,
+   per node `BYTE kind, CExoString name, 8 FLOATs`, then `BOOL gridFlag`.
+5. Tile grid, `width * height` entries: `INT tileId, INT orientation,
+   INT height, WORD flags`; if flags bit 0 `BYTE mainLight1`; bit 1
+   `BYTE mainLight2`; always `BYTE sourceLight1, BYTE sourceLight2`;
+   bit 4 `BYTE lightingByte`; bit 5 `BYTE animLoop1`; bit 6
+   `BYTE animLoop2`; bit 7 `BYTE animLoop3`. Tile_ID/Orientation/Height
+   match the ARE `Tile_List` row-major (verified: area001 8x8,
+   Tile_ID 63/69/.../280).
+6. Area object list: `INT count`, per entry `OBJECTIDServer,
+   FLOAT x,y,z, BOOL, CExoLocString`.
+7. Map pins (`NW_TOTAL_MAP_PINS` / `NW_MAP_PIN_*` area script variables):
+   `INT count`, per pin `INT index, CExoString text, FLOAT x,y,z`.
+8. Sound objects: `WORD count`, per object `OBJECTIDServer, 3 BOOLs,
+   3 BYTEs, FLOAT, DWORD, BYTE, DWORD, DWORD, 2 FLOATs, 3 BOOLs,
+   5 FLOATs, WORD resrefCount, resrefCount * CResRef(16)`.
+9. Placeable lights: `WORD lightsOnCount`, per entry `OBJECTIDServer,
+   WORD, 3 FLOATs`; `WORD specialLightCount`, per entry `OBJECTIDServer,
+   WORD, 6 FLOATs`; `WORD 0, WORD 0`.
+
+Live: area001 decoded to tileset `tno01` 8x8 / 64 tiles, Tile_ID 63
+first, `flags=4`, PvP=2, shadowOpacity=50, fogClipDist=45.0, envAudio=89,
+ambient music ints `[45000,2,4,35,110,111]`.
+
+### Auxiliary handlers (0x35/0x36)
+
+- `GuiEvent_Disable` (0x35/0x02): `INT eventId, BOOL disable,
+  OBJECTIDServer objectId` (objectId present for build >= 8193).
+- `Device_EchoRequest` (0x36/0x02) / `Device_EchoResponse` (0x36/0x03):
+  `DWORD payloadLength`, then `payloadLength` opaque bytes. Captured live
+  echo request body was length 0.
+
+### Live verification (WP4)
+
+`legacy_probe` against stock `nwnxee/unified:build8193.37.17`
+(PRC8_Tester, host net, port 5122): login 8193/37/17, entered area001,
+`area payload ok: tileset='tno01' grid=8x8 tiles=64 firstTile=63`,
+chat echo, dialog shopkeeper 541 entry + 2 replies, reply 0 accepted,
+DriveControl moved (72,8) → (74,8), `WP4 probe PASS`.

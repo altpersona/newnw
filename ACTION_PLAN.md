@@ -489,6 +489,22 @@ Session log:
   2026-12-31 22:34 EST), full-EE data refresh; deferred natives:
   faction/reputation model for GetNearestCreature criteria.
 
+- 2026-12-29 S2y (ocgo, segment #22) — M3.5 WP4 area payload decode +
+  auxiliary handlers: `legacy_msg.parseAreaClientArea` now decodes the
+  full `CNWSArea::PackAreaIntoMessage` payload (environment/lighting/fog/
+  audio, ambient music, module time, tileset block + extra nodes, full
+  tile grid with conditional light/anim bytes, area object list, map
+  pins, sound objects, placeable light lists, trailing words); added
+  `guiEventDisable`/`parseGuiEventDisable` (0x35/0x02) and
+  `deviceEcho`/`parseDeviceEcho` (0x36/0x02/0x03). Live-verified vs stock
+  8193.37.17 (PRC8_Tester area001: tno01 8x8, 64 tiles, first Tile_ID 63
+  matches ARE; chat/dialog/movement still PASS); +3 tests (legacy_tests)
+  → 273/273. Version 0.31.0; docs `formats/legacy-protocol.md` WP4,
+  `CHANGELOG.md`, `TODO.md`, `DEV_NOTES.md`. Progress 33/39 WPs (~85%).
+  Next: M3.5 WP5 GameObjUpdate 0x05/0x01 command stream (A/P/U/I/D), or
+  72 h soak watch/gate (`newnw-soak72`, due 2026-12-31 22:34 EST),
+  full-EE data refresh.
+
 ## 2. Proposed source layout
 
 ```

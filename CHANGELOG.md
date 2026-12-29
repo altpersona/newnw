@@ -1,5 +1,24 @@
 # CHANGELOG — newnw
 
+## 0.31.0 — 2026-12-29
+- M3.5 WP4 legacy area payload decode + auxiliary handlers:
+  `legacy_msg.parseAreaClientArea` now decodes the full
+  `SendServerToPlayerArea_ClientArea` payload from `CNWSArea::
+  PackAreaIntoMessage` — environment (moon/sun ambient/diffuse/fog colors,
+  fog amounts, shadows/day-night, PvP, shadow opacity, fog distance,
+  environment audio), ambient sound/music block, module time, tileset
+  selector/dimensions/resref, extra node list, complete tile grid
+  (Tile_ID/orientation/height/flags + main/source light bytes + anim loop
+  bytes), area object list, map pins, sound objects
+  (`CNWSSoundObject::PackIntoMessage`), placeable light lists, and trailing
+  words. Added `GuiEvent_Disable` (0x35/0x02) builder/parser and
+  `Device_EchoRequest`/`Device_EchoResponse` (0x36/0x02, 0x36/0x03)
+  builder/parser. Live-verified against stock 8193.37.17 PRC8_Tester
+  area001 (8x8, tileset `tno01`, 64 tiles, first Tile_ID 63 matching the
+  ARE); +3 tests (`tests/legacy_tests.nim`); `legacy_probe` checks the
+  area payload and parses device echo frames. Deferred to WP5: full
+  GameObjUpdate 0x05/0x01 command stream (A/P/U/I/D field decode).
+
 ## 0.30.0 — 2026-12-29
 - Grow natives on demand (PRC8_Tester load/round chain now runs 30 rounds
   with zero errors): `GetGameDifficulty` (513, default 2),

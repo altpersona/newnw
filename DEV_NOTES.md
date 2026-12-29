@@ -526,3 +526,61 @@ GetNearestCreature criteria, CreateObject store/encounter/AOE/VFX types,
 CopyObject effects/contained items, campaign-object effects/action queues.
 Parallel: soak attempt #3 watch/gate, full-EE data refresh for V0, corpus
 issues, LAN co-op gate run.
+
+## Handoff (2026-12-29, segment #22)
+
+M3.5 WP4 done (0.31.0): legacy area payload decode + auxiliary handlers,
+live-verified against stock 8193.37.17. Delivered:
+- `src/newnw/legacy_msg.nim`: `parseAreaClientArea` decodes the full
+  `CNWSArea::PackAreaIntoMessage` payload after the WP3 prefix —
+  environment (moon/sun ambient/diffuse/fog colors, fog amounts,
+  shadows/day-night, PvP, shadow opacity, fog clip distance, env audio),
+  ambient sound/music block, module time bytes, tileset selector/
+  dimensions/resref, extra node list, complete tile grid (Tile_ID/
+  orientation/height/flags + conditional main/source light and anim-loop
+  bytes), area object list, map pins, sound objects
+  (`CNWSSoundObject::PackIntoMessage`), placeable light lists, trailing
+  words. Prefix-only messages still parse (WP3 fixture).
+- `src/newnw/legacy_msg.nim`: `guiEventDisable`/`parseGuiEventDisable`
+  (0x35/0x02: INT event, BOOL disable, OBJECTIDServer) and
+  `deviceEcho`/`parseDeviceEcho` (0x36/0x02 request / 0x36/0x03
+  response: DWORD length + opaque bytes).
+- `tools/legacy_spike/legacy_probe.nim`: validates decoded area grid
+  (tileset/tile count) and parses device echo frames; prints WP4 PASS.
+- Docs: `formats/legacy-protocol.md` WP4 section (full Area_ClientArea
+  field list + 0x35/0x36 layouts + live verification); `CHANGELOG.md`
+  0.31.0; `TODO.md` WP4 checked + WP5 opened; `ACTION_PLAN.md` tracker
+  S2y (33/39); version bumped in `newnw.nimble` + `src/newnw.nim`.
+- Tests: +3 in `tests/legacy_tests.nim` (full area payload round-trip
+  with 2x2 tiles exercising every flag-gated byte, device echo, GUI
+  event disable); full `nim c -r tests/all.nim` passes 273/273.
+- Live verification: built `/tmp/legacy_probe`, ran against stock
+  `nwnxee/unified:build8193.37.17` container `legacy-wp4` (host net,
+  port 5122, PRC8_Tester, vault delldavis) — login 8193/37/17,
+  `area payload ok: tileset='tno01' grid=8x8 tiles=64 firstTile=63`
+  (matches ARE Tile_List first Tile_ID 63), chat echo, shopkeeper 541
+  dialog entry + 2 replies, reply 0 accepted, DriveControl (72,8) →
+  (74,8), `WP4 probe PASS`. Container `legacy-wp4` and `/tmp/nwnvault`,
+  `/tmp/wp4bin`, `/tmp/msg_*.bin`, `/tmp/wp4*`, `/tmp/legacy_probe`
+  cleaned up after verification.
+- Soak attempt #3 (`newnw-soak72`) still active at handoff (due
+  2026-12-31 22:34 EST).
+
+Next up (not done): M3.5 WP5 GameObjUpdate 0x05/0x01 command-stream
+decode — `A` create per object type (creature 5 = 6 floats + WORD +
+ObjectVisualTransformData, item 6 = base item + item appearance +
+active item properties incl. name/cost/property list, door 10, trigger 7,
+placeable 9, AOE 11), `P` UpdateAppearance, `U` UpdateObject flag word
+(a bulky flag switch: 0x1 quantized position, 0x2 orientation yaw/vector,
+0x4 animation, 0x20/0x40/0x100/0x800/0x1000/0x2000 creature paths,
+0x100000/0x200000/0x400000/0x800000/0x1000000/0x10/0x80000/0x40 item
+paths), `D` destroy, `I` player update. Disassembly notes: `nwserver`
+8193.37.17 extracted from the pinned image; `CreateNewLastUpdateObject`
+writes A; `WriteGameObjUpdate_UpdateObject` writes U; `UpdateAppearance`
+writes P ('P' + type + id + appearance); `WriteRepositoryUpdate`/
+`StoreInventoryUpdate`/GUI panels emit G/M/Q/S/A/U/D commands in the
+same 0x05/0x01 stream; captured enter-area stream had A(creature) 541,
+545, A(item) ×10, P(creature), U(creature flags 0x3967), D (5 entries
+`44 00 00 00 7f XX 00 00 00` with invalid-ids) and U(item flags
+0xfffffff3). Parallel: 72 h soak watch/gate (`newnw-soak72`, due
+2026-12-31 22:34 EST), full-EE data refresh for V0, soak LAN co-op gate.

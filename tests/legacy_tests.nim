@@ -482,3 +482,175 @@ suite "M3.5 WP3 in-world handlers":
     check r.replies[0].text.text == "Yes"
     check r.replies[1].id == 1'u32
     check r.replies[1].text.text == "No"
+
+suite "legacy area payload and auxiliary handlers (WP4)":
+  test "full Area_ClientArea payload decodes environment, tiles and tail":
+    var w = initCNWWriter(DirServerToClient, MajorArea, 0x01'u8)
+    # client prefix
+    w.writeInt(7'i32, 32)
+    w.writeFloat(10.0'f32); w.writeFloat(20.0'f32)
+    w.writeFloat(30.0'f32); w.writeFloat(1.25'f32)
+    w.writeBool(true)
+    w.writeObjectIdServer(535'u32)
+    w.writeCResRef("area007", CnwResRefLen)
+    w.writeBool(false)
+    w.writeCExoLocString(CExoLocString(text: "Payload Area"))
+    # PackAreaIntoMessage header
+    w.writeInt(10'i32, 32); w.writeInt(20'i32, 32); w.writeInt(30'i32, 32)
+    w.writeDword(4'u32, 32)
+    w.writeDword(111'u32, 32); w.writeDword(222'u32, 32)
+    w.writeFloat(0.1'f32); w.writeFloat(0.2'f32); w.writeFloat(0.3'f32)
+    w.writeDword(9'u32, 32)
+    w.writeByte(15'u8, 8)
+    w.writeBool(false)
+    w.writeDword(333'u32, 32); w.writeDword(444'u32, 32)
+    w.writeFloat(0.4'f32); w.writeFloat(0.5'f32); w.writeFloat(0.6'f32)
+    w.writeDword(555'u32, 32)
+    w.writeByte(0'u8, 8)
+    w.writeBool(true); w.writeBool(true); w.writeBool(false)
+    w.writeByte(2'u8, 8)
+    w.writeBool(false)
+    w.writeByte(50'u8, 8)
+    w.writeFloat(45.0'f32)
+    w.writeInt(89'i32, 32)
+    w.writeBool(true); w.writeBool(false); w.writeBool(true)
+    for v in [45000'i32, 2'i32, 4'i32, 35'i32, 110'i32, 111'i32]:
+      w.writeInt(v, 32)
+    w.writeByte(42'u8, 8); w.writeByte(42'u8, 8)
+    w.writeByte(1'u8, 8)
+    w.writeDword(0'u32, 32)
+    w.writeByte(13'u8, 8); w.writeByte(1'u8, 8); w.writeByte(6'u8, 8)
+    w.writeDword(1372'u32, 32)
+    w.writeByte(6'u8, 8); w.writeByte(18'u8, 8)
+    w.writeByte(0'u8, 8); w.writeByte(0'u8, 8); w.writeByte(2'u8, 8)
+    w.writeByte(0x33'u8, 8)
+    w.writeBool(true)
+    # tileset + node
+    w.writeInt(2'i32, 32); w.writeInt(2'i32, 32)
+    w.writeCResRef("tno01", CnwResRefLen)
+    w.writeBool(false)
+    w.writeInt(1'i32, 32)
+    w.writeByte(7'u8, 8)
+    w.writeCExoString("extra-node", 32)
+    for i in 0 ..< 8: w.writeFloat(float32(i) * 0.5'f32)
+    w.writeBool(true)
+    # 4 tiles exercising the flag-gated bytes
+    proc tile(w: var CNWWriter; id, ori, height: int32; flags: uint16;
+              ml0, ml1, sl0, sl1, lb, a0, a1, a2: uint8) =
+      w.writeInt(id, 32); w.writeInt(ori, 32); w.writeInt(height, 32)
+      w.writeWord(flags, 16)
+      if (flags and 0x01'u16) != 0: w.writeByte(ml0, 8)
+      if (flags and 0x02'u16) != 0: w.writeByte(ml1, 8)
+      w.writeByte(sl0, 8); w.writeByte(sl1, 8)
+      if (flags and 0x10'u16) != 0: w.writeByte(lb, 8)
+      if (flags and 0x20'u16) != 0: w.writeByte(a0, 8)
+      if (flags and 0x40'u16) != 0: w.writeByte(a1, 8)
+      if (flags and 0x80'u16) != 0: w.writeByte(a2, 8)
+    w.tile(11'i32, 0'i32, 0'i32, 0x01'u16, 9, 0, 255, 254, 0, 0, 0, 0)
+    w.tile(12'i32, 1'i32, 1'i32, 0x02'u16, 0, 8, 253, 252, 0, 0, 0, 0)
+    w.tile(13'i32, 2'i32, 2'i32, 0x30'u16, 0, 0, 251, 250, 170, 77, 0, 0)
+    w.tile(14'i32, 3'i32, 3'i32, 0xC0'u16, 0, 0, 249, 248, 0, 0, 78, 79)
+    # area object list
+    w.writeInt(1'i32, 32)
+    w.writeObjectIdServer(900'u32)
+    w.writeFloat(1.5'f32); w.writeFloat(2.5'f32); w.writeFloat(3.5'f32)
+    w.writeBool(true)
+    w.writeCExoLocString(CExoLocString(text: "Thing"))
+    # map pins
+    w.writeInt(1'i32, 32)
+    w.writeInt(3'i32, 32)
+    w.writeCExoString("Pin", 32)
+    w.writeFloat(7.0'f32); w.writeFloat(8.0'f32); w.writeFloat(9.0'f32)
+    # sound objects
+    w.writeWord(1'u16, 16)
+    w.writeObjectIdServer(901'u32)
+    w.writeBool(true); w.writeBool(false); w.writeBool(true)
+    w.writeByte(1'u8, 8); w.writeByte(2'u8, 8); w.writeByte(3'u8, 8)
+    w.writeFloat(4.0'f32)
+    w.writeDword(5'u32, 32)
+    w.writeByte(6'u8, 8)
+    w.writeDword(7'u32, 32); w.writeDword(8'u32, 32)
+    w.writeFloat(9.0'f32); w.writeFloat(10.0'f32)
+    w.writeBool(true); w.writeBool(false); w.writeBool(true)
+    for i in 0 ..< 5: w.writeFloat(float32(i) + 11.0'f32)
+    w.writeWord(1'u16, 16)
+    w.writeCResRef("snd_loop", CnwResRefLen)
+    # placeable lights
+    w.writeWord(1'u16, 16)
+    w.writeObjectIdServer(902'u32)
+    w.writeWord(12'u16, 16)
+    w.writeFloat(1.0'f32); w.writeFloat(2.0'f32); w.writeFloat(3.0'f32)
+    w.writeWord(1'u16, 16)
+    w.writeObjectIdServer(903'u32)
+    w.writeWord(13'u16, 16)
+    for i in 0 ..< 6: w.writeFloat(float32(i) + 1.0'f32)
+    w.writeWord(0'u16, 16)
+    w.writeWord(0'u16, 16)
+    let s = parseAreaClientArea(w.finish())
+    check s.token == 7'i32
+    check s.resref == "area007"
+    check s.name.text == "Payload Area"
+    check s.spawnX == 10'i32 and s.spawnY == 20'i32 and s.spawnZ == 30'i32
+    check s.areaFlags == 4'u32
+    check s.moonAmbientColor == 111'u32
+    check s.moonDiffuseColor == 222'u32
+    check s.sunAmbientColor == 333'u32
+    check s.sunDiffuseColor == 444'u32
+    check s.sunFogColor == 555'u32
+    check s.moonFogAmount == 15'u8
+    check s.sunShadows and s.dayNightCycle and not s.moonShadows
+    check s.playerVsPlayer == 2'u8
+    check s.shadowOpacity == 50'u8
+    check s.fogClipDist == 45.0'f32
+    check s.envAudio == 89'i32
+    check s.ambientBools == [true, false, true]
+    check s.ambientInts == [45000'i32, 2'i32, 4'i32, 35'i32, 110'i32, 111'i32]
+    check s.tileset == "tno01"
+    check s.tilesetWidth == 2'i32 and s.tilesetHeight == 2'i32
+    check s.tilesetByte == 0x33'u8 and s.tilesetBool
+    check s.extraNodes.len == 1
+    check s.extraNodes[0].kind == 7'u8
+    check s.extraNodes[0].name == "extra-node"
+    check s.extraNodes[0].values[7] == 3.5'f32
+    check s.gridFlag
+    check s.tiles.len == 4
+    check s.tiles[0].tileId == 11'i32 and s.tiles[0].flags == 0x01'u16
+    check s.tiles[0].mainLight == [9'u8, 0'u8]
+    check s.tiles[0].sourceLight == [255'u8, 254'u8]
+    check s.tiles[1].orientation == 1'i32 and s.tiles[1].height == 1'i32
+    check s.tiles[1].mainLight == [0'u8, 8'u8]
+    check s.tiles[2].lightingByte == 170'u8 and s.tiles[2].animLoop[0] == 77'u8
+    check s.tiles[3].animLoop == [0'u8, 78'u8, 79'u8]
+    check s.areaObjects.len == 1
+    check s.areaObjects[0].id == 900'u32
+    check s.areaObjects[0].name.text == "Thing"
+    check s.mapPins.len == 1
+    check s.mapPins[0].index == 3'i32 and s.mapPins[0].text == "Pin"
+    check s.sounds.len == 1
+    check s.sounds[0].id == 901'u32
+    check s.sounds[0].resrefs == @["snd_loop"]
+    check s.sounds[0].floatsC[4] == 15.0'f32
+    check s.lightsOnCount == 1'u16 and s.lightsOn[0].id == 902'u32
+    check s.lightsOn[0].word == 12'u16
+    check s.lightsOn[0].floats[2] == 3.0'f32
+    check s.specialLightCount == 1'u16 and s.specialLights[0].id == 903'u32
+    check s.specialLights[0].floats[5] == 6.0'f32
+    check s.tailWordA == 0'u16 and s.tailWordB == 0'u16
+
+  test "Device echo request/response build and parse":
+    let req = deviceEcho([1'u8, 2'u8, 3'u8, 4'u8])
+    check byte(req[0]) == DirServerToClient
+    check byte(req[1]) == 0x36'u8 and byte(req[2]) == 0x02'u8
+    check parseDeviceEcho(req) == @[1'u8, 2'u8, 3'u8, 4'u8]
+    let resp = deviceEcho([], response = true)
+    check byte(resp[2]) == 0x03'u8
+    check parseDeviceEcho(resp).len == 0
+
+  test "GuiEvent_Disable builds and parses":
+    let m = guiEventDisable(42'i32, true, 0x7FFFFFFF'u32)
+    check byte(m[0]) == DirServerToClient
+    check byte(m[1]) == 0x35'u8 and byte(m[2]) == 0x02'u8
+    let p = parseGuiEventDisable(m)
+    check p.eventId == 42'i32
+    check p.disable
+    check p.objectId == 0x7FFFFFFF'u32

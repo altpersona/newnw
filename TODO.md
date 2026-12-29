@@ -187,6 +187,30 @@ open decisions). Execution plan: ACTION_PLAN.md.
   262/262. Deferred: full Area_ClientArea tile/object payload decode,
   full GameObjUpdate command-stream parser, Tile/lighting/UI-config
   handlers, EE client ↔ newnw server direction, relay/sign_pk.
+- [x] **M3.5 WP4 Area payload decode + auxiliary handlers** (2026-12-29,
+  session #22): `legacy_msg.parseAreaClientArea` decodes the complete
+  8193.37.17 `PackAreaIntoMessage` payload — environment/lighting/fog/
+  audio fields, ambient music block, module time, tileset block + extra
+  nodes, full tile grid (Tile_ID/orientation/height/flags, conditional
+  main/source light + anim-loop bytes), area object list, map pins,
+  sound objects, placeable light lists, trailing words. Added
+  `guiEventDisable`/`parseGuiEventDisable` (0x35/0x02) and
+  `deviceEcho`/`parseDeviceEcho` (0x36/0x02 request, 0x36/0x03 response).
+  `legacy_probe` validates the decoded area grid (tno01 8x8, 64 tiles,
+  first Tile_ID 63 matching ARE) and device echo frames; live PASS
+  against stock 8193.37.17 (PRC8_Tester). +3 tests (`tests/legacy_tests.nim`);
+  docs `formats/legacy-protocol.md` WP4. Deferred: full GameObjUpdate
+  0x05/0x01 command stream (A/P/U/I/D), tile-change/lighting event
+  handlers, EE client ↔ newnw server direction, relay/sign_pk.
+- [ ] **M3.5 WP5 GameObjUpdate command-stream decode**: decode
+  0x05/0x01 commands — `A` create (per object type: creature 5, item 6,
+  door 10, trigger 7, placeable 9, AOE 11; creature = 6 floats + WORD +
+  ObjectVisualTransformData), `P` appearance update, `U` update (flag
+  word: 0x1 quantized position, 0x2 orientation, 0x4 animation,
+  0x20/0x40/0x100/0x800/0x1000/0x2000/etc., creature vs item paths),
+  `D` destroy, `I` player update; live-verify against captured
+  enter-area stream. `formats/legacy-protocol.md` WP4 has the initial
+  captured flag/byte notes and WP3's probe scanner.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

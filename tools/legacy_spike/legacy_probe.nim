@@ -1,7 +1,8 @@
 ## Live probe of the Nim legacy client against a stock NWN:EE nwserver
-## (M3.5 WP3): handshake/login, character list + select, enter module
-## (waypoint response, Module_Loaded, Area_ClientArea decode, Area_Loaded,
-## RunModule), chat echo, dialog open + reply, and DriveControl movement.
+## (M3.5 WP3/WP4): handshake/login, character list + select, enter module
+## (waypoint response, Module_Loaded, full Area_ClientArea decode,
+## Area_Loaded, RunModule), chat echo, dialog open + reply, Device echo
+## decode, and DriveControl movement.
 ##
 ## Usage:
 ##   nim c -r --path:src tools/legacy_spike/legacy_probe.nim \
@@ -102,6 +103,18 @@ proc main() =
          "' pos=(" & $enter.area.x & "," & $enter.area.y & "," &
          $enter.area.z & ") facing=" & $enter.area.facing &
          " msgs=" & $enter.messages
+    if enter.area.tileset.len == 0 or enter.area.tiles.len == 0 or
+        enter.area.tiles.len !=
+          int(enter.area.tilesetWidth) * int(enter.area.tilesetHeight):
+      quit("probe failed: area payload tiles not decoded (tileset='" &
+           enter.area.tileset & "', tiles=" & $enter.area.tiles.len &
+           ", grid=" & $enter.area.tilesetWidth & "x" &
+           $enter.area.tilesetHeight & ")", 1)
+    echo "area payload ok: tileset='" & enter.area.tileset & "' grid=" &
+         $enter.area.tilesetWidth & "x" & $enter.area.tilesetHeight &
+         " tiles=" & $enter.area.tiles.len & " firstTile=" &
+         $enter.area.tiles[0].tileId & " objects=" &
+         $enter.area.areaObjects.len & " pins=" & $enter.area.mapPins.len
     drainQuiet(c)
 
     # Chat: server echoes Chat_Talk (0x09/0x01) to the area.
@@ -148,6 +161,7 @@ proc main() =
          " text='" & entry.text.text & "' replies=" & $replies.replies.len
     for opt in replies.replies:
       echo "  reply id=" & $opt.id & " text='" & opt.text.text & "'"
+    var echoCount = 0
     if replies.replies.len > 0:
       let chosen = replies.replies[0]
       c.sendMessage(dialogReply(dialogId, chosen.id, 0'u8, replies.nodeId))
@@ -157,15 +171,20 @@ proc main() =
           if m.len < 3 or byte(m[0].ord) != DirServerToClient: continue
           let major = byte(m[1].ord)
           let minor = byte(m[2].ord)
-          # Ignore device echo / module time / object updates.
-          if (major == 0x36 and minor == 0x02) or
-              (major == 0x03 and minor == 0x03) or major == 0x05:
+          # Device echo (0x36/0x02 request, 0x36/0x03 response): decode
+          # the opaque payload, then keep counting other messages.
+          if major == 0x36 and (minor == 0x02 or minor == 0x03):
+            echoCount.inc
+            discard parseDeviceEcho(m)
+            continue
+          # Ignore module time / object updates.
+          if (major == 0x03 and minor == 0x03) or major == 0x05:
             continue
           inc reaction
       if reaction == 0:
         quit("probe failed: no response after dialog reply", 1)
       echo "dialog reply ok: reply id=" & $chosen.id & " reactionMsgs=" &
-           $reaction
+           $reaction & " deviceEchoMsgs=" & $echoCount
     else:
       echo "dialog replies empty (entry only)"
 
@@ -192,7 +211,7 @@ proc main() =
     echo "movement ok: from (" & $startX & "," & $startY & ") to (" &
          $lastPos[0] & "," & $lastPos[1] & ") dest=(" & $destX & "," &
          $destY & ")"
-    echo "WP3 probe PASS"
+    echo "WP4 probe PASS"
   except CatchableError as e:
     quit("legacy probe failed: " & e.msg, 1)
 

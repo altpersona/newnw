@@ -478,10 +478,68 @@ proc parseInputDialog*(msg: string): InputDialog =
 # Enter area — major 0x04
 
 type
+  AreaTile* = object
+    ## One `CNWTileSet` tile record from `PackAreaIntoMessage`'s tile grid
+    ## (row-major, `tilesetWidth * tilesetHeight` entries):
+    ## INT tile id, INT orientation, INT height, WORD flags, then
+    ## flag-gated light/animation bytes.
+    tileId*: int32
+    orientation*: int32
+    height*: int32
+    flags*: uint16
+    mainLight*: array[2, uint8]    # flags 0x01 / 0x02
+    sourceLight*: array[2, uint8]  # always written
+    lightingByte*: uint8           # flags 0x10
+    animLoop*: array[3, uint8]     # flags 0x20 / 0x40 / 0x80
+
+  AreaObjectRef* = object
+    ## Entry in the area-object list written by PackAreaIntoMessage:
+    ## OBJECTIDServer, x/y/z floats, BOOL, CExoLocString.
+    id*: uint32
+    x*, y*, z*: float32
+    flag*: bool
+    name*: CExoLocString
+
+  AreaMapPin* = object
+    ## `NW_MAP_PIN_*` script-variable pin: INT index, CExoString text,
+    ## x/y/z floats.
+    index*: int32
+    text*: string
+    x*, y*, z*: float32
+
+  AreaSound* = object
+    ## `CNWSSoundObject::PackIntoMessage`: OBJECTIDServer, three BOOLs,
+    ## three BYTEs, FLOAT, DWORD, BYTE, DWORD, DWORD, two FLOATs, three
+    ## BOOLs, five FLOATs, WORD resref count, count * CResRef(16).
+    id*: uint32
+    boolsA*: array[3, bool]
+    bytesA*: array[3, uint8]
+    floatA*: float32
+    dwordA*: uint32
+    byteB*: uint8
+    dwordB*, dwordC*: uint32
+    floatsB*: array[2, float32]
+    boolsB*: array[3, bool]
+    floatsC*: array[5, float32]
+    resrefs*: seq[string]
+
+  AreaLight* = object
+    ## Placeable light entry: OBJECTIDServer, WORD (placeable+0x324), then
+    ## 3 FLOATs (lights-on list) or 6 FLOATs (special-light list).
+    id*: uint32
+    word*: uint16
+    floats*: array[6, float32]
+    floatCount*: int
+
+  AreaNode* = object
+    ## Tileset extra node: BYTE kind, CExoString name, eight FLOATs.
+    kind*: uint8
+    name*: string
+    values*: array[8, float32]
+
   AreaSnapshot* = object
-    ## Header prefix of `SendServerToPlayerArea_ClientArea` (0x04/0x01):
-    ## INT token, x/y/z/facing floats, BOOL, area OBJECTID, CResRef,
-    ## BOOL, CExoLocString area name; the remainder is tile/object data.
+    ## Full `SendServerToPlayerArea_ClientArea` (0x04/0x01) decoded:
+    ## client prefix + `CNWSArea::PackAreaIntoMessage` payload.
     token*: int32
     x*, y*, z*, facing*: float32
     flag*: bool
@@ -489,8 +547,58 @@ type
     resref*: string
     areaFlag*: bool
     name*: CExoLocString
+    # -- PackAreaIntoMessage header fields --------------------------------
+    spawnX*, spawnY*, spawnZ*: int32  ## entry position truncated to ints
+    areaFlags*: uint32                ## ARE "Flags"
+    moonAmbientColor*: uint32
+    moonDiffuseColor*: uint32
+    moonLight*: array[3, float32]
+    fieldA0*: uint32
+    moonFogAmount*: uint8
+    boolA8*: bool
+    sunAmbientColor*: uint32
+    sunDiffuseColor*: uint32
+    sunLight*: array[3, float32]
+    sunFogColor*: uint32
+    sunFogAmount*: uint8
+    sunShadows*: bool
+    dayNightCycle*: bool
+    moonShadows*: bool
+    playerVsPlayer*: uint8
+    bool100*: bool
+    shadowOpacity*: uint8
+    fogClipDist*: float32
+    envAudio*: int32
+    ambientBools*: array[3, bool]     ## ambient sound active/music flags
+    ambientInts*: array[6, int32]     ## music/sound ids + delay/volume
+    ambientBytes*: array[2, uint8]
+    timeByte1*: uint8                 ## CNWSModule::GetTime outputs
+    timeDword1*: uint32
+    timeByte2*, timeByte3*, timeByte4*: uint8
+    timeDword2*: uint32
+    moduleByteA*, moduleByteB*: uint8
+    areaByteE0*, areaByteE3*, areaByteE4*: uint8
+    tilesetByte*: uint8               ## area tileset selector (0xff = none)
+    tilesetBool*: bool                ## tileset override/present flag
+    tilesetWidth*, tilesetHeight*: int32
+    tileset*: string
+    tilesetBool2*: bool               ## extra flag after tileset resref
+    extraNodes*: seq[AreaNode]
+    gridFlag*: bool
+    tiles*: seq[AreaTile]
+    areaObjects*: seq[AreaObjectRef]
+    mapPins*: seq[AreaMapPin]
+    sounds*: seq[AreaSound]
+    lightsOnCount*: uint16
+    lightsOn*: seq[AreaLight]
+    specialLightCount*: uint16
+    specialLights*: seq[AreaLight]
+    tailWordA*, tailWordB*: uint16
 
 proc parseAreaClientArea*(msg: string): AreaSnapshot =
+  ## Parses the full 8193.37.17 Area_ClientArea message. A message ending
+  ## right after the area name (the WP3 prefix-only fixture) returns with
+  ## the extended fields left at defaults.
   requireHeader(msg, DirServerToClient, MajorArea, 0x01)
   var r = initCNWReader(msg)
   result.token = r.readInt(32)
@@ -503,6 +611,185 @@ proc parseAreaClientArea*(msg: string): AreaSnapshot =
   result.resref = r.readCResRef(CnwResRefLen)
   result.areaFlag = r.readBool()
   result.name = r.readCExoLocString()
+  if r.bodyRemaining <= 0:
+    return
+
+  # PackAreaIntoMessage header (server build >= 8193 rev 0x23/0x24 paths)
+  result.spawnX = r.readInt(32)
+  result.spawnY = r.readInt(32)
+  result.spawnZ = r.readInt(32)
+  result.areaFlags = r.readDword(32)
+  result.moonAmbientColor = r.readDword(32)
+  result.moonDiffuseColor = r.readDword(32)
+  for i in 0 ..< 3: result.moonLight[i] = r.readFloat()
+  result.fieldA0 = r.readDword(32)
+  result.moonFogAmount = r.readByte(8)
+  result.boolA8 = r.readBool()
+  result.sunAmbientColor = r.readDword(32)
+  result.sunDiffuseColor = r.readDword(32)
+  for i in 0 ..< 3: result.sunLight[i] = r.readFloat()
+  result.sunFogColor = r.readDword(32)
+  result.sunFogAmount = r.readByte(8)
+  result.sunShadows = r.readBool()
+  result.dayNightCycle = r.readBool()
+  result.moonShadows = r.readBool()
+  result.playerVsPlayer = r.readByte(8)
+  result.bool100 = r.readBool()
+  result.shadowOpacity = r.readByte(8)
+  result.fogClipDist = r.readFloat()
+  result.envAudio = r.readInt(32)
+  for i in 0 ..< 3: result.ambientBools[i] = r.readBool()
+  for i in 0 ..< 6: result.ambientInts[i] = r.readInt(32)
+  for i in 0 ..< 2: result.ambientBytes[i] = r.readByte(8)
+  result.timeByte1 = r.readByte(8)
+  result.timeDword1 = r.readDword(32)
+  result.timeByte2 = r.readByte(8)
+  result.timeByte3 = r.readByte(8)
+  result.timeByte4 = r.readByte(8)
+  result.timeDword2 = r.readDword(32)
+  result.moduleByteA = r.readByte(8)
+  result.moduleByteB = r.readByte(8)
+  result.areaByteE0 = r.readByte(8)
+  result.areaByteE3 = r.readByte(8)
+  result.areaByteE4 = r.readByte(8)
+  if result.areaByteE4 == 3'u8:
+    for i in 0 ..< 6: discard r.readFloat()   # unused area color floats
+  result.tilesetByte = r.readByte(8)
+  result.tilesetBool = r.readBool()
+  result.tilesetWidth = r.readInt(32)
+  result.tilesetHeight = r.readInt(32)
+  result.tileset = r.readCResRef(CnwResRefLen)
+  result.tilesetBool2 = r.readBool()
+  let nodeCount = r.readInt(32)
+  for i in 0 ..< int(nodeCount):
+    var node: AreaNode
+    node.kind = r.readByte(8)
+    node.name = r.readCExoString(32)
+    for j in 0 ..< 8: node.values[j] = r.readFloat()
+    result.extraNodes.add node
+  result.gridFlag = r.readBool()
+  let tileCount = int(result.tilesetWidth) * int(result.tilesetHeight)
+  for i in 0 ..< tileCount:
+    var t: AreaTile
+    t.tileId = r.readInt(32)
+    t.orientation = r.readInt(32)
+    t.height = r.readInt(32)
+    t.flags = r.readWord(16)
+    if (t.flags and 0x01'u16) != 0: t.mainLight[0] = r.readByte(8)
+    if (t.flags and 0x02'u16) != 0: t.mainLight[1] = r.readByte(8)
+    t.sourceLight[0] = r.readByte(8)
+    t.sourceLight[1] = r.readByte(8)
+    if (t.flags and 0x10'u16) != 0: t.lightingByte = r.readByte(8)
+    if (t.flags and 0x20'u16) != 0: t.animLoop[0] = r.readByte(8)
+    if (t.flags and 0x40'u16) != 0: t.animLoop[1] = r.readByte(8)
+    if (t.flags and 0x80'u16) != 0: t.animLoop[2] = r.readByte(8)
+    result.tiles.add t
+
+  # Area object list
+  let objectCount = r.readInt(32)
+  for i in 0 ..< int(objectCount):
+    var o: AreaObjectRef
+    o.id = r.readObjectIdServer()
+    o.x = r.readFloat()
+    o.y = r.readFloat()
+    o.z = r.readFloat()
+    o.flag = r.readBool()
+    o.name = r.readCExoLocString()
+    result.areaObjects.add o
+
+  # Map pins (`NW_TOTAL_MAP_PINS` / `NW_MAP_PIN_*` script variables)
+  let pinCount = r.readInt(32)
+  for i in 0 ..< int(pinCount):
+    var p: AreaMapPin
+    p.index = r.readInt(32)
+    p.text = r.readCExoString(32)
+    p.x = r.readFloat()
+    p.y = r.readFloat()
+    p.z = r.readFloat()
+    result.mapPins.add p
+
+  # Sound objects
+  let soundCount = int(r.readWord(16))
+  for i in 0 ..< soundCount:
+    var s: AreaSound
+    s.id = r.readObjectIdServer()
+    for j in 0 ..< 3: s.boolsA[j] = r.readBool()
+    for j in 0 ..< 3: s.bytesA[j] = r.readByte(8)
+    s.floatA = r.readFloat()
+    s.dwordA = r.readDword(32)
+    s.byteB = r.readByte(8)
+    s.dwordB = r.readDword(32)
+    s.dwordC = r.readDword(32)
+    s.floatsB[0] = r.readFloat()
+    s.floatsB[1] = r.readFloat()
+    for j in 0 ..< 3: s.boolsB[j] = r.readBool()
+    for j in 0 ..< 5: s.floatsC[j] = r.readFloat()
+    let resrefCount = int(r.readWord(16))
+    for j in 0 ..< resrefCount: s.resrefs.add r.readCResRef(CnwResRefLen)
+    result.sounds.add s
+
+  # Placeable lights (lights-on list and special-light list)
+  result.lightsOnCount = r.readWord(16)
+  for i in 0 ..< int(result.lightsOnCount):
+    var l: AreaLight
+    l.id = r.readObjectIdServer()
+    l.word = r.readWord(16)
+    l.floatCount = 3
+    for j in 0 ..< 3: l.floats[j] = r.readFloat()
+    result.lightsOn.add l
+  result.specialLightCount = r.readWord(16)
+  for i in 0 ..< int(result.specialLightCount):
+    var l: AreaLight
+    l.id = r.readObjectIdServer()
+    l.word = r.readWord(16)
+    l.floatCount = 6
+    for j in 0 ..< 6: l.floats[j] = r.readFloat()
+    result.specialLights.add l
+  result.tailWordA = r.readWord(16)
+  result.tailWordB = r.readWord(16)
+
+# ---------------------------------------------------------------------------
+# Auxiliary in-world handlers — majors 0x35 (GUI event) and 0x36 (device)
+
+proc guiEventDisable*(eventId: int32; disable: bool; objectId: uint32): string =
+  ## SendServerToPlayerGuiEvent_Disable: major 0x35 minor 0x02.
+  ## Fields: INT event id, BOOL disable, OBJECTIDServer (build >= 8193).
+  var w = initCNWWriter(DirServerToClient, 0x35'u8, 0x02'u8)
+  w.writeInt(eventId, 32)
+  w.writeBool(disable)
+  w.writeObjectIdServer(objectId)
+  result = w.finish()
+
+type
+  GuiEventDisable* = object
+    eventId*: int32
+    disable*: bool
+    objectId*: uint32
+
+proc parseGuiEventDisable*(msg: string): GuiEventDisable =
+  requireHeader(msg, DirServerToClient, 0x35'u8, 0x02'u8)
+  var r = initCNWReader(msg)
+  result.eventId = r.readInt(32)
+  result.disable = r.readBool()
+  result.objectId = r.readObjectIdServer()
+
+proc deviceEcho*(data: openArray[byte]; response = false): string =
+  ## SendServerToPlayerDevice_EchoRequest (0x36/0x02) / EchoResponse
+  ## (0x36/0x03): DWORD length + opaque payload bytes.
+  var w = initCNWWriter(DirServerToClient, 0x36'u8,
+    if response: 0x03'u8 else: 0x02'u8)
+  w.writeDword(uint32(data.len), 32)
+  w.writeVoidPtr(data)
+  result = w.finish()
+
+proc parseDeviceEcho*(msg: string): seq[byte] =
+  if msg.len < 3 or byte(msg[0].ord) != DirServerToClient or
+      byte(msg[1].ord) != 0x36'u8 or
+      (byte(msg[2].ord) != 0x02'u8 and byte(msg[2].ord) != 0x03'u8):
+    raise newException(LegacyProtocolError, "not a device echo message")
+  var r = initCNWReader(msg)
+  let n = int(r.readDword(32))
+  result = r.readVoidPtr(n)
 
 # ---------------------------------------------------------------------------
 # Dialog — major 0x14
