@@ -21,6 +21,8 @@ import save_tests
 import space_tests
 import interact_tests
 import stats_tests
+import cdkey_tests
+import accounts_tests
 
 proc newTempDir(tag: string): string =
   result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())
