@@ -853,7 +853,10 @@ proc moveRequest*(w: World, actorId: uint32, x, y: float32,
                   run = false): bool =
   ## Client/DM movement intent: path-moves a creature to (x, y) in its
   ## current area. The goal is snapped onto the walkmesh when the area has
-  ## one; out-of-bounds or unreachable goals return false.
+  ## one; unreachable goals return false. A goal the actor already stands
+  ## on is an accepted no-op that stops any current move: a client that
+  ## re-sends its last destination after a reconnect must not be told
+  ## "no path" because the walk already finished.
   let ctx = w.host.ctx
   if not ctx.objects.hasKey(actorId): return false
   let actor = ctx.objects[actorId]
@@ -866,6 +869,11 @@ proc moveRequest*(w: World, actorId: uint32, x, y: float32,
     dest.x = snapped[0]
     dest.y = snapped[1]
     dest.z = snapped[2]
+  if abs(actor.posX - dest.x) < 0.001'f32 and
+     abs(actor.posY - dest.y) < 0.001'f32 and
+     abs(actor.posZ - dest.z) < 0.001'f32:
+    w.moves.del(actorId)
+    return true
   startMoveTo(w, actorId, dest, run)
 
 proc stepMove(w: World, objId: uint32): bool =

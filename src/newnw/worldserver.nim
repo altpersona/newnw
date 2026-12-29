@@ -407,9 +407,14 @@ proc handleMove(gs: var GameServer; pkt: Packet): seq[string] =
   let x = float32(p["x"].getFloat())
   let y = float32(p["y"].getFloat())
   let run = p.hasKey("run") and p["run"].kind == JBool and p["run"].getBool
-  if not gs.world.moveRequest(b.pcId, x, y, run):
-    return @[errReply(pkt.sessionId, pkt.seq, "no_path")]
   let ctx = gs.world.host.ctx
+  if not gs.world.moveRequest(b.pcId, x, y, run):
+    let at = ctx.objects[b.pcId]
+    gs.emitEvent("move_rejected", %*{"pcId": js(b.pcId),
+      "account": js(b.accountName), "area": js(b.areaId),
+      "x": js(x), "y": js(y),
+      "px": js(at.posX), "py": js(at.posY), "pz": js(at.posZ)})
+    return @[errReply(pkt.sessionId, pkt.seq, "no_path")]
   let o = ctx.objects[b.pcId]
   let payload = %*{"simMs": js(gs.world.simMs), "round": js(gs.world.round),
     "time": js($gs.world.clock.parts), "accepted": js(b.pcId),

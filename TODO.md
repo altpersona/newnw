@@ -232,6 +232,19 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `newnw-soak72` (systemd-run --user, 0.27.0, `reports/soak-72h/`); verify
   clean report + flat gauges when it completes (due 2026-12-31 ~22:34
   EST), then LAN co-op and `reports/soak-72h.md`.
+  **Attempt 3 FAILED 2026-12-29 03:52 EST** at 5 h 16 m / 37,902 cycles:
+  `soak0/hero` and `soak1/hero` both got `move error: no_path`, each on
+  the first move after an abrupt-drop reconnect (0.27.0+; output kept in
+  `reports/soak-72h-attempt3-nopath/`). **Diagnosed 2026-12-29 (S2z):**
+  the move goal was the point the PC already stood on — after a drop
+  there is no `bye`, the PC kept walking through re-auth and arrived, and
+  the next cycle re-requests the same goal; walkmesh ruled out by a
+  stop-position sweep on the real start area. Fixed in 0.31.1 (at-goal
+  move = accepted no-op). **Attempt 4 launched 2026-12-29 05:31 EST** as
+  user systemd unit `newnw-soak72` (systemd-run --user, 0.31.1,
+  `reports/soak-72h/`); verify clean report + flat gauges when it
+  completes (due 2027-01-01 ~05:31 EST), then LAN co-op and
+  `reports/soak-72h.md`.
 - [x] **Oracle combat dual-run capture**: combat fixture module from the
   PRC8_Tester seed (GIT-placed controlled sheets via the shared
   `tests/fixtures/combat_probe/` templates/scripts; `tools/oracle/combat_probe.sh`

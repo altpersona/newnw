@@ -126,8 +126,9 @@ movement/chat/DM/char-create, UDP world loop). Tests:
   path-moves the bound PC in its current area via the M2.7 walkmesh A*
   (goal snapped to the nearest walkable point), replying `state
   {"simMs", "round", "time", "accepted": <pcId>, "x", "y", "z"}`. Position
-  changes arrive in subsequent `state` deltas. `error` `no_path` when the
-  goal is unreachable/identical; `bad_request` when `x`/`y` are missing or
+  changes arrive in subsequent `state` deltas. A goal the PC already stands
+  on is an accepted no-op (it cancels a move in progress). `error` `no_path`
+  only when the goal is unreachable; `bad_request` when `x`/`y` are missing or
   not numeric; `bad_state` when the session is not attached to a PC.
 - **Chat** (`chat`): trimmed 1..256 characters; invalid lengths get
   `bad_request`. The line is appended to the world log as
@@ -286,7 +287,9 @@ sampled at snapshot time.
 Structured server events are JSONL records
 `{"ts":<ms>,"event":<name>,...fields}`. Events: `auth_ok`, `auth_fail`,
 `char_create`, `enter` (with `resumed`), `enter_failed`, `leave` (with
-`deliberate`), `bye`, `pc_save` (failure detail), `malformed`, `send_error`,
+`deliberate`), `bye`, `pc_save` (failure detail), `move_rejected` (a
+`no_path` reply, with the requested `x`/`y` and the PC position
+`px`/`py`/`pz`), `malformed`, `send_error`,
 `recv_error`, plus `log` for loop messages. `--log-file <path>` appends
 event records; `--log-json` makes the stderr log JSONL instead of text.
 The listen banner (`newnw server listening on udp://...`) stays on stdout.

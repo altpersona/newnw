@@ -505,6 +505,32 @@ Session log:
   72 h soak watch/gate (`newnw-soak72`, due 2026-12-31 22:34 EST),
   full-EE data refresh.
 
+- 2026-12-29 S2z (zai, segment #24) — M3 gate soak fix; no WP closed.
+  Attempt #3 (`newnw-soak72`) had failed at 03:52 EST after 5 h 16 m /
+  37,902 cycles: `move error: no_path` on both clients, each on the
+  first move after an abrupt-drop reconnect. Root cause: a `move` whose
+  goal is the point the PC already stands on was answered `no_path`;
+  after a drop there is no `bye`, the PC keeps walking through re-auth,
+  and the next cycle re-requests that same point. Ruled out on the real
+  PRC8_Tester start area: walkmesh/pathing (2,442 stop positions on all
+  12 soak edges x 11 goals = 29,304 requests, none off-mesh, only
+  at-goal requests rejected) and server stalls (5 s metrics cadence, no
+  gap over 5.1 s, zero uptime drift). Fix 0.31.1: `world.moveRequest`
+  treats an at-goal move as an accepted no-op that cancels a move in
+  progress; genuine rejections emit `move_rejected` (goal + PC
+  position). `tests/worldserver_tests.nim` movement test flipped to the
+  new contract; `nim c -r tests/all.nim` 273/273. Attempt #3 output
+  kept in `reports/soak-72h-attempt3-nopath/`; attempt #4 launched
+  05:31 EST (`systemd-run --user --unit=newnw-soak72`, 0.31.1,
+  `reports/soak-72h/`), due 2027-01-01 ~05:31 EST. Session #23 (killed
+  mid-WP5) left nothing in the tree; its disassembly scratch and capture
+  tool were copied to `Saved/legacy-wp5/` (ignored) and its stock-server
+  container `legacy-wp5` (8193.37.17, host net, UDP 5122) is left
+  running for WP5 live verification. WP5 itself not started (quota).
+  Progress stays 33/39 WPs (~85%). Next: M3.5 WP5 GameObjUpdate 0x05/0x01
+  command stream (A/P/U/I/D), then 72 h soak watch/gate, full-EE data
+  refresh.
+
 ## 2. Proposed source layout
 
 ```

@@ -584,3 +584,58 @@ same 0x05/0x01 stream; captured enter-area stream had A(creature) 541,
 `44 00 00 00 7f XX 00 00 00` with invalid-ids) and U(item flags
 0xfffffff3). Parallel: 72 h soak watch/gate (`newnw-soak72`, due
 2026-12-31 22:34 EST), full-EE data refresh for V0, soak LAN co-op gate.
+
+## Handoff (2026-12-29, segment #24)
+
+No work package closed this segment (quota ran to the soak fix). Tree
+clean at 0.31.1; `nim c -r tests/all.nim` 273/273.
+
+- **Soak attempt #3 had failed** (the #22 handoff said it was active):
+  `newnw-soak72` exited 2026-12-29 03:52 EST after 5 h 16 m / 37,902
+  cycles, `ok=false`, failures `soak0/hero: move error: no_path` (after
+  cycle 21450) and `soak1/hero: move error: no_path` (after cycle 16450)
+  — both on the first move after an abrupt-drop reconnect.
+- **Root cause** (fixed, 0.31.1): `moveRequest` answered `no_path` when
+  the move goal was the point the PC already stood on (old contract
+  "goal unreachable/identical", asserted by a test). The soak's first
+  move of each cycle targets the previous cycle's last goal; after a
+  drop there is no `bye`, so the PC keeps walking through the ~0.5 s
+  re-auth and sometimes arrives. Ruled out: walkmesh/pathing (scratch
+  sweep on the real start area: every 5 mm stop on all 12 soak edges to
+  all 11 soak goals, 29,304 requests, zero off-mesh stops, zero path
+  failures) and server stalls (metrics cadence 5 s, max gap 5.1 s, zero
+  uptime drift). An at-goal move is now an accepted no-op that cancels a
+  move in progress; genuine rejections log a `move_rejected` event.
+- **Soak attempt #4 running**: `systemctl --user status newnw-soak72`,
+  launched 2026-12-29 05:31 EST, 0.31.1, `reports/soak-72h/`, due
+  2027-01-01 ~05:31 EST. Watch: `grep -c '"errors":[1-9]'
+  reports/soak-72h/soak-progress.jsonl` must stay 0, and any
+  `move_rejected` record in `reports/soak-72h/server.jsonl` is a real
+  path failure (it carries the goal and the PC position). Attempt #3
+  output: `reports/soak-72h-attempt3-nopath/`.
+- **Session #23 (killed mid-WP5) left nothing in the git tree.** Adopted
+  as WP5 inputs, copied to `Saved/legacy-wp5/` (git-ignored):
+  `wp5bin/nwserver` (pinned `nwserver-linux` 8193.37.17, extracted from
+  the image), disassembly excerpts it dumped (no function headers; the
+  read below is from their symbols): `create.txt`/`create2.txt`
+  (object-type switch incl. OBJECT_TYPE_AREAOFEFFECTOBJECT +
+  `ObjectVisualTransformData`: the `A` create path), `uobj.txt`/
+  `uobj_clean.txt` (OBJECT_TYPE_CREATURE + `g_pRules`: the `U` update
+  path), and `papp.txt`, `del.txt`, `vt.txt` (not identified this
+  segment); helper scripts `annot.py`/`callscan.py`/`inspect.py` (frame
+  inspector)/`off.py`; and the capture tool `wp5_capture.nim` (dumps
+  every server 0x05 message; `cap_0.bin`..`cap_7.bin` are its frames).
+  The stock server it used is still up: docker container `legacy-wp5`
+  (`nwnxee/unified:build8193.37.17`, host net, UDP 5122, module
+  PRC8_Tester, vault bind-mount `/tmp/wp5vault` -> `/nwn/run`,
+  character `delldavis`, player password `x`, cdkey ini
+  `~/.local/share/Neverwinter Nights/cdkey.ini`). Reuse it for WP5 live
+  verification, then `docker rm -f legacy-wp5`. A stale never-started
+  container `upbeat_heisenberg` (same image, created 2026-12-28 23:32
+  EST) was left alone.
+
+Next up (unchanged, not started): M3.5 WP5 GameObjUpdate 0x05/0x01
+command-stream decode — the #22 handoff below has the per-command field
+notes, and `Saved/legacy-wp5/wp5bin/*.txt` is the disassembly to read.
+Parallel: soak attempt #4 watch/gate (due 2027-01-01 ~05:31 EST),
+full-EE data refresh for V0, soak LAN co-op gate.

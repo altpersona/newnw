@@ -286,12 +286,24 @@ suite "M3.2 world attach and replication":
              abs(u["x"].getFloat - 5.0) < 0.05:
             sawMove = true
     check sawMove
-    # moving to the current spot is rejected as no path
+    # re-sending the destination the PC already stands on (a client that
+    # re-requests its last goal after a reconnect) is an accepted no-op that
+    # cancels a move in progress, not a no_path error
+    discard gs.grabOutbox()
+    inc seq
+    let away = decoded(gs.handleDatagram(packet(pkMove, sid, seq,
+      %*{"x": 2.0, "y": 2.0}), RemoteA))
+    check away[0].kind == pkState
     inc seq
     let same = decoded(gs.handleDatagram(packet(pkMove, sid, seq,
       %*{"x": 5.0, "y": 2.0}), RemoteA))
-    check same[0].kind == pkError
-    check same[0].payload["code"].getStr == "no_path"
+    check same.len == 1
+    check same[0].kind == pkState
+    check same[0].payload["accepted"].getInt == pcId.int64
+    gs.advance(2000)
+    let still = w.host.ctx.objects[pcId]
+    check abs(still.posX - 5.0'f32) < 0.05'f32
+    check abs(still.posY - 2.0'f32) < 0.05'f32
     # malformed move
     inc seq
     let bad = decoded(gs.handleDatagram(packet(pkMove, sid, seq,

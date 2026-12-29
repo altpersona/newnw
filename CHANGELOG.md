@@ -1,5 +1,23 @@
 # CHANGELOG — newnw
 
+## 0.31.1 — 2026-12-29
+- M3 gate soak fix. Attempt #3 failed at 5 h 16 m (37,902 cycles) with
+  `move error: no_path` on both soak clients, each on the first move
+  after an abrupt-drop reconnect. Cause: a `move` whose goal was the
+  point the PC already stood on was answered `no_path`. After a drop
+  there is no `bye`, so the PC keeps walking through the re-auth; when
+  it reaches the target, the next cycle re-requests that same point.
+  `world.moveRequest` now treats an at-goal move as an accepted no-op
+  that cancels a move in progress, and a genuine rejection emits a
+  `move_rejected` event with the requested goal and the PC position.
+  Walkmesh ruled out on the real start area: every 5 mm stop on all 12
+  soak move edges (2,442 positions) paths to every soak goal (29,304
+  requests, none off-mesh). `formats/net-protocol.md` move/event text;
+  `tests/worldserver_tests.nim` movement test now asserts the accepted
+  no-op and the cancelled move. Attempt #3 output kept in
+  `reports/soak-72h-attempt3-nopath/`; attempt #4 launched 2026-12-29
+  05:31 EST as user unit `newnw-soak72` (due 2027-01-01 ~05:31 EST).
+
 ## 0.31.0 — 2026-12-29
 - M3.5 WP4 legacy area payload decode + auxiliary handlers:
   `legacy_msg.parseAreaClientArea` now decodes the full
