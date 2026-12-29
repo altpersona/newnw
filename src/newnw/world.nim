@@ -824,6 +824,25 @@ proc startMoveTo(w: World, actorId: uint32, dest: Location, run: bool): bool =
     nextStepMs: w.simMs + MoveTickMs)
   true
 
+proc moveRequest*(w: World, actorId: uint32, x, y: float32,
+                  run = false): bool =
+  ## Client/DM movement intent: path-moves a creature to (x, y) in its
+  ## current area. The goal is snapped onto the walkmesh when the area has
+  ## one; out-of-bounds or unreachable goals return false.
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(actorId): return false
+  let actor = ctx.objects[actorId]
+  if actor.kind != okCreature: return false
+  var dest = Location(areaId: actor.areaId, x: x, y: y, z: actor.posZ,
+                      facing: actor.facing)
+  let sp = w.spaces.getOrDefault(actor.areaId)
+  if sp != nil and sp.faces.len > 0:
+    let snapped = nearestWalkablePoint(sp, x, y)
+    dest.x = snapped[0]
+    dest.y = snapped[1]
+    dest.z = snapped[2]
+  startMoveTo(w, actorId, dest, run)
+
 proc stepMove(w: World, objId: uint32): bool =
   let ctx = w.host.ctx
   if not w.moves.hasKey(objId) or not ctx.objects.hasKey(objId):
@@ -2154,12 +2173,14 @@ proc gffTemplateInt(root: GffStruct, label: string,
   if root.hasField(label, GffByte): return int32(root[label, GffByte])
   default
 
-proc spawnCreatureTemplate(w: World, resref: string,
-                           masterId: uint32): uint32 =
-  ## Spawns a creature from a `.utc` template next to `masterId` (same area,
-  ## +1 m east) with `masterId` recorded as its master.
+proc spawnCreatureTemplateAt*(w: World, resref: string, areaId: uint32,
+                              x, y, z, facing: float32,
+                              masterId: uint32 = 0): uint32 =
+  ## Spawns a creature from a `.utc` template at an explicit area position.
   let ctx = w.host.ctx
   if resref.len == 0 or w.resources.isNil: return 0
+  if areaId == 0 or not ctx.objects.hasKey(areaId) or
+     ctx.objects[areaId].kind != okArea: return 0
   let data = w.resources(resref.toLowerAscii, "utc")
   if data.isNone:
     w.host.errors.add("creature template not found: " & resref)
@@ -2171,8 +2192,6 @@ proc spawnCreatureTemplate(w: World, resref: string,
     w.host.errors.add("creature template invalid: " & resref)
     return 0
   if root.isNil: return 0
-  let master = ctx.objects.getOrDefault(masterId, WorldObject())
-  if master.areaId == 0 or not ctx.objects.hasKey(master.areaId): return 0
   var tag = root.getOrDefault("Tag", "")
   if tag.len == 0: tag = resref
   var name = locText(root.getOrDefault("LocName", newCExoLocString()))
@@ -2180,12 +2199,12 @@ proc spawnCreatureTemplate(w: World, resref: string,
     name = locText(root.getOrDefault("FirstName", newCExoLocString()))
   if name.len == 0: name = tag
   let id = ctx.addObject(okCreature, tag, name, resref.toLowerAscii,
-                         areaId = master.areaId)
+                         areaId = areaId)
   var o = ctx.objects[id]
-  o.posX = master.posX + 1.0'f32
-  o.posY = master.posY
-  o.posZ = master.posZ
-  o.facing = master.facing
+  o.posX = x
+  o.posY = y
+  o.posZ = z
+  o.facing = facing
   o.onHeartbeat = $root.getOrDefault("ScriptHeartbeat", GffResRef(""))
   o.onAttacked = $root.getOrDefault("ScriptAttacked", GffResRef(""))
   o.onDamaged = $root.getOrDefault("ScriptDamaged", GffResRef(""))
@@ -2208,6 +2227,18 @@ proc spawnCreatureTemplate(w: World, resref: string,
         level: max(1'i32, gffTemplateInt(cs, "ClassLevel", 1)))
   ctx.chars[id] = ch
   id
+
+proc spawnCreatureTemplate(w: World, resref: string,
+                           masterId: uint32): uint32 =
+  ## Spawns a creature from a `.utc` template next to `masterId` (same area,
+  ## +1 m east) with `masterId` recorded as its master.
+  let ctx = w.host.ctx
+  let master = ctx.objects.getOrDefault(masterId, WorldObject())
+  if masterId == 0 or master.areaId == 0 or
+     not ctx.objects.hasKey(master.areaId):
+    return 0
+  spawnCreatureTemplateAt(w, resref, master.areaId, master.posX + 1.0'f32,
+                          master.posY, master.posZ, master.facing, masterId)
 
 proc summonAssociate(w: World, masterId: uint32, kind: int32,
                      localKey: string): uint32 =

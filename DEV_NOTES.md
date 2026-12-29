@@ -196,54 +196,55 @@ greenfield (V0 exists to kill that risk early).
 - **Legal line**: assets are owned copies; personal/server play fine; no
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
-## Handoff (2026-12-28, segment #12)
+## Handoff (2026-12-28, segment #13)
 
-M3.1 complete (0.21.0): protocol spec + server loop/sessions + accounts.
-The tree held unfinished work from segment #11 (killed mid-package):
-`accounts.nim`, `cdkey.nim`, their tests, `checksums` nimble dep and a
-partial `tests/all.nim` edit. Adopted it, fixed it to green (per-statement
-schema exec, getRow empty-row checks, account-name min length 3, identity
-relink/no-account rules, SQLite text/number comparison), wrote
-`formats/accounts.md`, and committed it as the M3.1 foundation.
+M3.2 complete (0.22.0): login/char select-create + world replication.
+Delivered:
+- `src/newnw/worldserver.nim` — `GameServer` wrapping `ServerCore` + `World`
+  + vaults: `handleDatagram` (core pass-through plus world kinds),
+  PC attach/import/detach/save, `tick`, `advance`, chunked `area` snapshots
+  and `state` deltas, chat + script-log forwarding, DM commands,
+  char create, `pollWorldOnce` UDP loop with outbox flush.
+- `src/newnw/save.nim` — `newnw-character` v1 vault doc:
+  `saveCharacter(w, pcId)` / `importCharacter(w, data, fallbackArea)`
+  round-trip sheet, combat, applied effects, inventory/items/item-properties,
+  gold, locals (incl. object/location/effect/property remap), referenced
+  locations and quest log; item/effect/location handles remapped on import,
+  walkmesh-snapped placement, saved-area resref match else module entry.
+- `src/newnw/protocol.nim` — packet kinds 14–22 (`move`, `state`, `chat`,
+  `chatMsg`, `dm`, `dmResult`, `area`, `createChar`, `charCreated`);
+  `server.nim` rejects them as unexpected on the core-only path.
+- `src/newnw/world.nim` — `moveRequest*` (walkmesh A* movement intent),
+  `spawnCreatureTemplateAt*` (explicit area/position `.utc` spawn, shared
+  with summon template spawn).
+- `src/newnw/natives.nim` — `EngineCtx.pcPublicKeys` + native 369
+  `GetPCPublicCDKey(oPC, bForDMCheck)` (flag ignored; returns presented
+  public part or empty).
+- CLI `newnw server` — `--root`, repeatable `--hak`, `--module-file`,
+  `--user-dir`, `--speed`; builds resman stack and loads module/rules when
+  content is present, world-backed UDP loop otherwise auth-only.
+- Headless deploy: `Dockerfile` (named `nwn-vendor` build context for
+  `../nwn/vendor`), `docker-compose.yml`, `docker/entrypoint.sh`. Built
+  image verified with `docker build`; container `account create/list` and
+  auth-only server startup (`listening ... areas=0`) smoke-tested.
+- Docs/specs: `formats/net-protocol.md` (kinds, world attach/replication/
+  intents, errors, CLI/Docker), `formats/accounts.md` (vault doc format,
+  GetPCPublicCDKey), `formats/cli.md` (server flags).
+- Tests: `tests/worldserver_tests.nim` (12 tests: char create + enter +
+  snapshot + CD key, snapshot chunk cap, movement + deltas, chat/script
+  forwarding, DM commands, char-create validation, bye save/re-enter,
+  idle-disconnect resume same object, auth resume binding, UDP loopback
+  world handshake, vault doc round-trip incl. item/effect/local/quest
+  remap, invalid docs).
 
-Delivered in M3.1:
-- `src/newnw/cdkey.nim` — EE `cdkey.ini` parser (comments, `#`-disabled
-  entries, case-insensitive duplicate rule: first active wins) and the
-  nwserver `CDUtil` key scheme (alphabet, 8-char public part, 7-char
-  base-26 CRC-32 check, SHA-1 fingerprint) with reference vectors.
-- `src/newnw/accounts.nim` — server-state SQLite DB schema v1
-  (`server_meta`, `accounts`, `identities`, `key_bans`, `vault`), account
-  CRUD/roles/bans, vault slots, PBKDF2-HMAC-SHA256 verifiers with calibrated
-  iterations, challenge/proof login (HMAC transcript bound to session id,
-  both nonces, account; constant-time compare; dummy challenge for unknown
-  accounts), identity import/relink, key bans, `LocalAuth` and pluggable
-  `ExternalAuth` (`verify` callback, `required`/`fallback`).
-- `src/newnw/protocol.nim` — newnw UDP control protocol v1: 18-byte header
-  (magic NNWP, version, kind, flags, session id, seq, payload length) +
-  JSON payload, 1200-byte datagram cap, 13 packet kinds.
-- `src/newnw/server.nim` — `ServerCore` sessions (`challenged →
-  authenticated → in_world`), hello/challenge/auth/authResult,
-  listChars/chars (vault rows), selectChar/enter (no world object yet),
-  ping/pong, bye/byeAck, error codes, per-session seq dedupe and endpoint
-  binding, challenge TTL (30 s)/idle (120 s)/resume window (60 s), one
-  session per account with reconnect resume of an in-world slot, injectable
-  clock, `tick`, and the UDP transport (`openUdpServer`, `pollOnce`).
-- CLI: `newnw account create|list|passwd|set-role|ban|unban|delete`,
-  `newnw cdkey import|list|ban|unban`, `newnw server` (default state DB
-  `data/db/server-state.sqlite`, default bind 127.0.0.1:27000).
-- Docs/specs: `formats/accounts.md`, `formats/net-protocol.md`,
-  `formats/cli.md` server-state section. Tests: `tests/cdkey_tests.nim`,
-  `tests/accounts_tests.nim`, `tests/server_tests.nim` (incl. real loopback
-  UDP handshake).
+Verification: full `nim c -r tests/all.nim` green (212/212);
+`docker build --build-context nwn-vendor=../nwn/vendor -t newnw-server:test .`
+succeeded; container CLI + server startup smoke-tested.
 
-Verification: full `nim c -r tests/all.nim` green (200/200);
-CLI smoke-tested end-to-end on a temp state DB (create/passwd/list/ban/
-unban/set-role/delete, cdkey import/list, server listen line + poll loop).
-
-Next up: M3.2 login/char select/create + world replication — attach
-in-world sessions to `World` (spawn PC from vault save, char creation),
-area state replication, movement/chat/DM commands, reconnect state
-preservation, headless docker deploy. Parallel open items unchanged:
-P0.6 legacy protocol spike, full-EE data refresh. Deferred from M3.1:
-payload fragmentation, transport crypto/rate limiting, `GetPCPublicCDKey`
-script visibility, world attach.
+Next up: M3.3 soak harness + metrics/logs baseline (72 h headless soak,
+2 clients co-op/reconnect gate). Parallel open items unchanged: P0.6 legacy
+protocol spike, full-EE data refresh, oracle combat dual-run capture.
+Deferred from M3.2: client inventory/equipment/dialogue/use/trigger intents,
+module OnClientEnter/PC spawn hooks, visual event/dialogue replication,
+generic payload fragmentation, transport crypto/rate limiting,
+`GetPCPlayerName`/`GetPCIPAddress`, periodic live-session PC saves.

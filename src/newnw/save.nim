@@ -12,7 +12,8 @@ import std/[algorithm, json, options, sequtils, streams, strutils, tables]
 
 import neverwinter/gff
 
-import newnw/[nwvm, natives, world, rules, items, campaign, interact]
+import newnw/[nwvm, natives, world, rules, items, campaign, interact, combat,
+              effects, space]
 
 const
   SaveFormat* = "newnw-save"
@@ -733,6 +734,404 @@ proc loadWorld*(resolver: proc (name: string): Option[string],
   if campaignPath.len == 0:
     restoreCampaign(w.campaign, root["campaign"])
   result = w
+
+# ---- character vault documents (M3.2) ----
+
+const
+  CharacterFormat* = "newnw-character"
+  CharacterVersion* = 1
+
+proc collectCharacterItemIds(w: World, pcId: uint32): seq[uint32] =
+  let ctx = w.host.ctx
+  var seen = initTable[uint32, bool]()
+  var stack = ctx.inventory.getOrDefault(pcId, @[])
+  while stack.len > 0:
+    let id = stack.pop()
+    if id == 0 or seen.hasKey(id) or not ctx.items.hasKey(id): continue
+    seen[id] = true
+    result.add id
+    for child in ctx.inventory.getOrDefault(id, @[]):
+      stack.add child
+  result.sort()
+
+proc jQuestLog(log: QuestLog): JsonNode =
+  var states = newJObject()
+  for plot, state in log.states: states[plot] = js(state)
+  var awarded = newJArray()
+  for plot in log.xpAwarded: awarded.add js(plot)
+  %*{"states": states, "xpAwarded": awarded}
+
+proc jLocalMap(tbl: Table[string, VmValue]): JsonNode =
+  result = newJObject()
+  for name, v in tbl: result[name] = jLocalValue(v)
+
+proc saveCharacter*(w: World, pcId: uint32): string =
+  ## Serializes one PC (sheet, effects, inventory/items, gold, locals, quest
+  ## log, position) as a versioned `newnw-character` JSON vault document.
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(pcId) or ctx.objects[pcId].kind != okCreature:
+    raise newException(ValueError, "no such creature: " & $pcId)
+  let pcObj = ctx.objects[pcId]
+  let itemIds = collectCharacterItemIds(w, pcId)
+  var areaResref = ""
+  if pcObj.areaId != 0 and ctx.objects.hasKey(pcObj.areaId):
+    areaResref = ctx.objects[pcObj.areaId].resref
+  var root = %*{"format": js(CharacterFormat),
+    "version": js(CharacterVersion), "pcId": js(pcId),
+    "areaResref": js(areaResref)}
+  var objs = newJArray()
+  objs.add jObject(pcObj)
+  for iid in itemIds:
+    if ctx.objects.hasKey(iid): objs.add jObject(ctx.objects[iid])
+  root["objects"] = objs
+  var chars = newJObject()
+  if ctx.chars.hasKey(pcId): chars[$pcId] = jChar(ctx.chars[pcId])
+  root["chars"] = chars
+  var combat = newJObject()
+  if ctx.combat.hasKey(pcId): combat[$pcId] = jCombat(ctx.combat[pcId])
+  root["combat"] = combat
+  let effIds = ctx.appliedEffects.getOrDefault(pcId, @[])
+  var effs = newJObject()
+  for eid in effIds:
+    if ctx.effects.hasKey(eid): effs[$eid] = jEffect(ctx.effects[eid])
+  root["effects"] = effs
+  root["appliedEffects"] = %*[{"target": js(pcId), "handles": jU32Arr(effIds)}]
+  var items = newJObject()
+  var props = newJObject()
+  var inv = newJObject()
+  var gold = newJObject()
+  for iid in itemIds:
+    if not ctx.items.hasKey(iid): continue
+    let sh = ctx.items[iid]
+    items[$iid] = jItem(sh)
+    for pid in sh.properties:
+      if ctx.itemProps.hasKey(pid): props[$pid] = jItemProp(ctx.itemProps[pid])
+    if ctx.inventory.hasKey(iid): inv[$iid] = jU32Arr(ctx.inventory[iid])
+    if ctx.gold.hasKey(iid): gold[$iid] = js(ctx.gold[iid])
+  inv[$pcId] = jU32Arr(ctx.inventory.getOrDefault(pcId, @[]))
+  if ctx.gold.hasKey(pcId): gold[$pcId] = js(ctx.gold[pcId])
+  root["items"] = items
+  root["itemProps"] = props
+  root["inventory"] = inv
+  root["gold"] = gold
+  var locals = newJObject()
+  for id in (@[pcId] & itemIds):
+    if ctx.locals.hasKey(id): locals[$id] = jLocalMap(ctx.locals[id])
+  root["locals"] = locals
+  var locs = newJObject()
+  for id in (@[pcId] & itemIds):
+    if not ctx.locals.hasKey(id): continue
+    for name, v in ctx.locals[id]:
+      if v.kind == vkLocation and ctx.locations.hasKey(v.locVal):
+        locs[$v.locVal] = jLocation(ctx.locations[v.locVal])
+  root["locations"] = locs
+  var qlogs = newJObject()
+  if w.questLogs.hasKey(pcId): qlogs[$pcId] = jQuestLog(w.questLogs[pcId])
+  root["questLogs"] = qlogs
+  result = $root
+
+proc remapLocalValue(v: VmValue; idMap: Table[uint32, uint32];
+                     locMap: Table[uint32, uint32];
+                     effMap: Table[uint32, uint32];
+                     propMap: Table[uint32, uint32]): VmValue =
+  result = v
+  case v.kind
+  of vkObject:
+    result = vmObject(idMap.getOrDefault(v.objVal, 0'u32))
+  of vkLocation:
+    let nl = locMap.getOrDefault(v.locVal, 0'u32)
+    result = if nl != 0: vmLocation(nl) else: vmInt(0)
+  of vkEffect:
+    let ne = effMap.getOrDefault(v.effectVal, 0'u32)
+    result = if ne != 0: vmEffect(ne) else: vmInt(0)
+  of vkItemProperty:
+    let np = propMap.getOrDefault(v.ipVal, 0'u32)
+    result = if np != 0: vmItemProperty(np) else: vmInt(0)
+  else: discard
+
+proc importCharacter*(w: World, data: string,
+                      fallbackArea: uint32 = 0): uint32 =
+  ## Spawns a PC from a `newnw-character` vault document into `w`. The PC
+  ## goes to the saved area when its resref still exists in the world,
+  ## otherwise to `fallbackArea` (or the module start location) at the entry
+  ## point. Item/effect/location handles are remapped to fresh ids in `w`.
+  ## Raises ValueError on unreadable or unsupported documents.
+  var root: JsonNode
+  try:
+    root = parseJson(data)
+  except CatchableError as e:
+    raise newException(ValueError, "character JSON parse failed: " & e.msg)
+  if root.kind != JObject or getS(root, "format") != CharacterFormat:
+    raise newException(ValueError, "not a newnw-character document")
+  if getI32(root, "version") != CharacterVersion:
+    raise newException(ValueError, "unsupported character version " &
+      $getI32(root, "version"))
+  let ctx = w.host.ctx
+  let oldPc = getU32(root, "pcId")
+  var pcJson: JsonNode = nil
+  for n in jArr(root, "objects"):
+    if getU32(n, "id") == oldPc and parseKind(getS(n, "kind")) == okCreature:
+      pcJson = n
+      break
+  if pcJson.isNil:
+    for n in jArr(root, "objects"):
+      if parseKind(getS(n, "kind")) == okCreature:
+        pcJson = n
+        break
+  if pcJson.isNil:
+    raise newException(ValueError, "character document has no creature")
+  let saved = fromObject(pcJson)
+  let savedOldPc = saved.id
+  let savedAreaResref = getS(root, "areaResref").toLowerAscii
+  var destArea = 0'u32
+  var useSavedPos = false
+  if savedAreaResref.len > 0:
+    for aid in ctx.areas:
+      if aid != 0 and ctx.objects.hasKey(aid) and
+         ctx.objects[aid].resref.toLowerAscii == savedAreaResref:
+        destArea = aid
+        useSavedPos = true
+        break
+  if destArea == 0:
+    if fallbackArea != 0 and ctx.objects.hasKey(fallbackArea) and
+       ctx.objects[fallbackArea].kind == okArea:
+      destArea = fallbackArea
+    elif ctx.startLocation.areaId != 0 and
+         ctx.objects.hasKey(ctx.startLocation.areaId) and
+         ctx.objects[ctx.startLocation.areaId].kind == okArea:
+      destArea = ctx.startLocation.areaId
+    elif ctx.areas.len > 0:
+      destArea = ctx.areas[0]
+  if destArea == 0:
+    raise newException(ValueError, "world has no area to place the character")
+  var posX = saved.posX
+  var posY = saved.posY
+  var posZ = saved.posZ
+  var facing = saved.facing
+  if not useSavedPos and ctx.startLocation.areaId == destArea:
+    posX = ctx.startLocation.x
+    posY = ctx.startLocation.y
+    posZ = ctx.startLocation.z
+    facing = ctx.startLocation.facing
+  let sp = w.spaces.getOrDefault(destArea)
+  if sp != nil and sp.faces.len > 0:
+    let snap = nearestWalkablePoint(sp, posX, posY)
+    posX = snap[0]
+    posY = snap[1]
+    posZ = snap[2]
+  let newId = ctx.addObject(okCreature, saved.tag, saved.name, saved.resref,
+                            areaId = destArea, isPC = true)
+  var o = saved
+  o.id = newId
+  o.areaId = destArea
+  o.isPC = true
+  o.commandable = true
+  o.masterId = 0
+  o.transitionTarget = 0
+  o.queue = @[]
+  o.posX = posX
+  o.posY = posY
+  o.posZ = posZ
+  o.facing = facing
+  o.nextHeartbeatMs = ctx.now() + RoundMs
+  ctx.objects[newId] = o
+
+  var idMap = initTable[uint32, uint32]()
+  idMap[savedOldPc] = newId
+  let itemDocs = jObj(root, "items")
+  var itemJsonById = initTable[uint32, JsonNode]()
+  for n in jArr(root, "objects"):
+    let oid = getU32(n, "id")
+    if oid != savedOldPc and parseKind(getS(n, "kind")) == okItem:
+      itemJsonById[oid] = n
+  var oldItemIds: seq[uint32] = @[]
+  for key, _ in itemDocs.pairs:
+    try:
+      let oid = uint32(parseInt(key))
+      if oid != 0 and oid notin oldItemIds: oldItemIds.add oid
+    except ValueError: discard
+  for oid in itemJsonById.keys:
+    if oid notin oldItemIds: oldItemIds.add oid
+  oldItemIds.sort()
+  for oid in oldItemIds:
+    var base = WorldObject(id: oid, kind: okItem)
+    if itemJsonById.hasKey(oid): base = fromObject(itemJsonById[oid])
+    let shOpt = if itemDocs.hasKey($oid) and itemDocs[$oid].kind == JObject:
+                  some(fromItem(itemDocs[$oid])) else: none(ItemSheet)
+    let resref = if shOpt.isSome: shOpt.get().resref else: base.resref
+    let iid = ctx.addObject(okItem, base.tag, base.name, resref, areaId = 0)
+    var io = base
+    io.id = iid
+    io.areaId = 0
+    io.masterId = 0
+    io.queue = @[]
+    io.nextHeartbeatMs = ctx.now() + RoundMs
+    ctx.objects[iid] = io
+    idMap[oid] = iid
+    if shOpt.isSome: ctx.items[iid] = shOpt.get()
+
+  let propDocs = jObj(root, "itemProps")
+  var propMap = initTable[uint32, uint32]()
+  for key, _ in itemDocs.pairs:
+    var oid: uint32
+    try: oid = uint32(parseInt(key))
+    except ValueError: continue
+    if not idMap.hasKey(oid) or not ctx.items.hasKey(idMap[oid]): continue
+    let newItem = idMap[oid]
+    var sh = ctx.items[newItem]
+    sh.possessor = if sh.possessor != 0:
+                     idMap.getOrDefault(sh.possessor, 0'u32) else: 0'u32
+    var newProps: seq[uint32] = @[]
+    for ph in sh.properties:
+      if not propDocs.hasKey($ph) or propDocs[$ph].kind != JObject: continue
+      var p = fromItemProp(propDocs[$ph])
+      let newPh = ctx.nextItemPropId
+      inc ctx.nextItemPropId
+      p.id = newPh
+      p.attachedItem = newItem
+      if p.expireMs != high(int64) and p.expireMs < ctx.now():
+        p.expireMs = ctx.now()
+      ctx.itemProps[newPh] = p
+      propMap[ph] = newPh
+      newProps.add newPh
+    sh.properties = newProps
+    ctx.items[newItem] = sh
+
+  let invDocs = jObj(root, "inventory")
+  var pcInv: seq[uint32] = @[]
+  for e in jArr(invDocs, $savedOldPc):
+    if e.kind == JInt:
+      let old = uint32(e.getBiggestInt())
+      if idMap.hasKey(old): pcInv.add idMap[old]
+  ctx.inventory[newId] = pcInv
+  for key, arr in invDocs.pairs:
+    var oid: uint32
+    try: oid = uint32(parseInt(key))
+    except ValueError: continue
+    if oid == savedOldPc or not idMap.hasKey(oid): continue
+    var list: seq[uint32] = @[]
+    for e in arr:
+      if e.kind == JInt:
+        let old = uint32(e.getBiggestInt())
+        if idMap.hasKey(old): list.add idMap[old]
+    ctx.inventory[idMap[oid]] = list
+
+  let goldDocs = jObj(root, "gold")
+  if goldDocs.hasKey($savedOldPc) and goldDocs[$savedOldPc].kind == JInt:
+    ctx.gold[newId] = int32(goldDocs[$savedOldPc].getBiggestInt())
+  for key, g in goldDocs.pairs:
+    var oid: uint32
+    try: oid = uint32(parseInt(key))
+    except ValueError: continue
+    if oid != savedOldPc and idMap.hasKey(oid) and g.kind == JInt:
+      ctx.gold[idMap[oid]] = int32(g.getBiggestInt())
+
+  let charDocs = jObj(root, "chars")
+  if charDocs.hasKey($savedOldPc) and charDocs[$savedOldPc].kind == JObject:
+    ctx.chars[newId] = fromChar(charDocs[$savedOldPc])
+  else:
+    ctx.chars[newId] = Character(race: 0, sizeCategory: 3,
+      baseSkills: initTable[int32, int32](),
+      effectSkills: initTable[int32, int32](),
+      itemSkills: initTable[int32, int32](), maxHp: 10, currentHp: 10)
+  let ch = ctx.chars[newId]
+  let combatDocs = jObj(root, "combat")
+  if combatDocs.hasKey($savedOldPc) and combatDocs[$savedOldPc].kind == JObject:
+    var st = fromCombat(combatDocs[$savedOldPc])
+    st.inCombat = false
+    st.attackTarget = 0
+    st.attemptedTarget = 0
+    st.lastAttacker = 0
+    st.lastDamager = 0
+    st.nextAttackMs = high(int64)
+    st.hp = ch.currentHp
+    st.maxHp = ch.maxHp
+    st.dead = ch.currentHp <= 0
+    ctx.combat[newId] = st
+  else:
+    ctx.stateFor(newId).hp = ch.currentHp
+    ctx.stateFor(newId).maxHp = ch.maxHp
+    ctx.stateFor(newId).dead = ch.currentHp <= 0
+
+  let effDocs = jObj(root, "effects")
+  var effMap = initTable[uint32, uint32]()
+  var newEffIds: seq[uint32] = @[]
+  var appliedOld: seq[uint32] = @[]
+  for ae in jArr(root, "appliedEffects"):
+    if getU32(ae, "target") == savedOldPc:
+      for h in jArr(ae, "handles"):
+        if h.kind == JInt: appliedOld.add uint32(h.getBiggestInt())
+  for oldEid in appliedOld:
+    if not effDocs.hasKey($oldEid) or effDocs[$oldEid].kind != JObject: continue
+    var eff = fromEffect(effDocs[$oldEid])
+    let newEid = ctx.nextEffectId
+    inc ctx.nextEffectId
+    eff.id = newEid
+    eff.creator = if eff.creator == savedOldPc: newId
+                  else: idMap.getOrDefault(eff.creator, 0'u32)
+    eff.appliedTo = if eff.appliedTo == savedOldPc: newId
+                    else: idMap.getOrDefault(eff.appliedTo, 0'u32)
+    effMap[oldEid] = newEid
+    newEffIds.add newEid
+    ctx.effects[newEid] = eff
+  for oldEid, newEid in effMap.pairs:
+    var eff = ctx.effects[newEid]
+    if eff.parent != 0: eff.parent = effMap.getOrDefault(eff.parent, 0'u32)
+    var nl: seq[uint32] = @[]
+    for x in eff.links:
+      if effMap.hasKey(x): nl.add effMap[x]
+    eff.links = nl
+    var nc: seq[uint32] = @[]
+    for x in eff.children:
+      if effMap.hasKey(x): nc.add effMap[x]
+    eff.children = nc
+    var no: seq[uint32] = @[]
+    for x in eff.objects:
+      let m = idMap.getOrDefault(x, 0'u32)
+      if m != 0: no.add m
+    eff.objects = no
+    ctx.effects[newEid] = eff
+  if newEffIds.len > 0: ctx.appliedEffects[newId] = newEffIds
+
+  var locMap = initTable[uint32, uint32]()
+  let locDocs = jObj(root, "locations")
+  for key, n in locDocs.pairs:
+    var oldL: uint32
+    try: oldL = uint32(parseInt(key))
+    except ValueError: continue
+    if n.kind != JObject: continue
+    var loc = fromLocation(n)
+    if loc.areaId == 0 or not ctx.objects.hasKey(loc.areaId) or
+       ctx.objects[loc.areaId].kind != okArea:
+      loc.areaId = destArea
+    locMap[oldL] = ctx.newLocationHandle(loc)
+  let localDocs = jObj(root, "locals")
+  for key, m in localDocs.pairs:
+    var oldOid: uint32
+    try: oldOid = uint32(parseInt(key))
+    except ValueError: continue
+    if not idMap.hasKey(oldOid) or m.kind != JObject: continue
+    var tbl = initTable[string, VmValue]()
+    for name, v in m.pairs:
+      let lv = remapLocalValue(fromLocalValue(v), idMap, locMap, effMap, propMap)
+      tbl[name] = lv
+    ctx.locals[idMap[oldOid]] = tbl
+
+  let qlogs = jObj(root, "questLogs")
+  if qlogs.hasKey($savedOldPc) and qlogs[$savedOldPc].kind == JObject:
+    let n = qlogs[$savedOldPc]
+    var log = QuestLog(states: initTable[string, int32](), xpAwarded: @[])
+    if n.hasKey("states") and n["states"].kind == JObject:
+      for plot, st in n["states"].pairs:
+        if st.kind == JInt: log.states[plot] = int32(st.getBiggestInt())
+    if n.hasKey("xpAwarded") and n["xpAwarded"].kind == JArray:
+      for e in n["xpAwarded"]:
+        if e.kind == JString: log.xpAwarded.add e.getStr()
+    w.questLogs[newId] = log
+
+  recomputeEquipment(ctx, newId, w.rules)
+  recomputeEffects(ctx, newId)
+  result = newId
 
 # ---- BIC import ----
 

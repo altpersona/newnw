@@ -82,7 +82,15 @@ operational data; version mismatch means upgrade tooling or a new DB).
 Timestamps are UTC `YYYY-MM-DDTHH:MM:SSZ`. Account names are 3..32
 characters of letters, digits, `_ - .`; passwords are 8..1024 characters.
 Vault slots are per-account opaque strings (one character file per slot in
-the client's local vault; the payload format is the M2.6 save JSON).
+the client's local vault). The payload is a versioned `newnw-character`
+JSON document (`saveCharacter`/`importCharacter` in `src/newnw/save.nim`,
+format `"newnw-character"`, version 1): one PC object plus its character
+sheet, combat state, applied effects, inventory/items/item-properties, gold,
+locals, referenced locations, quest log and `areaResref`. Re-importing
+remaps every object/item/property/effect/location handle to fresh ids in
+the target world; the PC returns to its saved area when that resref still
+exists, otherwise to the module entry location. `createChar` writes these
+documents; `bye` and idle disconnect save the live PC back into its slot.
 Deleting an account deletes its vault rows and unlinks its identities (the
 identities themselves stay, `account_id = 0`). Key bans are stored by
 upper-cased public part and are checked against every public key presented
@@ -142,6 +150,8 @@ AuthDecision`.
 ## Protocol use
 
 The UDP login handshake and session lifecycle that carry these messages are
-specified in `formats/net-protocol.md` (M3.1). `GetPCPublicCDKey`-style
-script visibility of the presented public key is wired when the server
-attaches sessions to the world (M3.2).
+specified in `formats/net-protocol.md` (M3.1/M3.2). When a session's first
+`auth` presents `keys`, the first public part is remembered and exposed to
+scripts on the attached PC via `GetPCPublicCDKey(oPC, bForDMCheck)` (native
+369; the DM-check flag is accepted and ignored — the key is returned to
+any caller for the PC, empty for offline/NPC objects).

@@ -1,0 +1,22 @@
+# Headless newnw server (M3.2). The vendor build context points at the
+# sibling ../nwn/vendor checkout (same layout as local builds).
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      additional_contexts:
+        nwn-vendor: ../nwn/vendor
+    environment:
+      NWN_PORT: "27000"
+      NWN_STATE_DB: /data/db/server-state.sqlite
+      NWN_ROOT: /data/base
+      NWN_MODULE: ${NWN_MODULE:-Sample Module}
+      NWN_MODULE_FILE: ${NWN_MODULE_FILE:-}
+      NWN_HAKS: ${NWN_HAKS:-}
+      NWN_SPEED: ${NWN_SPEED:-1}
+    ports:
+      - "27000:27000/udp"
+    volumes:
+      - ${NWN_DATA_DIR:-./data}:/data
+    restart: unless-stopped

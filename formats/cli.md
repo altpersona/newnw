@@ -74,10 +74,17 @@ content DB). Specs: `formats/accounts.md`, `formats/net-protocol.md`.
 | `newnw cdkey import <cdkey.ini> [--account <name>] [--db <path>]` | import valid enabled keys (warnings on stderr; optional account link) |
 | `newnw cdkey list [--db <path>]` | identities (public key, product, slot, account id, enabled, fingerprint) and key bans |
 | `newnw cdkey ban\|unban <public-key> [--reason <text>] [--db <path>]` | ban/unban by 8-char public part |
-| `newnw server [--db <path>] [--bind 127.0.0.1] [--port 27000] [--module <name>]` | run the UDP control server loop (reads accounts/vaults from the state DB) |
+| `newnw server [--db <path>] [--bind 127.0.0.1] [--port 27000] [--module <name>] [--root data/base] [--hak <path>]... [--module-file <path>] [--user-dir <dir>] [--speed <float>]` | run the world-backed UDP control server loop (reads accounts/vaults from the state DB; loads the content stack + module when `--root` exists) |
 
 - Account, cdkey and server commands refuse a missing state DB (except
   `account create`). Verification 2026-12-28: create/passwd/list/ban/unban/
   set-role/delete and cdkey import/list ran against a temp DB; `newnw server
   --port 0` printed `newnw server listening on udp://127.0.0.1:<port>`
   and stayed in the poll loop until killed by `timeout`.
+- M3.2 server flags: `--root` (content root, default `data/base`), repeatable
+  `--hak <path>`, `--module-file <path>` (module to load), `--user-dir <dir>`
+  (override/development layers), `--speed <float>` (sim seconds per real
+  second, default 1.0). The listening line also reports the loaded area
+  count. Headless container deploy via root `Dockerfile` + `docker-compose.yml`
+  (see `formats/net-protocol.md`); verified 2026-12-28 by `docker build` and
+  smoke-running auth-only server + `account` CLI inside the image.

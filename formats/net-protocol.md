@@ -1,11 +1,13 @@
-# newnw control protocol v1 (M3.1)
+# newnw control protocol v1 (M3.1/M3.2)
 
 newnw's own client↔server protocol: server-authoritative UDP, same
 architecture class as Aurora (clients send intents, the server owns state).
 This is NOT the legacy NWN:EE wire protocol; the legacy bridge is M3.5,
 spike-gated (see `ROADMAP.md`). Implementation: `src/newnw/protocol.nim`
 (framing), `src/newnw/server.nim` (sessions/loop), `src/newnw/accounts.nim`
-(auth). Tests: `tests/server_tests.nim`.
+(auth), `src/newnw/worldserver.nim` (world attach, area replication,
+movement/chat/DM/char-create, UDP world loop). Tests:
+`tests/server_tests.nim`, `tests/worldserver_tests.nim`.
 
 ## Transport and framing
 
@@ -27,7 +29,9 @@ spike-gated (see `ROADMAP.md`). Implementation: `src/newnw/protocol.nim`
 
 - Max datagram 1200 bytes, max payload **1182** bytes. `encodePacket` refuses
   a larger payload; the server answers with `pkError` `reply_too_large`
-  instead of truncating. Payload fragmentation is deferred (see M3.2).
+  instead of truncating. Area snapshots and state deltas are split across
+  multiple `pkArea`/`pkState` packets at the application layer; generic
+  payload fragmentation for arbitrary packets is still deferred.
 - Payloads are JSON objects (`null` is encoded as `{}`). Unknown/missing
   JSON fields are treated as absent; a payload that is not valid JSON object
   or whose length does not match makes the datagram malformed.
@@ -47,10 +51,19 @@ spike-gated (see `ROADMAP.md`). Implementation: `src/newnw/protocol.nim`
 | 7 | `listChars` | C→S | `{}` |
 | 8 | `chars` | S→C | `{"slots": [{"slot", "size", "updatedAt"}, ...]}` |
 | 9 | `selectChar` | C→S | `{"slot": "<vault slot>"}` |
-| 10 | `enter` | S→C | `{"slot", "module", "state": "in_world"}` |
+| 10 | `enter` | S→C | `{"slot", "module", "state": "in_world", "pc": {"id", "name", "tag", "area", "x", "y", "z", "facing", "hp", "maxHp"}}` |
 | 11 | `bye` | C→S | `{}` |
 | 12 | `byeAck` | S→C | `{}` |
 | 13 | `error` | S→C | `{"code": "<code>", "message": "..."}` |
+| 14 | `move` | C→S | `{"x": <float>, "y": <float>, "run"?: bool}` (in-world) |
+| 15 | `state` | S→C | world/PC state: move ack, area deltas, resume payload |
+| 16 | `chat` | C→S | `{"text": "<1..256 chars>"}` (in-world) |
+| 17 | `chatMsg` | S→C | `{"channel": "say"\|"dm", "from", "name", "text", "area"?}` |
+| 18 | `dm` | C→S | `{"cmd": "...", ...args}` (dm/admin role) |
+| 19 | `dmResult` | S→C | ok: `{"ok": true, "cmd", "data"?}`; fail: `{"ok": false, "code", "message"}` |
+| 20 | `area` | S→C | area snapshot chunk `{"area", "part", "total", "simMs", "round", "time", "objects": [...]}` |
+| 21 | `createChar` | C→S | `{"slot", "name"?, "race"?, "class"?, "gender"?, "abilities"?}` |
+| 22 | `charCreated` | S→C | `{"ok": true, "slot", "name", "class", "race", "level", "hp"}` |
 
 - Client `seq` starts at 1 per session and increments per request. The
   server echoes the request's `seq` and flags bit 0 on every reply.
@@ -73,10 +86,83 @@ spike-gated (see `ROADMAP.md`). Implementation: `src/newnw/protocol.nim`
   `bad_request`. Every failed auth removes the session; a retry needs a new
   `hello`/`challenge`.
 - `chars` comes from the account's vault rows in the server-state DB (slots
-  are opaque strings; payload format is the M2.6 save JSON). `selectChar`
-  requires an existing slot and moves the session to `in_world`. The server
-  does not yet attach the character to a `World` object (`enter` has no
-  object id); that binding and area replication are M3.2.
+  are opaque strings; payload format is the `newnw-character` document in
+  `formats/accounts.md`). `selectChar` requires an existing slot, spawns or
+  reattaches the PC in the `World` and moves the session to `in_world`.
+  `enter` carries the spawned PC summary (`id` is the world object handle).
+  The first `auth` that presents a CD-key public part is remembered for
+  that session's PC (`GetPCPublicCDKey`).
+- `authResult` with `resumed: true` is followed by a `state` packet
+  (`{"pc", "resumed": true, "simMs", "round", "time"}`) and `area` snapshot
+  chunks for the reattached PC.
+
+## World attach, replication and intents (M3.2)
+
+- **PC spawn**: `selectChar` loads the slot's `newnw-character` vault
+  document (`saveCharacter`/`importCharacter` in `save.nim`) into the
+  world; the saved area is kept when its resref still exists, otherwise the
+  module entry location/fallback area is used, with pos snapped onto the
+  walkmesh. A PC kept alive across a non-deliberate disconnect is
+  reattached with the same object id; otherwise the saved document is
+  re-imported (fresh handles, item/effect/location references remapped).
+- **Area snapshot** (`area`): sent in chunks right after `enter` and when
+  the PC's area changes. Each payload carries `area: {"id", "resref",
+  "tag", "name"}`, `part`/`total` (`0..total-1`), `simMs`, `round`,
+  `time` and an `objects` array; concatenating `objects` in `part` order
+  gives the area's residents. Object fields: `id`, `kind`, `tag`, `name`,
+  `resref`, `x`, `y`, `z`, `facing`; creatures add `pc`, `appearance`,
+  `hp`/`maxHp`; doors add `open`, `locked`, `useable`; placeables add
+  `appearance`, `locked`, `useable`; triggers add `poly` ([x,y] offsets)
+  and `type`. Walkmesh geometry is not sent (the client reads area
+  content).
+- **Dynamic deltas** (`state`): as the world advances (or after a move
+  request), changed/added/removed objects in areas with bound sessions are
+  queued as `state` packets: `{"simMs", "round", "time", "updates": [...]}`
+  where an update is `{"id", "x", "y", "z", "facing", "open", "locked",
+  "hp"?, "maxHp"?, "dead"?}` or `{"id", "removed": true}`. Deltas are
+  chunked to fit the payload cap and broadcast to every bound session in
+  that area.
+- **Movement** (`move`): `{"x", "y"}` (optional `run`, default false)
+  path-moves the bound PC in its current area via the M2.7 walkmesh A*
+  (goal snapped to the nearest walkable point), replying `state
+  {"simMs", "round", "time", "accepted": <pcId>, "x", "y", "z"}`. Position
+  changes arrive in subsequent `state` deltas. `error` `no_path` when the
+  goal is unreachable/identical; `bad_request` when `x`/`y` are missing or
+  not numeric; `bad_state` when the session is not attached to a PC.
+- **Chat** (`chat`): trimmed 1..256 characters; invalid lengths get
+  `bad_request`. The line is appended to the world log as
+  `"<PC name>: <text>"` and delivered as `chatMsg` `{"channel": "say",
+  "from": <pcId>, "name", "text", "area"}` to the sender and every bound
+  session in the same area. New world script log lines (`SpeakString`,
+  `PrintString`, `SendMessageToPC`) are forwarded to all in-world
+  sessions as `chatMsg` `{"channel": "say", "from": 0, "name": "",
+  "text": <line>}`.
+- **DM commands** (`dm`): require session `role` `dm` or `admin` (otherwise
+  `error` `forbidden`). Commands: `where` (PC position/area in `data`),
+  `goto {"x","y","z"?}` (jump within the current area, walkmesh-snapped,
+  cancels current movement), `spawn {"resref", "x"?, "y"?, "z"?}` (`.utc`
+  template at the position, default 1.5 m east of the PC; `spawn_failed`),
+  `announce {"text"}` (`chatMsg` channel `"dm"` to all bound sessions),
+  `heal` (restore HP). Unknown commands return `dmResult` `ok: false`,
+  `code: "unknown_cmd"`; missing args `bad_request`.
+- **Character creation** (`createChar`): allowed in `authenticated` or
+  `in_world`. `slot` is 1..32 characters without `/`, `\`, `..` or NUL;
+  existing slots return `slot_exists`. `race` defaults to 6 (human),
+  `class` to 0 (fighter), `gender` 0, `abilities` defaults to
+  `DefaultAbilities` (six ints), `name` defaults to the slot. Uses
+  `Rules.newCharacter` + `addClassLevel` (level 1), serializes a
+  `newnw-character` document and writes it to the account's vault without
+  placing it in the world. Errors: `bad_request` (bad slot/race/class),
+  `no_rules` (no content rules loaded), `no_area`, `save_failed`.
+- **Disconnect and reconnect**: `bye` immediately saves the PC to its vault
+  slot and removes it from the world (`byeAck`). Idle timeout (`tick`)
+  saves the PC but keeps the object alive for the resume window
+  (`resumeWindowMs`); a reconnect inside the window reattaches the same
+  object (same `id`, state intact), otherwise the kept PC is destroyed when
+  the window expires. `auth` resume inside the window carries the binding
+  to the new session id and endpoint; the next `selectChar` or the resume
+  state push rebinds it. Sessions are single-world-bound: world packets
+  before `selectChar`/attach get `bad_state`.
 
 ## Session state machine
 
@@ -116,9 +202,11 @@ spike-gated (see `ROADMAP.md`). Implementation: `src/newnw/protocol.nim`
 
 ## Error codes
 
-`bad_request` (malformed hello or auth payload), `server_full`,
+`bad_request` (malformed hello/auth/world payload), `server_full`,
 `unknown_session`, `unexpected_type`, `bad_state`, `no_such_char`,
-`reply_too_large`.
+`bad_save`, `no_path`, `forbidden`, `slot_exists`, `no_rules`, `no_area`,
+`save_failed`, `reply_too_large`. DM results also use `unknown_cmd` and
+`spawn_failed` with `dmResult.ok = false`.
 
 ## Versioning and security notes
 
@@ -131,11 +219,13 @@ spike-gated (see `ROADMAP.md`). Implementation: `src/newnw/protocol.nim`
   plaintext UDP (the password itself never crosses the wire). Put the server
   behind WireGuard/LAN until the M5 security pass or M3.5 transport work
   adds crypto; do not expose it to the public internet.
-- The server loop is single-threaded: `pollOnce` waits up to a timeout for
-  one datagram, runs `tick`, handles the packet and sends replies.
-  `pollOnce` is also the test hook for loopback transport tests.
+- The server loop is single-threaded: `pollOnce` (core-only) or
+  `pollWorldOnce` (world-backed `GameServer`) waits up to a timeout for one
+  datagram, runs `tick`, handles the packet, sends replies/broadcasts and
+  advances the world by elapsed wall time scaled by `simSpeed`. Both are
+  also the test hooks for loopback transport tests.
 
-## CLI
+## CLI and headless Docker deploy
 
 ```
 newnw account create <name> [--role player|dm|admin] [--db <path>]  # password on stdin
@@ -150,9 +240,28 @@ newnw cdkey list [--db <path>]
 newnw cdkey ban <public-key> [--reason <text>] [--db <path>]
 newnw cdkey unban <public-key> [--db <path>]
 newnw server [--db <path>] [--bind 127.0.0.1] [--port 27000] [--module <name>]
+             [--root data/base] [--hak <path>]... [--module-file <path>]
+             [--user-dir <dir>] [--speed <float>]
 ```
 
 `account create` creates the state DB (and parent directory) when missing;
 other commands refuse a missing DB. `cdkey import` needs `--account` to link
 imported valid identities to that account; without it identities are stored
-unlinked. `server` refuses a missing state DB.
+unlinked. `server` refuses a missing state DB. With `--root` present (default
+`data/base`) it builds the resman stack (base + `--hak` + `--module-file` +
+user override/development dirs) and creates a `World` with rules from the
+stack; `--module <name>` and/or `--module-file` load `module.ifo` and areas.
+`--speed` scales sim time per real second (default 1.0). Without a content
+root/module the server still runs auth/session-only.
+
+Headless container: `Dockerfile` + `docker-compose.yml` at the repo root
+(build context is the repo; the vendored `../nwn/vendor` is passed as the
+`nwn-vendor` named build context). Compose mounts `${NWN_DATA_DIR:-./data}`
+at `/data` and runs `newnw server` as an unprivileged user with env
+`NWN_PORT`, `NWN_STATE_DB` (default `/data/db/server-state.sqlite`),
+`NWN_ROOT` (default `/data/base`), `NWN_MODULE`, `NWN_MODULE_FILE`,
+`NWN_HAKS` (space-separated paths) and `NWN_SPEED`. Passing arguments to the
+container runs the CLI instead (`docker compose run --rm server account
+create ...`). Build verified: `docker build --build-context
+nwn-vendor=../nwn/vendor -t newnw-server:test .`; run smoke-tested inside the
+image (auth-only server listen line + account CLI).

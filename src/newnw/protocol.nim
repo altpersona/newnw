@@ -26,6 +26,16 @@ type
     pkBye = 11         # client -> server
     pkByeAck = 12      # server -> client
     pkError = 13       # server -> client
+    # M3.2 world traffic (valid only on an in-world session)
+    pkMove = 14        # client -> server: destination in the PC's area
+    pkState = 15       # server -> client: dynamic object state/deltas
+    pkChat = 16        # client -> server: say
+    pkChatMsg = 17     # server -> client: chat/script line
+    pkDm = 18          # client -> server: DM command (dm/admin role)
+    pkDmResult = 19    # server -> client: DM command result
+    pkArea = 20        # server -> client: area snapshot chunk
+    pkCreateChar = 21  # client -> server: create a vault character
+    pkCharCreated = 22 # server -> client: character created
 
   Packet* = object
     kind*: PacketKind

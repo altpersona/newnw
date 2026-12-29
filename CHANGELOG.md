@@ -1,5 +1,36 @@
 # CHANGELOG — newnw
 
+## 0.22.0 — 2026-12-28
+- M3.2 login/char select-create + world replication over the M3.1 protocol:
+  `src/newnw/worldserver.nim` (`GameServer`) binds in-world sessions to a
+  `World`: `selectChar` spawns a PC from the vault (`saveCharacter`/
+  `importCharacter` in `save.nim`, new versioned `newnw-character` JSON
+  vault document round-tripping sheet/combat/effects/inventory/items/
+  properties/gold/locals/locations/quest log with handle remapping and
+  walkmesh-snapped placement), `createChar` builds level-1 PCs via
+  `Rules.newCharacter`+`addClassLevel` into the vault, `enter` carries the
+  PC summary. Protocol kinds 14–22: `move` (walkmesh path intent),
+  `state` (move ack, chunked area deltas, resume payload), `chat`/
+  `chatMsg` (same-area say + forwarded world script logs), `dm`/`dmResult`
+  (`where`, `goto`, `spawn`, `announce`, `heal`; dm/admin role gate),
+  `area` (chunked area snapshot under the 1182-byte payload cap),
+  `createChar`/`charCreated`. Disconnect/reconnect: `bye` saves+removes the
+  PC; idle timeout saves and keeps the PC for the resume window; auth
+  resume carries the binding and pushes state; `selectChar` reattaches the
+  kept object or re-imports the vault doc. `GetPCPublicCDKey` native (369)
+  exposes the presented CD-key public part from `EngineCtx.pcPublicKeys`.
+  CLI `newnw server` gains `--root`, repeatable `--hak`, `--module-file`,
+  `--user-dir`, `--speed` and the `pollWorldOnce` world-advancing UDP loop.
+  Headless deploy: root `Dockerfile` (named `nwn-vendor` build context),
+  `docker-compose.yml`, `docker/entrypoint.sh`; image build + container
+  CLI/auth-only server startup verified. Specs synced:
+  `formats/net-protocol.md`, `formats/accounts.md`, `formats/cli.md`; tests
+  `tests/worldserver_tests.nim` (12) — 212/212 total. Deferred: inventory/
+  equipment/dialogue/use intents from clients, module OnClientEnter/PC
+  spawn hooks, visual-event/dialogue replication, generic payload
+  fragmentation, transport crypto/rate limiting, `GetPCPlayerName`/
+  `GetPCIPAddress`, periodic live-session PC saves.
+
 ## 0.21.0 — 2026-12-28
 - M3.1 server loop, sessions, protocol and accounts:
   `src/newnw/cdkey.nim` ports the legacy EE `cdkey.ini` layout and nwserver

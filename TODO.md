@@ -23,6 +23,10 @@ open decisions). Execution plan: ACTION_PLAN.md.
 - 2026-12-28: M2 complete — d20 sim core (world/time, characters/classes,
   combat, effects, items/inventory, script bridge + save/BIC, space/
   pathfinding, interaction, oracle stat comparison + dice probe dual-run).
+- 2026-12-28: M3.1 + M3.2 complete — UDP control protocol v1, sessions,
+  accounts/CD-key identity, world attach from vault (`newnw-character`
+  docs), char create, chunked area replication + state deltas, movement/
+  chat/DM intents, disconnect/resume preservation, headless Docker deploy.
 
 ## Open work packages
 - [x] **M2.1 World/time foundation**: world object model, area residency,
@@ -99,10 +103,32 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `account`/`cdkey`/`server`; tests `cdkey_tests`, `accounts_tests`,
   `server_tests`. Deferred: payload fragmentation, transport crypto,
   world attach/area replication (M3.2), `GetPCPublicCDKey`.
-- [ ] **M3.2 Login/char select/create + world replication**: attach in-world
-  sessions to `World` (spawn/select PC from vault save, char create),
-  area state replication, movement/chat/DM commands, disconnect/reconnect
-  state preservation over the M3.1 protocol, headless docker deploy.
+- [x] **M3.2 Login/char select/create + world replication**:
+  `worldserver.nim` `GameServer` attaches in-world sessions to `World`;
+  `save.nim` `newnw-character` vault docs (`saveCharacter`/`importCharacter`,
+  handle remap, walkmesh-snapped placement); protocol kinds 14–22 (`move`,
+  `state`, `chat`/`chatMsg`, `dm`/`dmResult`, `area`, `createChar`/
+  `charCreated`); chunked area snapshots/deltas under the payload cap;
+  `moveRequest` walkmesh pathing; same-area chat + forwarded script logs;
+  DM commands `where`/`goto`/`spawn`/`announce`/`heal` (dm/admin);
+  rules-driven level-1 char create into vault; `bye` saves+removes, idle
+  timeout keeps the PC for the resume window, auth resume carries binding,
+  `selectChar` reattaches or re-imports; native 369 `GetPCPublicCDKey`;
+  CLI `server` `--root/--hak/--module-file/--user-dir/--speed` +
+  `pollWorldOnce`; root `Dockerfile`/`docker-compose.yml`/entrypoint
+  (named `nwn-vendor` build context; build + container smoke verified) —
+  `formats/net-protocol.md`, `formats/accounts.md`, `formats/cli.md`;
+  `tests/worldserver_tests.nim` (12). Deferred: client inventory/equipment/
+  dialogue/use/trigger intents, module OnClientEnter/PC spawn hooks, visual
+  event/dialogue replication, generic payload fragmentation, transport
+  crypto/rate limiting, `GetPCPlayerName`/`GetPCIPAddress`, periodic live PC
+  saves.
+- [ ] **M3.3 Soak harness + metrics/logs baseline**: headless fixture
+  module soak driver (repeated connect/enter/move/chat/bye cycles with
+  reconnects), structured server log/metrics output (sessions, packets,
+  errors, world sim ms, PC saves), 72 h soak run with leak/error checks
+  and baseline report — gate: 2 clients co-op over LAN, reconnect keeps
+  state, 72 h clean headless soak.
 - [ ] **Oracle combat dual-run capture**: build a combat-capable oracle
   fixture module (CreateObject/spawn with controlled sheets) and compare
   round counts, damage distributions and XP totals against `CombatStats`

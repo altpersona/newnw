@@ -259,7 +259,9 @@ proc handleDatagram*(srv: var ServerCore; data, remote: string): seq[string] =
   of pkBye:
     removeSession = true
     replies = reply(pkByeAck, sess.id, pkt.seq, %*{})
-  of pkChallenge, pkAuthResult, pkPong, pkChars, pkEnter, pkByeAck, pkError:
+  of pkChallenge, pkAuthResult, pkPong, pkChars, pkEnter, pkByeAck, pkError,
+     pkMove, pkState, pkChat, pkChatMsg, pkDm, pkDmResult, pkArea,
+     pkCreateChar, pkCharCreated:
     replies = errorReply(sess.id, pkt.seq, "unexpected_type")
   of pkHello:
     discard                          # handled above

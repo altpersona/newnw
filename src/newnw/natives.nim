@@ -320,6 +320,7 @@ type
     nextLocId*: uint32
     lastLocation*: uint32
     startLocation*: Location   # module entry location (M2.7)
+    pcPublicKeys*: Table[uint32, string]  # PC id -> CD-key public part (M3.2)
 
 proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
@@ -346,7 +347,8 @@ proc newEngineCtx*(): EngineCtx =
                      gold: initTable[uint32, int32](),
                      stores: initTable[uint32, ItemStore](),
                      locations: initTable[uint32, Location](),
-                     nextLocId: 1'u32)
+                     nextLocId: 1'u32,
+                     pcPublicKeys: initTable[uint32, string]())
 
 proc newLocationHandle*(ctx: EngineCtx, l: Location): uint32 =
   ## Allocates a script-visible location handle in `EngineCtx.locations`.
@@ -542,6 +544,13 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
   vm.defineNative(582'u16, "GetResRef", @[nkObject], nrString,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       vmString(ctx.getObj(args[0].objVal).resref))
+  # GetPCPublicCDKey(369): public part of the CD key a player logged in with
+  # (M3.2 world attach); empty for NPCs / offline PCs.
+  vm.defineNative(369'u16, "GetPCPublicCDKey", @[nkObject, nkInt], nrString,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = validId(ctx, args[0].objVal)
+      if id == 0: return vmString("")
+      vmString(ctx.pcPublicKeys.getOrDefault(id, "")))
   vm.defineNative(548'u16, "GetFirstPC", @[], nrObject,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       vmObject(if ctx.pcs.len > 0: ctx.pcs[0] else: ObjInvalidRaw2))

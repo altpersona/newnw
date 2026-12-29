@@ -58,7 +58,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
-| M3 — server + MP | 3 | 1 | 2 clients co-op; reconnect; 72h soak |
+| M3 — server + MP | 3 | 2 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
@@ -304,6 +304,32 @@ Session log:
   area replication (M3.2), `GetPCPublicCDKey` script visibility. Next:
   M3.2 login/char select/create + area state replication/movement/chat/DM
   commands (or P0.6 legacy protocol spike in parallel).
+- 2026-12-28 S2p (ocgo, segment #13) — M3.2 login/char select-create + world
+  replication: `src/newnw/worldserver.nim` (`GameServer`) attaches in-world
+  sessions to `World`; `save.nim` gains `newnw-character` vault docs
+  (`saveCharacter`/`importCharacter`, handle remapping + walkmesh-snapped
+  placement) round-tripping sheet/combat/effects/inventory/items/props/gold/
+  locals/locations/quest log; `protocol.nim` kinds 14–22 (`move`, `state`,
+  `chat`/`chatMsg`, `dm`/`dmResult`, `area`, `createChar`/`charCreated`);
+  chunked area snapshots and dynamic deltas under the payload cap; movement
+  intent via walkmesh A* (`world.moveRequest`), same-area chat + forwarded
+  script logs, DM commands (`where`/`goto`/`spawn`/`announce`/`heal`, dm/
+  admin only), rules-driven char create; `bye` saves+removes, idle timeout
+  keeps the PC for the resume window, auth resume carries the binding,
+  `selectChar` reattaches kept object or re-imports vault; native 369
+  `GetPCPublicCDKey` from `EngineCtx.pcPublicKeys`. CLI `newnw server`
+  flags `--root/--hak/--module-file/--user-dir/--speed` + `pollWorldOnce`
+  loop. Headless deploy: `Dockerfile` (named `nwn-vendor` build context),
+  `docker-compose.yml`, `docker/entrypoint.sh`; `docker build` succeeded
+  and container CLI + auth-only server startup smoke-tested. Docs synced:
+  `formats/net-protocol.md`, `formats/accounts.md`, `formats/cli.md`;
+  `tests/worldserver_tests.nim` (12); 212/212 tests. **M3.2 done (2/3 M3);
+  progress 27/39 WPs (~69%).** Deferred: client inventory/equipment/
+  dialogue/use/trigger intents, module OnClientEnter/PC spawn hooks, visual
+  event/dialogue replication, generic payload fragmentation, transport
+  crypto/rate limiting, `GetPCPlayerName`/`GetPCIPAddress`, periodic live PC
+  saves, M3.3 soak. Next: M3.3 72h soak harness + metrics/logs baseline (or
+  P0.6 legacy protocol spike in parallel).
 
 ## 2. Proposed source layout
 

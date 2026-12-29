@@ -6,11 +6,11 @@ import newnw/layers
 import newnw/resman_cmd
 import newnw/[contentdb, importer, dbcli]
 import newnw/[oracle, runner]
-import newnw/[fixture, world, save, stats]
-import newnw/[accounts, cdkey, server]
+import newnw/[fixture, world, save, stats, rules]
+import newnw/[accounts, cdkey, server, worldserver]
 
 const AppName = "newnw"
-const AppVersion = "0.21.0"
+const AppVersion = "0.22.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -57,6 +57,8 @@ Usage:
   newnw cdkey ban <public-key> [--reason <text>] [--db <path>]
   newnw cdkey unban <public-key> [--db <path>]
   newnw server [--db <path>] [--bind <addr>] [--port <port>] [--module <name>]
+               [--root data/base] [--hak <path>]... [--module-file <path>]
+               [--user-dir <dir>] [--speed <float>]
 
   account create/passwd read the password from one stdin line.
 """
@@ -692,6 +694,11 @@ proc runServer(args: seq[string]): int =
   var bindAddr = "127.0.0.1"
   var port = 27000'u16
   var moduleName = ""
+  var root = "data/base"
+  var userDir = ""
+  var moduleFile = ""
+  var haks: seq[string] = @[]
+  var speed = 1.0'f32
   var i = 0
   while i < args.len:
     case args[i]
@@ -714,24 +721,72 @@ proc runServer(args: seq[string]): int =
       if i + 1 >= args.len: return 2
       inc i
       moduleName = args[i]
+    of "--root":
+      if i + 1 >= args.len: return 2
+      inc i
+      root = args[i]
+    of "--hak":
+      if i + 1 >= args.len: return 2
+      inc i
+      haks.add args[i]
+    of "--module-file":
+      if i + 1 >= args.len: return 2
+      inc i
+      moduleFile = args[i]
+    of "--user-dir":
+      if i + 1 >= args.len: return 2
+      inc i
+      userDir = args[i]
+    of "--speed":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: speed = float32(parseFloat(args[i]))
+      except ValueError:
+        stderr.writeLine("bad speed: " & args[i])
+        return 2
     else:
       stderr.writeLine("unknown option: " & args[i])
       return 2
     inc i
+  if speed <= 0: speed = 1.0'f32
   if not fileExists(dbPath):
     stderr.writeLine("server-state DB not found: " & dbPath)
     return 1
+  if moduleFile.len > 0 and not fileExists(moduleFile):
+    stderr.writeLine("module file not found: " & moduleFile)
+    return 1
+  var world: World
+  let worldName = if moduleName.len > 0: moduleName else: "newnw"
+  if dirExists(root):
+    try:
+      let stack = buildDefaultStack(root, userDir = userDir, haks = haks,
+                                    moduleFile = moduleFile)
+      let rules = newRulesFromResman(stack.rm)
+      world = newWorld(scriptResolver(stack.rm), moduleName = worldName,
+                       rules = rules)
+      if moduleFile.len > 0 or moduleName.len > 0:
+        discard loadModule(world, resourceResolver(stack.rm))
+    except CatchableError as e:
+      stderr.writeLine("world load failed: ", e.msg)
+      return 1
+  else:
+    if moduleFile.len > 0 or moduleName.len > 0:
+      stderr.writeLine("content root not found: " & root)
+      return 1
+    world = newWorld(proc (name: string): Option[string] = none(string),
+                     moduleName = worldName)
   let store = openAccountStore(dbPath)
   var cfg = defaultServerConfig()
   cfg.moduleName = moduleName
-  var srv = newServerCore(store, config = cfg)
+  var gs = newGameServer(store, world, config = cfg)
+  gs.simSpeed = speed
   let sock = openUdpServer(bindAddr, Port(port))
   let (host, boundPort) = sock.getLocalAddr()
   echo "newnw server listening on udp://", host, ":", boundPort, " module=",
-    (if moduleName.len > 0: moduleName else: "(none)")
+    (if moduleName.len > 0: moduleName else: "(none)"), " areas=", world.host.ctx.areas.len
   let log = proc (msg: string) = stderr.writeLine("newnw server: ", msg)
   while true:
-    discard pollOnce(sock, srv, 100, log)
+    discard pollWorldOnce(sock, gs, 20, log)
 
 proc main(): int =
   let args = commandLineParams()
