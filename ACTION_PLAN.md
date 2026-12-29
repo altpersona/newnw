@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 1+ | 2 | WP1 codec/messages + WP2 transport/login verified live; in-world handlers next |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -455,6 +455,17 @@ Session log:
   in-world handlers (char-list locstring parse, select/enter/area
   snapshot multi-frame decode, move/chat/dialog live), or soak-watch.
 
+- 2026-12-29 S2w (ocgo, segment #20) — M3.5 WP3 in-world message
+  handlers: `legacy_cnw` CExoLocString, `legacy_msg` char-list/area
+  snapshot/dialog parsers + Input_Dialog, `legacy_frame` batched
+  datagram entries + persistent/fresh deflate streams, `legacy_client`
+  `requestCharacterList`/`enterModule` + pinned BNVR version guard;
+  9 new tests → 262/262. Live probe PASS against stock 8193.37.17
+  (PRC8_Tester): area001 entered, chat echo, shopkeeper dialog + reply,
+  DriveControl move (72,8→74,8). Version 0.29.0; docs
+  `formats/legacy-protocol.md` WP3, `CHANGELOG.md`, `TODO.md`. Progress
+  32/39 WPs (~82%). Next: 72 h soak watch/gate (`newnw-soak72`, due
+  2026-12-31 22:34 EST), or V0 full-EE asset/data refresh.
 
 ## 2. Proposed source layout
 

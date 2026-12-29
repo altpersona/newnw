@@ -10,12 +10,39 @@
 import std/[options, strutils]
 
 {.passL: "-lz".}
+type
+  ZStream = object
+    next_in: ptr uint8
+    avail_in: cuint
+    total_in: culong
+    next_out: ptr uint8
+    avail_out: cuint
+    total_out: culong
+    msg: cstring
+    state: pointer
+    zalloc: pointer
+    zfree: pointer
+    opaque: pointer
+    data_type: cint
+    adler: culong
+    reserved: culong
+
 proc zCompress2(dest: pointer; destLen: ptr culong; source: pointer;
                 sourceLen: culong; level: cint): cint
   {.importc: "compress2", header: "<zlib.h>".}
-proc zUncompress(dest: pointer; destLen: ptr culong; source: pointer;
-                 sourceLen: culong): cint
-  {.importc: "uncompress", header: "<zlib.h>".}
+proc zInflateInit(strm: ptr ZStream; version: cstring;
+                  streamSize: cint): cint
+  {.importc: "inflateInit_", header: "<zlib.h>".}
+proc inflate(strm: ptr ZStream; flush: cint): cint
+  {.importc: "inflate", header: "<zlib.h>".}
+proc inflateEnd(strm: ptr ZStream): cint
+  {.importc: "inflateEnd", header: "<zlib.h>".}
+proc zlibVersion(): cstring
+  {.importc: "zlibVersion", header: "<zlib.h>".}
+
+const
+  ZOk = 0
+  ZSyncFlush = 2
 
 const
   FrameHeaderLen* = 12
@@ -37,6 +64,10 @@ const
 type
   LegacyFrameError* = object of CatchableError
 
+  PayloadDecompressor* = object
+    strm: ZStream
+    inited: bool
+
   Frame* = object
     seq*: uint16
     ack*: uint16
@@ -54,6 +85,7 @@ type
     expectedFragments*: uint16
     firstFlags*: byte
     fragments*: seq[string]
+    decomp: PayloadDecompressor
 
 let crcTable = block:
   var t: array[256, uint32]
@@ -103,7 +135,11 @@ proc compressPayload*(data: string): string =
   result.add outBuf
 
 proc decompressPayload*(data: string): string =
-  ## Inverse of `compressPayload`.
+  ## Inverse of `compressPayload`. The stock engine writes the stream with
+  ## a `deflate(..., Z_SYNC_FLUSH)` and never emits the final block/trailer
+  ## on the wire, so a strict `uncompress` fails; inflate with Z_SYNC_FLUSH
+  ## and stop once the declared output length is produced (mirrors
+  ## CNetLayerInternal::UncompressMessage).
   if data.len < 4:
     raise newException(LegacyFrameError, "compressed payload truncated")
   let outLen = getLe32(data, 0)
@@ -112,14 +148,22 @@ proc decompressPayload*(data: string): string =
       "compressed payload too large: " & $outLen)
   if outLen == 0: return ""
   var outBuf = newString(int(outLen))
-  var destLen = culong(outLen)
-  let rc = zUncompress(addr outBuf[0], addr destLen,
-                       unsafeAddr data[4], culong(data.len - 4))
-  if rc != 0:
-    raise newException(LegacyFrameError, "zlib uncompress failed: " & $rc)
-  if destLen != culong(outLen):
+  var strm: ZStream
+  let rcInit = zInflateInit(addr strm, zlibVersion(), cint(sizeof(ZStream)))
+  if rcInit != ZOk:
+    raise newException(LegacyFrameError, "zlib inflateInit failed: " & $rcInit)
+  strm.next_in = cast[ptr uint8](unsafeAddr data[4])
+  strm.avail_in = cuint(data.len - 4)
+  strm.next_out = cast[ptr uint8](addr outBuf[0])
+  strm.avail_out = cuint(outLen)
+  let rc = inflate(addr strm, ZSyncFlush)
+  let produced = strm.total_out
+  discard inflateEnd(addr strm)
+  if rc != ZOk and rc != 1:  # Z_OK or Z_STREAM_END
+    raise newException(LegacyFrameError, "zlib inflate failed: " & $rc)
+  if produced != culong(outLen):
     raise newException(LegacyFrameError,
-      "zlib uncompress length mismatch: " & $destLen & " vs " & $outLen)
+      "zlib inflate length mismatch: " & $produced & " vs " & $outLen)
   outBuf
 
 proc encodeFrame*(seq, ack: uint16; kind: byte; flags: byte; payload: string;
@@ -147,22 +191,51 @@ proc encodeFrame*(seq, ack: uint16; kind: byte; flags: byte; payload: string;
 proc encodeAckFrame*(seq, ack: uint16): string =
   encodeFrame(seq, ack, FrameTypeAck, 0, "", 0, 0)
 
-proc parseFrame*(data: string): Option[Frame] =
-  ## Validates magic and CRC; None for anything malformed.
-  if data.len < FrameHeaderLen: return none(Frame)
-  if byte(data[0].ord) != FrameMagic: return none(Frame)
+proc parseFrames*(data: string): seq[Frame] =
+  ## Parses one decrypted datagram into its frame entries. Stock servers
+  ## batch multiple small CNW messages into a single datagram: the first
+  ## entry carries the window header (magic, CRC, seq, ack) and each entry
+  ## has its own 12-byte header slot with flags/fragment-count/length;
+  ## batched entries after the first leave bytes 0-6 zero. Returns an empty
+  ## seq for malformed or truncated datagrams.
+  if data.len < FrameHeaderLen: return @[]
+  if byte(data[0].ord) != FrameMagic: return @[]
   let expectCrc = getBe16(data, 1)
   let gotCrc = frameCrc(data.toOpenArrayByte(0, data.len - 1))
-  if expectCrc != gotCrc: return none(Frame)
-  let raw = byte(data[7].ord)
-  result = some(Frame(
-    seq: getBe16(data, 3),
-    ack: getBe16(data, 5),
-    kind: (raw shr 4) and 0x03'u8,
-    rawFlags: raw,
-    fragmentCount: getBe16(data, 8),
-    lengthField: getBe16(data, 10),
-    payload: data[FrameHeaderLen .. ^1]))
+  if expectCrc != gotCrc: return @[]
+  var off = 0
+  var first = true
+  while off + FrameHeaderLen <= data.len:
+    let raw = byte(data[off + 7].ord)
+    let kind = (raw shr 4) and 0x03'u8
+    let frags = getBe16(data, off + 8)
+    var payloadLen = int(getBe16(data, off + 10))
+    var hdrLen = FrameHeaderLen
+    if (raw and 0x80'u8) != 0:
+      if off + 14 > data.len: return @[]
+      payloadLen = (int(byte(data[off + 12].ord)) shl 24) or
+                   (int(byte(data[off + 13].ord)) shl 16) or payloadLen
+      hdrLen = 14
+    if payloadLen == 0:
+      # Fragmented frames (fragmentCount > 1 on the first fragment, 0 on
+      # later ones) carry length 0 and fill the rest of the datagram.
+      payloadLen = data.len - off - hdrLen
+    if off + hdrLen + payloadLen > data.len: return @[]
+    var fr = Frame(kind: kind, rawFlags: raw, fragmentCount: frags,
+                   lengthField: getBe16(data, off + 10),
+                   payload: data[off + hdrLen ..< off + hdrLen + payloadLen])
+    if first:
+      fr.seq = getBe16(data, 3)
+      fr.ack = getBe16(data, 5)
+    result.add fr
+    off += hdrLen + payloadLen
+    first = false
+
+proc parseFrame*(data: string): Option[Frame] =
+  ## Single-frame helper: validates magic/CRC and returns the first entry.
+  let frames = parseFrames(data)
+  if frames.len == 0: return none(Frame)
+  result = some(frames[0])
 
 proc buildMessageFrames*(sender: var FrameSender; ack: uint16; msg: string;
                          compress = false;
@@ -201,42 +274,105 @@ proc initFrameSender*(): FrameSender = FrameSender(sendSeq: 0)
 
 proc initFrameReceiver*(): FrameReceiver = FrameReceiver(nextSeq: 0)
 
+proc decompressChunk*(d: var PayloadDecompressor; data: string): string =
+  ## Decodes one compressed payload from the per-connection persistent
+  ## deflate stream used by CNetLayerInternal::SendMessageToPlayer (one
+  ## zlib header on the first compressed message, then sync-flushed
+  ## continuation blocks for later ones; the 4-byte LE prefix is each
+  ## message's uncompressed length).
+  if data.len < 4:
+    raise newException(LegacyFrameError, "compressed payload truncated")
+  let outLen = getLe32(data, 0)
+  if outLen > uint32(MaxDecompressed):
+    raise newException(LegacyFrameError,
+      "compressed payload too large: " & $outLen)
+  if outLen == 0: return ""
+  if not d.inited:
+    let rcInit = zInflateInit(addr d.strm, zlibVersion(),
+                              cint(sizeof(ZStream)))
+    if rcInit != ZOk:
+      raise newException(LegacyFrameError,
+        "zlib inflateInit failed: " & $rcInit)
+    d.inited = true
+  var outBuf = newString(int(outLen))
+  d.strm.next_in = cast[ptr uint8](unsafeAddr data[4])
+  d.strm.avail_in = cuint(data.len - 4)
+  d.strm.next_out = cast[ptr uint8](addr outBuf[0])
+  d.strm.avail_out = cuint(outLen)
+  while d.strm.avail_out > 0:
+    let rc = inflate(addr d.strm, ZSyncFlush)
+    if rc == ZOk:
+      if d.strm.avail_out == 0: break
+      if d.strm.avail_in == 0: break
+    elif rc == 1:  # Z_STREAM_END
+      break
+    else:
+      raise newException(LegacyFrameError, "zlib inflate failed: " & $rc)
+  if d.strm.avail_out != 0:
+    raise newException(LegacyFrameError,
+      "zlib inflate short output: " & $(int(outLen) - int(d.strm.avail_out)) &
+      " of " & $outLen)
+  outBuf
+
 proc lastAcked*(rx: FrameReceiver): uint16 =
   ## ACK field for outgoing frames: last in-order received sequence, 0xffff
   ## before any frame has been accepted.
   (rx.nextSeq - 1'u16)
 
-proc receiveFrame*(rx: var FrameReceiver; frame: Frame;
-                   compressedOverride = -1): seq[string] =
-  ## Accepts DATA frames in sequence order; returns complete (decompressed)
-  ## messages. Fragments are concatenated across consecutive frames.
+proc decompressFresh*(data: string): string =
+  ## Decompresses a payload that starts its own zlib stream (messages without
+  ## the single-recipient bit get a fresh stream per datagram).
+  var d: PayloadDecompressor
+  d.decompressChunk(data)
+
+proc receiveDatagram*(rx: var FrameReceiver; frames: seq[Frame]): seq[string] =
+  ## Accepts one datagram's frame entries in window sequence order.
+  ## A single-fragment datagram may carry several batched CNW messages;
+  ## multi-fragment messages are reassembled across consecutive datagrams.
   result = @[]
-  if frame.kind != FrameTypeData: return
-  if frame.seq != rx.nextSeq: return
+  if frames.len == 0: return
+  let firstFrame = frames[0]
+  if firstFrame.kind != FrameTypeData: return
+  if firstFrame.seq != rx.nextSeq: return
   rx.nextSeq = (rx.nextSeq + 1'u16)
   if rx.fragments.len == 0:
-    if frame.fragmentCount <= 1:
-      var msg = frame.payload
-      if (frame.rawFlags and FlagNetCompressed) != 0:
-        msg = decompressPayload(msg)
-      result.add msg
-    else:
-      rx.expectedFragments = frame.fragmentCount
-      rx.firstFlags = frame.rawFlags
-      rx.fragments = @[frame.payload]
+    if firstFrame.fragmentCount > 1:
+      rx.expectedFragments = firstFrame.fragmentCount
+      rx.firstFlags = firstFrame.rawFlags
+      rx.fragments = @[firstFrame.payload]
       if rx.fragments.len == int(rx.expectedFragments):
         var msg = rx.fragments.join("")
         rx.fragments = @[]
         rx.expectedFragments = 0
         if (rx.firstFlags and FlagNetCompressed) != 0:
-          msg = decompressPayload(msg)
+          if (rx.firstFlags and FlagSingleRecipient) != 0:
+            msg = rx.decomp.decompressChunk(msg)
+          else:
+            msg = decompressFresh(msg)
         result.add msg
+      return
+    for fr in frames:
+      var msg = fr.payload
+      if (fr.rawFlags and FlagNetCompressed) != 0:
+        if (fr.rawFlags and FlagSingleRecipient) != 0:
+          msg = rx.decomp.decompressChunk(msg)
+        else:
+          msg = decompressFresh(msg)
+      result.add msg
   else:
-    rx.fragments.add frame.payload
+    rx.fragments.add firstFrame.payload
     if rx.fragments.len == int(rx.expectedFragments):
       var msg = rx.fragments.join("")
       rx.fragments = @[]
       rx.expectedFragments = 0
       if (rx.firstFlags and FlagNetCompressed) != 0:
-        msg = decompressPayload(msg)
+        if (rx.firstFlags and FlagSingleRecipient) != 0:
+          msg = rx.decomp.decompressChunk(msg)
+        else:
+          msg = decompressFresh(msg)
       result.add msg
+
+proc receiveFrame*(rx: var FrameReceiver; frame: Frame;
+                   compressedOverride = -1): seq[string] =
+  ## Single-frame convenience wrapper around `receiveDatagram`.
+  rx.receiveDatagram(@[frame])

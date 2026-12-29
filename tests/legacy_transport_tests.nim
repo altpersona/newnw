@@ -6,6 +6,7 @@ import checksums/md5
 
 import newnw/legacy_crypto
 import newnw/legacy_frame
+import newnw/legacy_client
 import ../vendor/libhydrogen/hydrogen_shim
 
 proc toBytes(s: string): seq[byte] =
@@ -250,3 +251,67 @@ suite "legacy frame layer":
     check receiver.receiveFrame(ackFrame).len == 0
     check receiver.nextSeq == 0
     check receiver.lastAcked() == 0xffff'u16
+
+suite "M3.5 WP3 batched datagrams and version guard":
+  test "batched datagram entries parse and deliver every message":
+    # The stock server batches small CNW messages into one datagram: the
+    # first 12-byte header carries magic/CRC/seq/ack, later entries reuse
+    # the same 12-byte header slot with zero bytes 0-6 and their own
+    # flags/fragment-count/length.
+    let first = encodeFrame(0, 0, FrameTypeData, 0x0a, "first", 1, 5)
+    var second = newString(FrameHeaderLen)
+    second[7] = char(0x0a)
+    second[8] = char(0)
+    second[9] = char(1)
+    second[10] = char(0)
+    second[11] = char(7)
+    second.add "second!"
+    var batch = first & second
+    let crc = uint16(rawCrc32(batch.toOpenArrayByte(3, batch.len - 1)) and
+                     0xFFFF'u32)
+    batch[1] = char((crc shr 8) and 0xFF)
+    batch[2] = char(crc and 0xFF)
+
+    let frames = parseFrames(batch)
+    check frames.len == 2
+    check frames[0].kind == FrameTypeData
+    check frames[0].seq == 0 and frames[0].ack == 0
+    check frames[0].rawFlags == 0x0a
+    check frames[0].payload == "first"
+    check frames[1].kind == FrameTypeData
+    check frames[1].rawFlags == 0x0a
+    check frames[1].payload == "second!"
+    check hexOf(toBytes(frames[1].payload)) == hexOf(toBytes("second!"))
+
+    var rx = initFrameReceiver()
+    let got = rx.receiveDatagram(frames)
+    check got.len == 2
+    check got[0] == "first"
+    check got[1] == "second!"
+    check rx.nextSeq == 1
+    # Re-delivering the same datagram is ignored (sequence consumed once).
+    check rx.receiveDatagram(frames).len == 0
+    check rx.nextSeq == 1
+
+  test "truncated batched datagram is rejected":
+    let first = encodeFrame(0, 0, FrameTypeData, 0x0a, "first", 1, 5)
+    var second = newString(FrameHeaderLen)
+    second[7] = char(0x0a)
+    second[9] = char(1)
+    second[11] = char(9)
+    second.add "short"
+    let batch = first & second
+    check parseFrames(batch).len == 0
+
+  test "BNVR build/rev version guard accepts only pinned server":
+    let pinned = LoginResult(buildNumber: PinnedBuildNumber,
+                             revision: PinnedRevision,
+                             postfix: PinnedPostfix, challenges: 3)
+    check isPinnedServerVersion(pinned)
+    check versionString(pinned) == "build=8193 rev=37 postfix=17"
+    var revDrift = pinned
+    revDrift.revision = 36
+    check not isPinnedServerVersion(revDrift)
+    var buildDrift = pinned
+    buildDrift.buildNumber = 8186
+    check not isPinnedServerVersion(buildDrift)

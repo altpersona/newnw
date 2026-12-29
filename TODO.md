@@ -169,11 +169,24 @@ open decisions). Execution plan: ACTION_PLAN.md.
   postfix=17, char-list response frame received/decoded. Deferred:
   char-list response CExoLocString parsing, select/enter/area snapshot
   (multi-frame responses), dialog/UI-config/input live handlers.
-- [ ] **M3.5 WP3 In-world message handlers**: parse char-list response
-  (CExoLocString + entry layout), implement select/enter module/area
-  load acks and decode multi-frame area snapshots, movement/chat/dialog
-  live exchanges against stock nwserver; extend `legacy_probe` to reach
-  in-world play; add version-drift guard on BNVR build/rev.
+- [x] **M3.5 WP3 In-world message handlers** (2026-12-29, session #20):
+  `legacy_cnw` CExoLocString (inline + strref forms); `legacy_msg`
+  char-list response (locstrings, resref, portrait id/resref, class pairs),
+  `parseAreaClientArea` (token, x/y/z/facing, area id/resref/name),
+  `inputDialog`, `parseDialogEntry`, `parseDialogReplies`; `legacy_frame`
+  batched datagrams (multiple 12-byte slots per datagram) and
+  persistent-vs-fresh deflate streams; `legacy_client`
+  `requestCharacterList`, `enterModule` (select → waypoint response →
+  Module_Loaded → Area_ClientArea parse → Area_Loaded + RunModule) and
+  BNVR build/rev version guard (pinned 8193/37/17). Live probe
+  `tools/legacy_spike/legacy_probe.nim` PASS against stock
+  `nwnxee/unified:build8193.37.17` (PRC8_Tester, fresh vault with delldavis):
+  entered area001, chat echo, shopkeeper dialog entry + 2 replies, reply
+  0 accepted (store-open feedback), DriveControl movement (72,8 → 74,8).
+  9 new tests (`tests/legacy_tests.nim`, `tests/legacy_transport_tests.nim`);
+  262/262. Deferred: full Area_ClientArea tile/object payload decode,
+  full GameObjUpdate command-stream parser, Tile/lighting/UI-config
+  handlers, EE client ↔ newnw server direction, relay/sign_pk.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

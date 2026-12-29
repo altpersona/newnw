@@ -223,6 +223,45 @@ proc parseCharListRequest*(msg: string):
     raise newException(LegacyProtocolError,
       "unknown char list minor " & $result.minor)
 
+type
+  CharListClass* = object
+    classId*: int32
+    level*: uint8
+
+  CharListEntry* = object
+    ## Per-entry layout emitted by SendServerToPlayerCharList:
+    ## CExoLocString (TURD_FirstName), CExoLocString (TURD_LastName),
+    ## CResRef (character resref), BYTE, WORD (PM_PortraitId),
+    ## CResRef (PM_Portrait), BYTE class count, then (INT, BYTE) pairs
+    ## (QBMultiClass, ClassLevel).
+    firstName*: CExoLocString
+    lastName*: CExoLocString
+    resref*: string
+    byteA*: uint8
+    portraitId*: uint16
+    portrait*: string
+    classes*: seq[CharListClass]
+
+  CharListResponse* = object
+    entries*: seq[CharListEntry]
+
+proc parseCharListResponse*(msg: string): CharListResponse =
+  requireHeader(msg, DirServerToClient, MajorCharList, 0x02)
+  var r = initCNWReader(msg)
+  let count = r.readWord(16)
+  for i in 0 ..< int(count):
+    var e: CharListEntry
+    e.firstName = r.readCExoLocString()
+    e.lastName = r.readCExoLocString()
+    e.resref = r.readCResRef(CnwResRefLen)
+    e.byteA = r.readByte(8)
+    e.portraitId = r.readWord(16)
+    e.portrait = r.readCResRef(CnwResRefLen)
+    let n = int(r.readByte(8))
+    for j in 0 ..< n:
+      e.classes.add CharListClass(classId: r.readInt(32), level: r.readByte(8))
+    result.entries.add e
+
 # ---------------------------------------------------------------------------
 # Enter/module/area — majors 0x03, 0x04, 0x31
 
@@ -420,6 +459,51 @@ proc parseServerChat*(msg: string): tuple[speakerId: uint32,
   result.speakerId = r.readObjectIdServer()
   result.text = r.readCExoString(32)
 
+proc inputDialog*(targetId: uint32): string =
+  ## SendPlayerToServerInput_Dialog: major 0x06 minor 0x08, one OBJECTID.
+  var w = initCNWWriter(DirClientToServer, MajorInput, 0x08)
+  w.writeObjectIdClient(targetId)
+  result = w.finish()
+
+type
+  InputDialog* = object
+    targetId*: uint32
+
+proc parseInputDialog*(msg: string): InputDialog =
+  requireHeader(msg, DirClientToServer, MajorInput, 0x08)
+  var r = initCNWReader(msg)
+  result.targetId = r.readObjectIdClient()
+
+# ---------------------------------------------------------------------------
+# Enter area — major 0x04
+
+type
+  AreaSnapshot* = object
+    ## Header prefix of `SendServerToPlayerArea_ClientArea` (0x04/0x01):
+    ## INT token, x/y/z/facing floats, BOOL, area OBJECTID, CResRef,
+    ## BOOL, CExoLocString area name; the remainder is tile/object data.
+    token*: int32
+    x*, y*, z*, facing*: float32
+    flag*: bool
+    areaId*: uint32
+    resref*: string
+    areaFlag*: bool
+    name*: CExoLocString
+
+proc parseAreaClientArea*(msg: string): AreaSnapshot =
+  requireHeader(msg, DirServerToClient, MajorArea, 0x01)
+  var r = initCNWReader(msg)
+  result.token = r.readInt(32)
+  result.x = r.readFloat()
+  result.y = r.readFloat()
+  result.z = r.readFloat()
+  result.facing = r.readFloat()
+  result.flag = r.readBool()
+  result.areaId = r.readObjectIdServer()
+  result.resref = r.readCResRef(CnwResRefLen)
+  result.areaFlag = r.readBool()
+  result.name = r.readCExoLocString()
+
 # ---------------------------------------------------------------------------
 # Dialog — major 0x14
 
@@ -448,3 +532,43 @@ proc parseDialogReply*(msg: string): DialogReply =
   result.replyId = r.readDword(32)
   result.byteVal = r.readByte(8)
   result.entryId = r.readDword(32)
+
+type
+  DialogEntry* = object
+    creatureId*, ownerId*, playerId*: uint32
+    text*: CExoLocString
+
+  DialogReplyOption* = object
+    id*: uint32
+    text*: CExoLocString
+
+  DialogReplies* = object
+    nodeId*: uint32
+    flagA*, flagB*: bool
+    objectId*: uint32
+    totalReplies*: uint32
+    baseReplyId*: uint32
+    replies*: seq[DialogReplyOption]
+
+proc parseDialogEntry*(msg: string): DialogEntry =
+  requireHeader(msg, DirServerToClient, MajorDialog, 0x01)
+  var r = initCNWReader(msg)
+  result.creatureId = r.readObjectIdServer()
+  result.ownerId = r.readObjectIdServer()
+  result.playerId = r.readObjectIdServer()
+  result.text = r.readCExoLocString()
+
+proc parseDialogReplies*(msg: string): DialogReplies =
+  requireHeader(msg, DirServerToClient, MajorDialog, 0x02)
+  var r = initCNWReader(msg)
+  result.nodeId = r.readDword(32)
+  result.flagA = r.readBool()
+  result.flagB = r.readBool()
+  result.objectId = r.readObjectIdServer()
+  result.totalReplies = r.readDword(32)
+  result.baseReplyId = r.readDword(32)
+  for i in 0 ..< int(result.totalReplies):
+    var opt: DialogReplyOption
+    opt.text = r.readCExoLocString()
+    opt.id = r.readDword(32)
+    result.replies.add opt

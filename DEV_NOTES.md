@@ -411,3 +411,61 @@ extend `legacy_probe` through move/chat/dialog live; add BNVR build/rev
 drift guard. Parallel open items unchanged: soak attempt #3 (systemd
 `newnw-soak72`, due 2026-12-31), full-EE data refresh for V0, grow natives
 on demand, corpus issues.
+
+## Handoff (2026-12-29, segment #20)
+
+M3.5 WP3 done (0.29.0): in-world message handlers live-verified against
+stock nwserver 8193.37.17. Delivered:
+- `src/newnw/legacy_cnw.nim`: `CExoLocString` write/read (BOOL + inline
+  CExoString, or BOOL + 1-bit lang flag + DWORD strref).
+- `src/newnw/legacy_msg.nim`: `CharListEntry`/`parseCharListResponse`
+  (locstrings, CResRef, byteA=2, portraitId, portrait, class pairs);
+  `AreaSnapshot`/`parseAreaClientArea` (token, x/y/z/facing, areaId,
+  resref, name; remainder unparsed); `inputDialog`/`parseInputDialog`;
+  `parseDialogEntry`/`parseDialogReplies`.
+- `src/newnw/legacy_frame.nim`: `parseFrames` handles batched datagrams
+  (first 12-byte slot has magic/CRC/seq/ack; later slots zero bytes 0-6
+  with own flags/frags/len); `receiveDatagram` delivers all entries
+  under one window seq; decompression uses persistent inflate stream
+  for single-recipient entries (`deflate` Z_SYNC_FLUSH, no trailer; first
+  chunk `78 DA`, continuations like `8C 53`) and fresh stream for
+  broadcast entries (e.g. flags 0x0E). Persistent stream state lives in
+  `FrameReceiver`; `decompressFresh` for fresh chunks.
+- `src/newnw/legacy_client.nim`: `requestCharacterList`, `enterModule`
+  (select → waypointResponse("") + moduleLoaded → parse Area_ClientArea
+  → areaLoaded + runModule), pinned version constants
+  (`PinnedBuildNumber=8193`, `PinnedRevision=37`, `PinnedPostfix=17`),
+  `isPinnedServerVersion`, `versionString`; `login()` now rejects
+  non-pinned BNVR build/rev.
+- `tools/legacy_spike/legacy_probe.nim` rewritten to exercise the whole
+  flow: char list parse, enter module, chat echo, dialog open + reply 0,
+  DriveControl movement, self position scan from 0x05/0x01 `'U'` updates;
+  exits 0 only if all checks pass. Live PASS against
+  `nwnxee/unified:build8193.37.17` (PRC8_Tester, host net, port 5122,
+  a fresh `/tmp/nwnvault/servervault/delldavis.bic`): login 8193/37/17,
+  areaId=535 area001 "Area 001" pos 72,8,5,
+  chat speaker 0x7FFFFFFF, dialog creature 552 text "Welcome to my
+  shop..." replies 2, reply 0 reaction 6 msgs, DriveControl (74,8) moved
+  to (74.0,8.0). Probe default dialog-id=552 (PRC8_Tester shopkeeper);
+  character must be PRC8-valid (delldavis works; 88888tannemen fails
+  "unuseable skills"). Note server saves modified `delldavis.bic` to the
+  vault root after logout.
+- Docs: `formats/legacy-protocol.md` WP3 section (CExoLocString,
+  char-list entry, batched datagrams, persistent deflate streams,
+  enter-module sequence, Area_ClientArea prefix, dialog entry/replies,
+  DriveControl, version guard, live verification); `CHANGELOG.md`
+  0.29.0; `TODO.md` WP3 checked; `ACTION_PLAN.md` tracker 32/39 + S2w;
+  version bumped in `newnw.nimble` + `src/newnw.nim`.
+- Tests: +6 in `tests/legacy_tests.nim` (CExoLocString, char-list,
+  area prefix, input dialog, dialog entry/replies), +3 in
+  `tests/legacy_transport_tests.nim` (batched datagram, truncated
+  batch, version guard); full suite 262/262 OK.
+
+Next up (not done): full Area_ClientArea tile/object payload decode,
+full GameObjUpdate command-stream parser, tile/lighting/UI-config
+handlers (0x35/0x36), EE client ↔ newnw server direction, relay/sign_pk;
+parallel: soak attempt #3 (`newnw-soak72` systemd user unit, due
+2026-12-31 22:34 EST), full-EE data refresh for V0, grow natives,
+corpus issues. Scratch cleanup: `/tmp/nwnvault`, `/tmp/legacy_raw*`,
+`/tmp/msgs*`, `/tmp/legacy_probe`; docker test container `legacy-wp3`
+removed.

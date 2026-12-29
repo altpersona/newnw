@@ -9,9 +9,21 @@ import std/[net, options, posix, strutils, times]
 import ./cdkey
 import ./legacy_crypto
 import ./legacy_frame
+import ./legacy_msg
+
+const
+  PinnedBuildNumber* = 8193'u32
+  PinnedRevision* = 37'u32
+  PinnedPostfix* = 17'u32
 
 type
   LegacyClientError* = object of CatchableError
+
+  LoginResult* = object
+    buildNumber*: uint32
+    revision*: uint32
+    postfix*: uint32
+    challenges*: int
 
   LegacyClient* = object
     sock*: Socket
@@ -23,17 +35,33 @@ type
     localPort*: uint16
     handshaken*: bool
     loggedIn*: bool
-
-  LoginResult* = object
-    buildNumber*: uint32
-    revision*: uint32
-    postfix*: uint32
-    challenges*: int
+    lastLogin*: LoginResult
 
   ProbeResult* = object
     ok*: bool
     login*: LoginResult
     charListMessages*: seq[string]  # CNWMessage bytes received after request
+
+  EnterModuleResult* = object
+    ok*: bool
+    failError*: uint32
+    confirmed*: bool
+    moduleInfoSeen*: bool
+    waypointRequested*: bool
+    areaSeen*: bool
+    areaLoadedSent*: bool
+    runModuleSent*: bool
+    area*: AreaSnapshot
+    messages*: int
+
+proc isPinnedServerVersion*(login: LoginResult): bool =
+  ## Version-drift guard: the protocol mapping is pinned to build 8193
+  ## revision 37 (postfix 17); other builds/revisions may drift.
+  login.buildNumber == PinnedBuildNumber and login.revision == PinnedRevision
+
+proc versionString*(login: LoginResult): string =
+  "build=" & $login.buildNumber & " rev=" & $login.revision &
+  " postfix=" & $login.postfix
 
 proc wallMs(): int64 =
   int64(epochTime() * 1000.0)
@@ -155,9 +183,17 @@ proc login*(c: var LegacyClient; name, privateKey, publicKey, password: string;
   if not vr.ok:
     raise newException(LegacyClientError,
       "BNVS rejected: BNVR error " & $vr.errorCode)
+  let loginResult = LoginResult(buildNumber: vr.build, revision: vr.revision,
+                                postfix: vr.postfix,
+                                challenges: cr.challenges.len)
+  if not isPinnedServerVersion(loginResult):
+    raise newException(LegacyClientError,
+      "unsupported server version " & versionString(loginResult) &
+      " (pinned build=" & $PinnedBuildNumber & " rev=" & $PinnedRevision &
+      "); protocol mapping may have drifted")
   c.loggedIn = true
-  result = LoginResult(buildNumber: vr.build, revision: vr.revision,
-                       postfix: vr.postfix, challenges: cr.challenges.len)
+  result = loginResult
+  c.lastLogin = result
 
 proc sendMessage*(c: var LegacyClient; cnw: string; compress = false) =
   ## Frames + encrypts one CNWMessage and sends it.
@@ -179,11 +215,11 @@ proc pumpFrames*(c: var LegacyClient; timeoutMs: int): seq[string] =
   while wallMs() < deadline:
     let pt = c.recvEnvelope(max(1, int(deadline - wallMs())))
     if pt.isNone: break
-    let fr = parseFrame(pt.get)
-    if fr.isNone: continue          # non-frame envelope traffic (ignore)
-    let frame = fr.get
+    let frames = parseFrames(pt.get)
+    if frames.len == 0: continue    # non-frame envelope traffic (ignore)
+    let frame = frames[0]
     if frame.kind == FrameTypeData:
-      let msgs = c.receiver.receiveFrame(frame)
+      let msgs = c.receiver.receiveDatagram(frames)
       c.sendAck()
       result.add msgs
     elif frame.kind == FrameTypeAck:
@@ -191,7 +227,7 @@ proc pumpFrames*(c: var LegacyClient; timeoutMs: int): seq[string] =
     elif frame.kind == FrameTypeNak:
       discard
 
-proc readCdKeyFile(path: string): tuple[privateKey, publicKey: string] =
+proc readCdKeyFile*(path: string): tuple[privateKey, publicKey: string] =
   ## First enabled valid YourKey entry from cdkey.ini.
   let parsed = parseCdKeyIni(readFile(path))
   for e in parsed.entries:
@@ -199,20 +235,97 @@ proc readCdKeyFile(path: string): tuple[privateKey, publicKey: string] =
       return (e.key, e.publicPart)
   raise newException(LegacyClientError, "no valid enabled YourKey in " & path)
 
+proc loginWithCdKey*(c: var LegacyClient; name, password, cdkeyIniPath: string;
+                     timeoutMs = 3000): LoginResult =
+  let (privKey, pubKey) = readCdKeyFile(cdkeyIniPath)
+  c.login(name, privKey, pubKey, password, timeoutMs)
+
+proc connectLogin*(host: string; port: int; name, password,
+                   cdkeyIniPath: string; timeoutMs = 3000;
+                   bindPort = 0): LegacyClient =
+  ## Opens the UDP client, runs the BNK handshake and BNCS..BNVR login,
+  ## returning a live client ready for framed gameplay messages.
+  result = openLegacyClient(host, port, bindPort)
+  if not result.handshake(timeoutMs):
+    result.close()
+    raise newException(LegacyClientError, "BNK handshake failed")
+  try:
+    discard result.loginWithCdKey(name, password, cdkeyIniPath, timeoutMs)
+  except CatchableError:
+    result.close()
+    raise
+
 proc probeStockServer*(host: string; port: int; name, password: string;
                        cdkeyIniPath: string; timeoutMs = 3000;
                        requestCharList = true): ProbeResult =
   ## Full live probe: handshake, login, optional character-list request +
   ## response drain. Throws LegacyClientError on transport/login failure.
-  let (privKey, pubKey) = readCdKeyFile(cdkeyIniPath)
-  var c = openLegacyClient(host, port)
+  var c = connectLogin(host, port, name, password, cdkeyIniPath, timeoutMs)
   defer: c.close()
-  if not c.handshake(timeoutMs):
-    raise newException(LegacyClientError, "BNK handshake failed")
-  result.login = c.login(name, privKey, pubKey, password, timeoutMs)
+  let loginRes = c.lastLogin
+  result.login = loginRes
   if requestCharList:
     # CNW empty tag requestServerCharacterList: 0x70 0x11 0x01.
-    let request = "\x70\x11\x01"
-    c.sendMessage(request)
+    c.sendMessage(emptyMessage(DirClientToServer, MajorCharList, 0x01))
     result.charListMessages = c.pumpFrames(max(timeoutMs, 1200))
   result.ok = true
+
+proc requestCharacterList*(c: var LegacyClient;
+                           timeoutMs = 1500): CharListResponse =
+  ## Sends RequestServerCharacterList (0x70 0x11 0x01) and parses the
+  ## CharList response message (0x50 0x11 0x02).
+  c.sendMessage(emptyMessage(DirClientToServer, MajorCharList, 0x01))
+  let deadline = wallMs() + int64(timeoutMs)
+  while wallMs() < deadline:
+    let msgs = c.pumpFrames(200)
+    for m in msgs:
+      if m.len >= 3 and byte(m[0].ord) == DirServerToClient and
+          byte(m[1].ord) == MajorCharList and byte(m[2].ord) == 0x02:
+        return parseCharListResponse(m)
+  raise newException(LegacyClientError, "no character-list response")
+
+proc enterModule*(c: var LegacyClient; resref: string;
+                  timeoutMs = 5000): EnterModuleResult =
+  ## Drives the character-select and enter-module handshake: sends
+  ## LoginServerCharacter, answers Login_GetWaypoint with an empty
+  ## waypoint response, sends Module_Loaded, parses Area_ClientArea,
+  ## then sends Area_Loaded and Module_RunModule.
+  c.sendMessage(loginServerCharacter(resref, 0))
+  let deadline = wallMs() + int64(timeoutMs)
+  var sentSetup = false
+  while wallMs() < deadline:
+    let msgs = c.pumpFrames(200)
+    for m in msgs:
+      inc result.messages
+      if m.len < 3 or byte(m[0].ord) != DirServerToClient: continue
+      let major = byte(m[1].ord)
+      let minor = byte(m[2].ord)
+      if major == MajorLogin and minor == 0x12:
+        let fail = parseLoginServer(m)
+        result.failError = fail.errorCode
+        result.ok = false
+        return
+      if major == MajorLogin and minor == 0x05:
+        result.confirmed = true
+      elif major == MajorModule and minor == 0x01:
+        result.moduleInfoSeen = true
+      elif major == MajorLogin and minor == 0x0C:
+        result.waypointRequested = true
+      elif major == MajorArea and minor == 0x01:
+        result.area = parseAreaClientArea(m)
+        result.areaSeen = true
+        if not result.areaLoadedSent:
+          c.sendMessage(areaLoaded())
+          result.areaLoadedSent = true
+          c.sendMessage(runModule())
+          result.runModuleSent = true
+      if not sentSetup and result.confirmed and result.moduleInfoSeen:
+        # Login_Confirm + Module_Info received: acknowledge the waypoint
+        # query and tell the server the client module is loaded.
+        c.sendMessage(loginWaypointResponse(""))
+        c.sendMessage(moduleLoaded())
+        sentSetup = true
+    if result.areaSeen:
+      result.ok = true
+      return
+  result.ok = result.areaSeen

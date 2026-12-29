@@ -1,5 +1,22 @@
 # CHANGELOG — newnw
 
+## 0.29.0 — 2026-12-29
+- M3.5 WP3 in-world message handlers: added CExoLocString wire helpers to
+  `src/newnw/legacy_cnw.nim`; `parseCharListResponse`,
+  `parseAreaClientArea`, `inputDialog`, `parseDialogEntry` and
+  `parseDialogReplies` in `src/newnw/legacy_msg.nim`; batched-datagram
+  parsing plus persistent/fresh deflate streams in
+  `src/newnw/legacy_frame.nim`; `requestCharacterList`, `enterModule` and
+  the pinned BNVR build/rev version guard in
+  `src/newnw/legacy_client.nim`. Live probe
+  (`tools/legacy_spike/legacy_probe.nim`) reaches in-world play against
+  stock `nwnxee/unified:build8193.37.17`: character select, enter
+  area001, chat echo, dialog open on the shopkeeper + reply 0, and
+  DriveControl movement (72,8 → 74,8). 9 new unit tests; 262/262 tests
+  pass. Deferred: full Area_ClientArea tile/object decode, full
+  GameObjUpdate command-stream parser, UI-config handlers, EE client ↔
+  newnw server direction, relay/sign_pk.
+
 ## 0.28.0 — 2026-12-28
 - M3.5 WP2 legacy transport crypto/frames + BNCS auth: vendored pinned
   LibHydrogen `471b749` (`vendor/libhydrogen/`) compiled into newnw;

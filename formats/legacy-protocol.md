@@ -428,3 +428,133 @@ select/enter/area-snapshot handlers (multi-frame large responses),
 server→client dialog entry/reply, UI-config and movement/chat live
 handlers, relay/NAT (`connecthint`), `sign_pk`/listing registration,
 key-auth offline modes.
+
+## WP3 — in-world message handlers (2026-12-29, verified live)
+
+Implemented in Nim: `src/newnw/legacy_cnw.nim` (`CExoLocString`),
+`src/newnw/legacy_msg.nim` (`parseCharListResponse`, `parseAreaClientArea`,
+`inputDialog`, `parseDialogEntry`, `parseDialogReplies`),
+`src/newnw/legacy_frame.nim` (batched datagrams, persistent deflate
+stream), `src/newnw/legacy_client.nim` (`requestCharacterList`,
+`enterModule`, version guard); tests in `tests/legacy_tests.nim` and
+`tests/legacy_transport_tests.nim`; live probe
+`tools/legacy_spike/legacy_probe.nim`.
+
+### CExoLocString on the wire (`WriteCExoLocStringServer`)
+
+- `BOOL hasStrRef` in the bit buffer.
+- false: `CExoString` (INT length + bytes) in the main body.
+- true: 1-bit language flag (`WriteBYTE(lang, width=1)`) in the bit buffer,
+  then `DWORD strRef` in the main body.
+`legacy_cnw` has `writeCExoLocString` / `readCExoLocString`; inline text
+and strref forms are both covered by tests.
+
+### Character-list response (0x50/0x11/0x02)
+
+`WORD count`, then per entry:
+`CExoLocString firstName, CExoLocString lastName, CResRef(16) resref,
+BYTE (0x02 observed), WORD portraitId (0xFFFF), CResRef(16) portrait,
+BYTE classCount, classCount * (INT classId, BYTE level)`.
+The `CResRef` fields are raw 16-byte zero-padded names (no length prefix).
+Live parse of the six vault characters maps byteA=2, portraitId=0xFFFF,
+portrait `po_hu_m_19_`, classes `(0,1)` etc.
+
+### Batched datagrams and compression (corrections to WP2)
+
+A single decrypted UDP datagram can carry **multiple frame entries** (the
+server's small-message packetizer batches messages). The first 12-byte
+header slot is the normal frame header (magic 0x4d, CRC, seq, ack, flags,
+fragmentCount, length) and the CRC covers the whole datagram. Subsequent
+entries reuse a 12-byte header slot with bytes 0-6 zero and only
+flags (byte 7), fragmentCount (8-9), length (10-11) meaningful; payloads
+follow directly. `parseFrames` walks all entries; `receiveDatagram`
+delivers every entry of a single-fragment datagram under one window
+sequence number. Entries with `length == 0` are fragmented frames whose
+payload fills the rest of the datagram.
+
+Compression is `4-byte LE uncompressed length + zlib`, but the stock
+engine writes the stream with `deflate(..., Z_SYNC_FLUSH)` and does not
+emit the final block/trailer; strict `uncompress` fails (`-5`). In
+addition, entries with the single-recipient flag (`0x01`) share one
+persistent deflate stream per connection: the first has the `78 DA` zlib
+header, later entries are continuation blocks (e.g. `8C 53 ...`).
+Non-single-recipient entries (e.g. flags `0x0E`) start a fresh zlib
+stream. The receiver keeps a persistent inflate stream for flag-0x01
+payloads and a fresh one otherwise.
+
+### Enter-module sequence (verified live)
+
+1. Client `LoginServerCharacter` (0x70/0x02/0x02, CResRef) selects a
+   character from the list.
+2. Server sends CC feedback (0x50/0x12/0x0b), `Login_Confirm`
+   (0x50/0x02/0x05 empty), `Module_Info` (0x50/0x03/0x01, compressed)
+   and `Login_GetWaypoint` (0x50/0x02/0x0c empty).
+3. Client answers with `Login_WaypointResponse` (0x70/0x02/0x0d,
+   CExoString, empty accepted) and `Module_Loaded` (0x70/0x03/0x02
+   empty).
+4. Server sends `Area_ClientArea` (0x50/0x04/0x01),
+   `Resman_TlkOverrideList` (0x50/0x34/0x03), `PlayerList_Add` /
+   `PlayerList_Full` (0x50/0x0a/0x02, 0x50/0x0a/0x01) and
+   `GameObjUpdate_ObjList` (0x50/0x05/0x01) with the area's creatures and
+   objects.
+5. Client sends `Area_Loaded` (0x70/0x04/0x03 empty) and
+   `Module_RunModule` (0x70/0x03/0x07 empty); server adds the PC to the
+   area (own object update, PlayerList, ServerTell "You are now in a
+   Full PVP Area.").
+
+`Area_ClientArea` prefix (`parseAreaClientArea`):
+`INT token, FLOAT x,y,z,facing, BOOL, OBJECTIDServer areaId, CResRef
+areaResref, BOOL, CExoLocString areaName`; tile/object data follows and is
+not decoded further. Live: token=190, pos=(72,8,5), areaId=535 (0x217),
+resref `area001`, name `Area 001`.
+
+Own PC updates use OBJECTIDServer id 0x7FFFFFFF (raw `FF FF FF FF`).
+`GameObjUpdate_ObjList` 0x05/0x01 is a command stream: `'A'` (0x41)
+creates a last-update object (BYTE type, OBJECTIDServer id, then x/y/z as
+full floats and appearance/name fields); `'U'` (0x55) updates one
+(BYTE type, OBJECTIDServer id, DWORD flags; flags bit 0 writes x/y as
+16-bit `value*100` and z as an 18-bit quantized value in [-20,320]).
+`legacy_probe` scans self 'U' updates for the quantized position.
+
+### Dialog live exchange
+
+- `Input_Dialog` (0x70/0x06/0x08): one OBJECTIDServer target id (the
+  creature with a conversation; PRC8_Tester area001 shopkeeper id 552).
+  Server sends `DialogEntry` (0x50/0x14/0x01): OBJECTIDServer creature,
+  owner, player (self 0x7FFFFFFF) and CExoLocString text, plus
+  `Chat_TokenTalk` (0x50/0x09/0x0c) with the same text.
+- `DialogReplies` (0x50/0x14/0x02): DWORD nodeId, BOOL, BOOL,
+  OBJECTIDServer objectId, DWORD totalReplies, DWORD baseReplyId, then
+  per reply `CExoLocString text + DWORD id`.
+- `DialogReply` (0x70/0x14/0x03): OBJECTIDClient creature, DWORD replyId,
+  BYTE, DWORD nodeId. Live reply `(552, reply=0, byte=0, node=0)` produced
+  the chosen-reply TokenTalk, feedback/script messages, Store open
+  (0x50/0x07/0x04) and Dialog close (0x50/0x14/0x05).
+
+### Movement live exchange
+
+`Input_DriveControl` (0x70/0x06/0x1d): FLOAT destination x,y, OBJECTIDServer
+**area id** (must equal the area object id, e.g. 535), WORD(12-bit), BYTE,
+BYTE. Server adds a drive action and moves the PC toward `(x,y)`
+(`CNWSCreature::DriveUpdateLocation`); self position updates in
+`0x05/0x01` confirm movement (live: `(72,8) -> (74,8)` for dest
+`(74,8)`). `Input_WalkToWayPoint` (0x06/0x01) remains implemented and
+round-trip-tested; the live movement probe uses DriveControl.
+
+### Version-drift guard
+
+Protocol mapping is pinned to build 8193 / revision 37 (postfix 17):
+`legacy_client` exposes `PinnedBuildNumber`, `PinnedRevision`,
+`PinnedPostfix`, `isPinnedServerVersion`, `versionString`; `login()`
+raises `LegacyClientError` when the BNVR build/rev differs from the pin.
+Tests cover pinned and drifted values.
+
+### Live verification
+
+`nim c --path:src -o:/tmp/legacy_probe tools/legacy_spike/legacy_probe.nim`
+against stock `nwnxee/unified:build8193.37.17` (PRC8_Tester, host net,
+port 5122, six character files in the server vault):
+`login ok build=8193 rev=37 postfix=17`, 6 parsed char-list entries,
+select `delldavis` → entered area001 (id 535, pos 72,8,5), chat echo
+`wp3 probe hello`, dialog entry + 2 replies from shopkeeper 552,
+reply id 0 accepted, DriveControl moved to (74,8), `WP3 probe PASS`.

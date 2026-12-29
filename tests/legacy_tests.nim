@@ -354,3 +354,131 @@ suite "legacy message builders":
     check p.replyId == 0x00000002'u32
     check p.byteVal == 0x03'u8
     check p.entryId == 0x00000004'u32
+
+suite "M3.5 WP3 in-world handlers":
+  test "CExoLocString inline and strref forms round-trip":
+    var w = initCNWWriter(0x50'u8, 0x03'u8, 0x01'u8)
+    w.writeCExoLocString(CExoLocString(text: "Area 001"))
+    w.writeCExoLocString(CExoLocString(hasStrRef: true, strRef: 1234'u32,
+                                       langBit: true))
+    let m = w.finish()
+    var r = initCNWReader(m)
+    let a = r.readCExoLocString()
+    check not a.hasStrRef
+    check a.text == "Area 001"
+    let b = r.readCExoLocString()
+    check b.hasStrRef
+    check b.strRef == 1234'u32
+    check b.langBit
+    check b.text.len == 0
+
+  test "char-list response parses locstrings, resrefs and class pairs":
+    var w = initCNWWriter(0x50'u8, 0x11'u8, 0x02'u8)
+    w.writeWord(2'u16, 16)
+    # entry 0: inline name, inline last name, one class
+    w.writeCExoLocString(CExoLocString(text: "Hero"))
+    w.writeCExoLocString(CExoLocString(text: "Tester"))
+    w.writeCResRef("herochar", CnwResRefLen)
+    w.writeByte(2'u8, 8)
+    w.writeWord(0xFFFF'u16, 16)
+    w.writeCResRef("po_hu_m_06_", CnwResRefLen)
+    w.writeByte(1'u8, 8)
+    w.writeInt(4'i32, 32)
+    w.writeByte(1'u8, 8)
+    # entry 1: strref name, zero classes, different portrait
+    w.writeCExoLocString(CExoLocString(hasStrRef: true, strRef: 9'u32))
+    w.writeCExoLocString(CExoLocString(text: "Ranger"))
+    w.writeCResRef("ranger01", CnwResRefLen)
+    w.writeByte(0'u8, 8)
+    w.writeWord(3'u16, 16)
+    w.writeCResRef("po_he_f_01_", CnwResRefLen)
+    w.writeByte(0'u8, 8)
+    let resp = parseCharListResponse(w.finish())
+    check resp.entries.len == 2
+    let e0 = resp.entries[0]
+    check e0.firstName.text == "Hero"
+    check e0.lastName.text == "Tester"
+    check e0.resref == "herochar"
+    check e0.byteA == 2'u8
+    check e0.portraitId == 0xFFFF'u16
+    check e0.portrait == "po_hu_m_06_"
+    check e0.classes.len == 1
+    check e0.classes[0].classId == 4'i32
+    check e0.classes[0].level == 1'u8
+    let e1 = resp.entries[1]
+    check e1.firstName.hasStrRef and e1.firstName.strRef == 9'u32
+    check e1.lastName.text == "Ranger"
+    check e1.resref == "ranger01"
+    check e1.byteA == 0'u8
+    check e1.portraitId == 3'u16
+    check e1.portrait == "po_he_f_01_"
+    check e1.classes.len == 0
+
+  test "Area_ClientArea prefix decodes token, floats, area id and name":
+    var w = initCNWWriter(DirServerToClient, MajorArea, 0x01'u8)
+    w.writeInt(190'i32, 32)
+    w.writeFloat(72.0'f32)
+    w.writeFloat(8.0'f32)
+    w.writeFloat(5.0'f32)
+    w.writeFloat(1.5'f32)
+    w.writeBool(true)
+    w.writeObjectIdServer(535'u32)
+    w.writeCResRef("area001", CnwResRefLen)
+    w.writeBool(false)
+    w.writeCExoLocString(CExoLocString(text: "Test Area"))
+    let snap = parseAreaClientArea(w.finish())
+    check snap.token == 190'i32
+    check snap.x == 72.0'f32
+    check snap.y == 8.0'f32
+    check snap.z == 5.0'f32
+    check snap.facing == 1.5'f32
+    check snap.flag
+    check snap.areaId == 535'u32
+    check snap.resref == "area001"
+    check not snap.areaFlag
+    check snap.name.text == "Test Area"
+
+  test "input dialog builder and parser round-trip":
+    let m = inputDialog(552'u32)
+    check m.len == 12
+    check byte(m[1]) == MajorInput
+    check byte(m[2]) == 0x08'u8
+    let p = parseInputDialog(m)
+    check p.targetId == 552'u32
+
+  test "dialog entry parses speaker, owner, player and text":
+    var w = initCNWWriter(DirServerToClient, MajorDialog, 0x01'u8)
+    w.writeObjectIdServer(552'u32)
+    w.writeObjectIdServer(552'u32)
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    w.writeCExoLocString(CExoLocString(text: "Hello there"))
+    let e = parseDialogEntry(w.finish())
+    check e.creatureId == 552'u32
+    check e.ownerId == 552'u32
+    check e.playerId == 0x7FFFFFFF'u32
+    check e.text.text == "Hello there"
+
+  test "dialog replies parse node, count and reply options":
+    var w = initCNWWriter(DirServerToClient, MajorDialog, 0x02'u8)
+    w.writeDword(0'u32, 32)
+    w.writeBool(false)
+    w.writeBool(true)
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    w.writeDword(2'u32, 32)
+    w.writeDword(0'u32, 32)
+    w.writeCExoLocString(CExoLocString(text: "Yes"))
+    w.writeDword(0'u32, 32)
+    w.writeCExoLocString(CExoLocString(text: "No"))
+    w.writeDword(1'u32, 32)
+    let r = parseDialogReplies(w.finish())
+    check r.nodeId == 0'u32
+    check not r.flagA
+    check r.flagB
+    check r.objectId == 0x7FFFFFFF'u32
+    check r.totalReplies == 2'u32
+    check r.baseReplyId == 0'u32
+    check r.replies.len == 2
+    check r.replies[0].id == 0'u32
+    check r.replies[0].text.text == "Yes"
+    check r.replies[1].id == 1'u32
+    check r.replies[1].text.text == "No"

@@ -486,3 +486,33 @@ proc readSha1*(r: var CNWReader): array[20, byte] =
 
 proc bodyRemaining*(r: CNWReader): int =
   r.body.len - r.bodyPos
+
+# ---------------------------------------------------------------------------
+# CExoLocString (CNWSMessage::WriteCExoLocStringServer / ReadCExoLocString)
+
+type
+  CExoLocString* = object
+    ## Wire form written by `CNWSMessage::WriteCExoLocStringServer`:
+    ##   BOOL false + CExoString          (inline localized text)
+    ##   BOOL true  + 1-bit lang flag + DWORD strref (table reference)
+    hasStrRef*: bool
+    strRef*: uint32
+    langBit*: bool
+    text*: string
+
+proc writeCExoLocString*(w: var CNWWriter; ls: CExoLocString) =
+  if ls.hasStrRef:
+    w.writeBool(true)
+    w.writeByte(if ls.langBit: 1'u8 else: 0'u8, 1)
+    w.writeDword(ls.strRef, 32)
+  else:
+    w.writeBool(false)
+    w.writeCExoString(ls.text, 32)
+
+proc readCExoLocString*(r: var CNWReader): CExoLocString =
+  result.hasStrRef = r.readBool()
+  if result.hasStrRef:
+    result.langBit = r.readUnsigned(1) != 0
+    result.strRef = r.readDword(32)
+  else:
+    result.text = r.readCExoString(32)
