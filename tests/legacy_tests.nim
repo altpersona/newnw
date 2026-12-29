@@ -1,0 +1,356 @@
+## M3.5 WP1 tests: legacy CNWMessage codec and message builders/parsers
+## against layouts read from the stock 8193.37.17 binaries.
+
+import std/[unittest, strutils]
+import newnw/legacy_cnw
+import newnw/legacy_msg
+
+proc hex(s: string): string =
+  for c in s:
+    result.add(toHex(ord(c), 2).toLowerAscii)
+
+proc fromHex(s: string): string =
+  var i = 0
+  while i + 1 < s.len:
+    result.add(char(parseHexInt(s[i .. i + 1])))
+    i += 2
+
+suite "CNWMessage codec":
+  test "documented chat example matches byte-for-byte":
+    # formats/legacy-protocol.md: client->server chat "abc12345", CNW len 20.
+    # The engine's trailing bit byte low 5 bits are uninitialized garbage
+    # (0x76 in the trace); the top 3 bits carry the final bit position (3).
+    let msg = chatTalk("abc12345")
+    check msg.len == 20
+    check hex(msg[0 ..< 19]) == "70090113000000080000006162633132333435"
+    check (ord(msg[19]) and 0xE0) == 0x60
+    var r = initCNWReader(msg)
+    check r.direction == 0x70'u8
+    check r.major == 9'u8
+    check r.minor == 1'u8
+    check r.bitHeader == 3'u64
+    check r.readCExoString(32) == "abc12345"
+
+  test "empty writer finalizes header with only the 3-bit header":
+    var w = initCNWWriter(0x70, 0x09, 0x01)
+    check w.isEmptyMessage
+    let msg = w.finish()
+    check hex(msg) == "7009010700000060"
+
+  test "two bools pack MSB-first after the 3-bit header":
+    var w = initCNWWriter(0x70, 0x06, 0x01)
+    w.writeBool(true)
+    w.writeBool(true)
+    let msg = w.finish()
+    check msg.len == 8
+    check hex(msg[3 ..< 7]) == "07000000"
+    # top 3 bits = final bit position 5 (101), then bits at bit4/bit3.
+    check ord(msg[7]) == 0b10111000
+    var r = initCNWReader(msg)
+    check r.readBool()
+    check r.readBool()
+
+  test "five bit fields fill the first bit byte exactly":
+    var w = initCNWWriter(0x70, 0x06, 0x01)
+    w.writeBits(0b10101'u64, 5)
+    let msg = w.finish()
+    check msg.len == 8
+    # 3 header bits + 5 field bits = full byte; header now says 0.
+    check ord(msg[7]) == 0b00010101
+    var r = initCNWReader(msg)
+    check r.bitHeader == 0'u64
+    check r.readBits(5) == 0b10101'u64
+
+  test "bit buffer spans multiple bytes":
+    var w = initCNWWriter(0x70, 0x06, 0x01)
+    w.writeBits(0b1111111111'u64, 10)
+    w.writeBits(0b101'u64, 3)
+    let msg = w.finish()
+    # 3 + 13 = 16 bits -> 2 bytes; final bitIdx = 0.
+    check msg.len == 7 + 2
+    var r = initCNWReader(msg)
+    check r.readBits(10) == 0b1111111111'u64
+    check r.readBits(3) == 0b101'u64
+
+  test "unsigned widths 1..64 split into raw chunks plus bit tail":
+    const widths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 16, 17, 24, 31, 32,
+                    33, 40, 48, 56, 63]
+    var w = initCNWWriter(0x70, 0x01, 0x00)
+    for width in widths:
+      let mask = if width == 64: high(uint64)
+                 else: (1'u64 shl width) - 1
+      let v = (0xA5A5_5A5A_F00D_1234'u64 xor uint64(width * 0x9E3779B1)) and mask
+      w.writeUnsigned(v, width)
+    w.writeUnsigned(0x0123456789ABCDEF'u64, 64)
+    let msg = w.finish()
+    check (ord(msg[0]) and 0xFF) == 0x70
+    var r = initCNWReader(msg)
+    for width in widths:
+      let mask = (1'u64 shl width) - 1
+      let v = (0xA5A5_5A5A_F00D_1234'u64 xor uint64(width * 0x9E3779B1)) and mask
+      check r.readUnsigned(width) == v
+    check r.readUnsigned(64) == 0x0123456789ABCDEF'u64
+
+  test "signed sign-magnitude and fixed-width ints round-trip":
+    var w = initCNWWriter(0x70, 0x01, 0x00)
+    w.writeSigned(-5, 8)
+    w.writeSigned(5, 8)
+    w.writeSigned(0, 8)
+    w.writeSigned(-123456, 33)
+    w.writeChar(-7)
+    w.writeChar(int8(3))
+    w.writeShort(-300)
+    w.writeInt(-70000)
+    w.writeInt64(-0x123456789ABCD'i64)
+    w.writeDword64(0xDEADBEEFCAFEBABE'u64)
+    let msg = w.finish()
+    var r = initCNWReader(msg)
+    check r.readSigned(8) == -5
+    check r.readSigned(8) == 5
+    check r.readSigned(8) == 0
+    check r.readSigned(33) == -123456
+    check r.readChar() == -7'i8
+    check r.readChar() == 3'i8
+    check r.readShort() == -300'i16
+    check r.readInt() == -70000'i32
+    check r.readInt64() == -0x123456789ABCD'i64
+    check r.readDword64() == 0xDEADBEEFCAFEBABE'u64
+
+  test "half-byte width byte/word encodings match engine splitting":
+    # WriteBYTE(width 8) is raw; WriteWORD(value, width 12) splits into a
+    # raw high byte + 4 low bits in the bit buffer.
+    var w = initCNWWriter(0x70, 0x06, 0x1D)
+    w.writeWord(0xABC'u16, 12)
+    let msg = w.finish()
+    check msg.len == 9
+    check ord(msg[7]) == 0xAB
+    # header bits = 3 + 4 = 7 -> top 3 bits 111, low nibble 0xC at bits 4..1.
+    check ord(msg[8]) == 0b11111000
+    var r = initCNWReader(msg)
+    check r.readWord(12) == 0xABC'u16
+
+  test "float, double, string, resref, bytes and sha1 round-trip":
+    var w = initCNWWriter(0x70, 0x01, 0x00)
+    w.writeFloat(12.5'f32)
+    w.writeFloat(-0.25'f32)
+    w.writeDouble(3.5'f64)
+    w.writeCExoString("")
+    w.writeCExoString("hello world")
+    w.writeCResRef("prc8_tester")
+    w.writeVoidPtr([1'u8, 2'u8, 3'u8])
+    w.writeSha1([byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+                 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
+    let msg = w.finish()
+    var r = initCNWReader(msg)
+    check r.readFloat() == 12.5'f32
+    check r.readFloat() == -0.25'f32
+    check r.readDouble() == 3.5'f64
+    check r.readCExoString(32) == ""
+    check r.readCExoString(32) == "hello world"
+    check r.readCResRef() == "prc8_tester"
+    check r.readVoidPtr(3) == @[1'u8, 2'u8, 3'u8]
+    check r.readSha1() == [byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+                           10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+  test "interleaved body and bit fields stay independent":
+    var w = initCNWWriter(0x70, 0x01, 0x00)
+    w.writeByte(0x11'u8, 8)
+    w.writeBool(true)
+    w.writeWord(0x2233'u16, 16)
+    w.writeBits(0b101'u64, 3)
+    w.writeDword(0x44556677'u32, 32)
+    w.writeBool(false)
+    w.writeCExoString("xy")
+    let msg = w.finish()
+    var r = initCNWReader(msg)
+    check r.readByte(8) == 0x11'u8
+    check r.readBool() == true
+    check r.readWord(16) == 0x2233'u16
+    check r.readBits(3) == 0b101'u64
+    check r.readDword(32) == 0x44556677'u32
+    check r.readBool() == false
+    check r.readCExoString(32) == "xy"
+
+  test "resref is zero-padded to 16 bytes":
+    var w = initCNWWriter(0x70, 0x02, 0x02)
+    w.writeCResRef("hero")
+    let msg = w.finish()
+    check msg.len == 7 + 16 + 1
+    check hex(msg[7 .. 10]) == "6865726f"
+    check hex(msg[11 .. 22]) == "00".repeat(12)
+
+  test "truncated messages and bad offsets raise":
+    expect LegacyProtocolError:
+      discard initCNWReader("\x70\x09\x01")
+    expect LegacyProtocolError:
+      discard initCNWReader(fromHex("7009011300000008000000"))
+    expect LegacyProtocolError:
+      var w = initCNWWriter(0x70, 0x01, 0x00)
+      w.writeCExoString("abc")
+      let m = w.finish()
+      var r = initCNWReader(m[0 ..< m.len - 1])
+      discard r.readCExoString(32)
+
+suite "legacy message builders":
+  test "login local/dm raw character payloads":
+    let raw = @[1'u8, 2'u8, 3'u8, 4'u8]
+    let local = loginLocalCharacter(raw)
+    check hex(local[0 ..< 7]) == "7002130f000000"
+    check hex(local[7 ..< 11]) == "04000000"
+    check local[11 ..< 15] == "\x01\x02\x03\x04"
+    let p1 = parseLoginClient(local)
+    check p1.minor == 0x13'u8
+    check p1.raw == raw
+
+    let dm = loginDmCharacter(raw)
+    check byte(dm[2]) == 0x04'u8
+    let p2 = parseLoginClient(dm)
+    check p2.minor == 0x04'u8
+    check p2.raw == raw
+
+  test "login server character variants and resref padding":
+    for (m, minor) in [(loginServerCharacter("hero", 0), 0x02'u8),
+                       (loginServerCharacter("hero", 1), 0x0E'u8),
+                       (loginServerCharacter("hero", 2), 0x11'u8)]:
+      check byte(m[0]) == DirClientToServer
+      check byte(m[1]) == MajorLogin
+      check byte(m[2]) == minor
+      check m.len == 7 + 16 + 1
+      check hex(m[7 .. 10]) == "6865726f"
+      let p = parseLoginClient(m)
+      check p.minor == minor
+      check p.resref == "hero"
+
+  test "login character response bool bit":
+    let yes = loginCharacterResponse(true)
+    # body empty; 3 header bits + 1 bool bit -> bitIdx 4 -> 0x80 | 0x10.
+    check hex(yes) == "70020b0700000090"
+    check parseLoginClient(yes).flag == true
+    let no = loginCharacterResponse(false)
+    check hex(no) == "70020b0700000080"
+    check parseLoginClient(no).flag == false
+
+  test "login waypoint response and IFO request":
+    let wp = loginWaypointResponse("start")
+    let p = parseLoginClient(wp)
+    check p.minor == 0x0D'u8
+    check p.resref == "start"
+    let ifo = loginIfoCharacter()
+    check hex(ifo) == "70020f"
+    check parseLoginClient(ifo).minor == 0x0F'u8
+
+  test "server login replies":
+    check hex(loginConfirm()) == "500205"
+    check hex(loginGetWaypoint()) == "50020c"
+    check hex(loginNeedCharacter()) == "500210"
+    check parseLoginServer(loginConfirm()).kind == lsrConfirm
+    check parseLoginServer(loginGetWaypoint()).kind == lsrGetWaypoint
+    check parseLoginServer(loginNeedCharacter()).kind == lsrNeedCharacter
+    let failMsg = loginFail(0x10'u32)
+    check hex(failMsg[0 ..< 7]) == "5002120b000000"
+    check hex(failMsg[7 ..< 11]) == "10000000"
+    let parsed = parseLoginServer(failMsg)
+    check parsed.kind == lsrFail
+    check parsed.errorCode == 0x10'u32
+
+  test "character list requests":
+    let req = requestServerCharacterList()
+    check hex(req) == "701101"
+    check parseCharListRequest(req).minor == 0x01'u8
+    let upd = requestCharacterListUpdate(7'u8, "zone")
+    check byte(upd[2]) == 0x03'u8
+    check ord(upd[7]) == 7
+    check hex(upd[8 .. 11]) == "7a6f6e65"
+    let p = parseCharListRequest(upd)
+    check p.minor == 0x03'u8
+    check p.byteVal == 7'u8
+    check p.resref == "zone"
+
+  test "enter / module / area tags":
+    check isEmptyClientCombatMessage(moduleLoaded(), MajorModule, 0x02'u8)
+    check isEmptyClientCombatMessage(runModule(), MajorModule, 0x07'u8)
+    check isEmptyClientCombatMessage(areaLoaded(), MajorArea, 0x03'u8)
+    check isEmptyClientCombatMessage(playModuleCharListStart(),
+                                     MajorPlayModuleCharacterList, 0x01'u8)
+    check isEmptyClientCombatMessage(playModuleCharListStop(),
+                                     MajorPlayModuleCharacterList, 0x02'u8)
+    let resp = playModuleCharListResponse(true, 0x11223344'u32)
+    check byte(resp[0]) == DirServerToClient
+    check byte(resp[1]) == MajorPlayModuleCharacterList
+    check byte(resp[2]) == 0x03'u8
+    let p = parsePlayModuleCharListResponse(resp)
+    check p.ok == true
+    check p.value == 0x11223344'u32
+
+  test "walk-to-waypoint round-trips body and bool bits":
+    let m = inputWalkToWayPoint(0x0000000A'u32, 1.5'f32, -2.25'f32, 3.0'f32,
+                                0x42'u8, true, false, 0x99'u8, 0x0000000B'u32)
+    check byte(m[1]) == MajorInput
+    check byte(m[2]) == 0x01'u8
+    # body: 4 + 12 + 1 + 1 + 4 = 22 bytes; mainEnd = 7 + 22 = 29.
+    check byte(m[3]) == 29'u8
+    let p = parseWalkToWayPoint(m)
+    check p.objectId == 0x0000000A'u32
+    check p.x == 1.5'f32
+    check p.y == -2.25'f32
+    check p.z == 3.0'f32
+    check p.byteA == 0x42'u8
+    check p.boolA == true
+    check p.boolB == false
+    check p.byteB == 0x99'u8
+    check p.targetId == 0x0000000B'u32
+    # 2 bool bits after the 3-bit header: bitIdx 5, top3=5, bit4=1, bit3=0.
+    check ord(m[29]) == 0b10110000
+
+  test "drive control round-trips floats, id and 12-bit word":
+    let m = inputDriveControl(10.0'f32, -4.5'f32, 0x00001234'u32,
+                              0xABC'u16, 0x11'u8, 0x22'u8)
+    check byte(m[2]) == 0x1D'u8
+    let p = parseDriveControl(m)
+    check p.x == 10.0'f32
+    check p.y == -4.5'f32
+    check p.objectId == 0x00001234'u32
+    check p.word12 == 0xABC'u16
+    check p.byteA == 0x11'u8
+    check p.byteB == 0x22'u8
+
+  test "chat variants and server chat":
+    for (m, minor) in [(chatTalk("hi"), 0x01'u8),
+                       (chatShout("hi"), 0x02'u8),
+                       (chatWhisper("hi"), 0x03'u8),
+                       (chatParty("hi"), 0x06'u8),
+                       (chatDm("hi"), 0x0E'u8)]:
+      let p = parseChatClient(m)
+      check p.minor == minor
+      check p.text == "hi"
+      check not p.hasTellTarget
+    let tell = chatTell(0x00000005'u32, "psst")
+    let pt = parseChatClient(tell)
+    check pt.minor == 0x04'u8
+    check pt.hasTellTarget
+    check pt.tellTarget == 5'u32
+    check pt.text == "psst"
+    # Tell's leading bool is one bit: 3 header bits + 1 -> bitIdx 4 -> 0x80.
+    check ord(tell[tell.len - 1]) == 0x80
+
+    let srv = chatServerTalk(0x7FFFFFFE'u32, "hello")
+    check byte(srv[0]) == DirServerToClient
+    check byte(srv[1]) == MajorChat
+    check byte(srv[2]) == 0x01'u8
+    # OBJECTIDServer(0x7ffffffe) sets LISTTYPE_MASK -> 0xfffffffe (doc trace).
+    check hex(srv[7 .. 10]) == "feffffff"
+    check hex(srv[11 .. 14]) == "05000000"
+    check srv[15 .. 19] == "hello"
+    let ps = parseServerChat(srv)
+    check ps.speakerId == 0x7FFFFFFE'u32
+    check ps.text == "hello"
+
+  test "dialog reply exact layout and round-trip":
+    let m = dialogReply(0x0000000A'u32, 0x00000002'u32, 0x03'u8,
+                        0x00000004'u32)
+    check hex(m) == "701403140000000a00000002000000030400000060"
+    let p = parseDialogReply(m)
+    check p.creatureId == 0x0000000A'u32
+    check p.replyId == 0x00000002'u32
+    check p.byteVal == 0x03'u8
+    check p.entryId == 0x00000004'u32

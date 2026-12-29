@@ -296,3 +296,57 @@ in Nim from `formats/legacy-protocol.md` + unstripped-symbol map).
 Parallel open items unchanged: full-EE data refresh for V0, grow natives
 on demand (#1151, #513, #197; scripts mod_events, hd_o0_heartbeat),
 corpus issues. Deferred from M3.2 unchanged.
+
+## Handoff (2026-12-28, segment #18)
+
+M3.5 WP1 done (0.27.0): stock 8193.37.17 CNWMessage codec + message
+builders/parsers ported to Nim from the unstripped local binaries.
+Delivered:
+- `src/newnw/legacy_cnw.nim`: CNWMessage two-stream codec — 7-byte header
+  (`dir, major, minor, bodyEnd:u32 LE`; bit buffer starts at `bodyEnd`),
+  raw LE fixed-width body fields, trailing MSB-first bit buffer with 3
+  reserved header bits (fields start at bit 3; final bit index patched into
+  top 3 bits at finalize), `WriteUnsigned` DWORD/WORD/BYTE+bits chunking
+  for widths 1..64, sign-magnitude `WriteSigned`, raw IEEE float/double
+  when range 1.0, `CExoString` (len+bytes), `CResRef` (16-byte zero-padded),
+  `VOIDPtr`, `SHA1`, 3-byte empty-message tag helper, bounds-checked reader.
+- `src/newnw/legacy_msg.nim`: builders + matching parsers for login
+  (local/DM raw upload, server-character variants 0x02/0x0e/0x11,
+  character response, waypoint response, IFO; server confirm/get-waypoint/
+  need-character/fail), char-list requests (0x11/0x01 empty, 0x11/0x03
+  byte+resref), module/area/play-module enter tags (0x03/0x02, 0x03/0x07,
+  0x04/0x03, 0x31/0x01-0x03), input walk-to-waypoint (0x06/0x01) and
+  drive-control (0x06/0x1d, 12-bit word), chat talk/shout/whisper/tell/
+  party/DM + server chat talk (OBJECTIDServer speaker), dialog reply
+  (0x14/0x03 raw OBJECTIDClient + DWORD + BYTE + DWORD).
+- `tests/legacy_tests.nim` (23 tests): documented chat frame matches
+  byte-for-byte except the engine's uninitialized low 5 bits of the bit
+  byte (top 3 bits = 3), widths 1..64, signed/floats/strings/resref,
+  exact dialog layout, round-trips, truncation errors. Full suite
+  243/243.
+- `formats/legacy-protocol.md` appended WP1 section (codec semantics +
+  verified major/minor message table including char-list response entry
+  layout and remaining gaps).
+- M3 gate soak: attempt #2 (tmux `soak72`, 0.26.0) was dead on entry —
+  killed at 235 s / 652 cycles (0 errors) when segment #17's wrapper ended
+  at 22:12; tmux did not survive teardown. Output kept in
+  `reports/soak-72h-attempt2-killed/`. Rebuilt `bin/newnw` (0.27.0) and
+  relaunched attempt #3 at 22:34 EST as user systemd unit `newnw-soak72`
+  (`systemctl --user status newnw-soak72`; `reports/soak-72h/`), due
+  2026-12-31 ~22:34 EST. Do not stop the unit.
+
+Verification: `nim c -r tests/all.nim` exit 0, 243 OK, 0 failures
+(`tests/legacy_tests.nim` 23/23). Codec/message layouts verified against
+disassembly of `nwserver-linux`/`nwmain-linux` 8193.37.17
+(`CNWMessage::*`, `SendPlayerToServer*`, `HandlePlayerToServerMessage`
+jump table at 0xb4d8e0) and the P0.6 decrypted chat trace.
+
+Next up: M3.5 WP2 — port Layers 1–3 transport (LibHydrogen XX handshake,
+`0x49`+conn-id secretbox envelope, 12-byte frame header with raw CRC-32
+low16, seq/ack, reassembly + zlib compression) and BNCS auth blob to Nim,
+then drive the stock server with a live Nim client; model a message
+handler table (`HandleServerToPlayerMessage` dispatch) as responses are
+decoded. Deferred from WP1: CExoLocString wire helper + S→C char-list
+response parsing, server→client dialog entry/replies, JSON UBJSON helper.
+Parallel open items unchanged: full-EE data refresh for V0, grow natives on
+demand (#1151, #513, #197; mod_events, hd_o0_heartbeat), corpus issues.

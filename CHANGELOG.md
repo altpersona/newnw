@@ -1,5 +1,26 @@
 # CHANGELOG — newnw
 
+## 0.27.0 — 2026-12-28
+- M3.5 WP1 legacy protocol codec + message builders: implemented the
+  stock 8193.37.17 CNWMessage two-stream codec in `src/newnw/legacy_cnw.nim`
+  from the unstripped binaries (7-byte header with body-end offset, raw
+  LE fixed-width fields, MSB-first trailing bit buffer with 3-bit header,
+  unsigned/signed chunking for widths 1..64, float raw vs quantized,
+  CExoString/CResRef/VOIDPtr/SHA1, 3-byte empty-message tags, bounds-checked
+  reader). Added `src/newnw/legacy_msg.nim`: login requests/replies,
+  char-list requests, module/area/play-module enter tags, walk-to-waypoint
+  and drive-control input, chat talk/shout/whisper/tell/party/DM and
+  server chat, and dialog reply builders with matching parsers.
+  `tests/legacy_tests.nim` (23 tests, includes the documented chat frame
+  byte-exact and hardcoded layouts); 243/243 tests pass. `formats/legacy-protocol.md`
+  updated with the verified codec semantics and message table. Deferred:
+  frame reassembly/compression, BNCS auth blob, CExoLocString/char-list
+  response parsing, server dialog entry/replies.
+- M3 gate soak: attempt #2 (tmux `soak72`, 0.26.0) was killed after 235 s
+  (652 cycles, 0 errors) when segment #17's wrapper ended; relaunched
+  attempt #3 in user systemd unit `newnw-soak72` (0.27.0) at 22:34 EST
+  (`reports/soak-72h/`, due 2026-12-31 22:34 EST).
+
 ## 0.26.0 — 2026-12-28
 - M3 soak client correlation fix: diagnosed the 53-min 72h-soak failure as
   a client race, not test-suite contention. `advance()` queues unsolicited

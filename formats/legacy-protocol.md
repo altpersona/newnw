@@ -241,3 +241,91 @@ Entry fields include `session_name`, `module_name/description`, `passworded`,
   (`masterserver.key-authentication.mode`) and BNCR/BNVS field2 semantics.
 - `kx_pk`/`sign_pk` handling, relay/NAT-punch (`connecthint`), direct vs
   relayed connections.
+
+## WP1 — CNWMessage codec and message builders (2026-12-28, verified)
+
+Pinned from `nwserver-linux` / `nwmain-linux` 8193.37.17 disassembly and
+implemented in `src/newnw/legacy_cnw.nim` + `src/newnw/legacy_msg.nim`
+(tests: `tests/legacy_tests.nim`).
+
+### Codec semantics (CNWMessage)
+
+- Header 7 bytes: `[dir, major, minor, bodyEnd:u32 LE]`. `bodyEnd` is
+  7 + main-body byte count; the bit buffer begins at that offset and the
+  total message ends at the end of the bit buffer.
+- Main body fields are raw little-endian bytes at fixed widths:
+  BYTE/CHAR 8-bit, WORD/SHORT 16-bit, INT/DWORD 32-bit, INT64/DWORD64
+  64-bit. Non-standard widths route to signed/unsigned encodings.
+- Bit buffer: creation reserves 3 zero bits (`WriteBYTE(0, width=3)`), so
+  field bits start at bit index 3 (bit 4 of bit byte 0), packed MSB-first.
+  On finalize (`GetWriteMessage`) the final bit index (0..7) is patched
+  into the top 3 bits of bit byte 0; the engine leaves the low 5 bits of
+  that byte as whatever was already in the buffer.
+- `WriteUnsigned(v, width)`: width 64 = raw LE64; else split from the top
+  into raw LE DWORD (if width > 31), raw LE WORD (if remaining > 15), raw
+  BYTE (if remaining > 7), and the remaining 1..7 low bits go to the bit
+  buffer.
+- `WriteSigned(v, width)`: one sign bit in the bit buffer, then
+  `|v|` in `width-1` bits (sign-magnitude). ReadSigned maps sign + zero
+  magnitude to the minimum value.
+- `BOOL` = unsigned width 1 (bit buffer).
+- `WriteFLOAT(v, range, width)` / `WriteDOUBLE`: when range is 1.0 and
+  width is 32/64 the raw IEEE-754 bits are written LE; otherwise
+  `trunc(v * range)` is written unsigned `width` bits.
+- `CExoString`: `INT(len)` (raw LE32 when width 32) then raw bytes, no
+  NUL; read treats length -1 as a NUL-terminated body string.
+- `CResRef`: fixed raw bytes (16 for CResRef fields, zero-padded), no
+  length prefix.
+- `VOIDPtr`: raw bytes with caller-supplied length. `SHA1`: 20 raw bytes
+  (type tag `WriteSHA1` otherwise). `JSON`: DWORD length + `nlohmann`
+  UBJSON bytes — deferred in Nim WP1 (not used by the WP1 messages).
+- `GetWriteMessage` returns NULL when only the 3 creation bits exist
+  (no fields); the send wrappers then transmit a 3-byte tag
+  `[dir, major, minor]` only. All empty controls below use that form.
+- Type-tag bytes (`WriteType`/`ExpectType`) are disabled in release
+  builds and absent on the wire.
+
+### Message table (major/minor, verified from both binaries)
+
+All fields in order as written on the wire. OBJECTIDClient is a raw
+4-byte LE id; OBJECTIDServer writes `id | 0x80000000` except invalid id
+`0x7f000000` (ReadOBJECTIDServer masks `0x7fffffff`).
+
+| dir | major/minor | message | fields |
+|---|---|---|---|
+| C→S | 0x02/0x01 | LoginLocalCharacter raw | DWORD len, VOIDPtr bytes |
+| C→S | 0x02/0x02, 0x0e, 0x11 | LoginServerCharacter(resref, flags) | CResRef(16); variant picks 0x02/0x0e/0x11 |
+| C→S | 0x02/0x04 | LoginDMCharacter raw | DWORD len, VOIDPtr bytes |
+| C→S | 0x02/0x0b | LoginCharacterResponse | BOOL |
+| C→S | 0x02/0x0d | LoginWaypointResponse | CExoString |
+| C→S | 0x02/0x0f | LoginIFOCharacter | (empty 3-byte) |
+| C→S | 0x02/0x13 | LoginLocalCharacter raw | DWORD len, VOIDPtr bytes |
+| S→C | 0x02/0x05 | LoginConfirm | (empty) |
+| S→C | 0x02/0x0c | LoginGetWaypoint | (empty) |
+| S→C | 0x02/0x10 | LoginNeedCharacter | (empty) |
+| S→C | 0x02/0x12 | LoginFail | DWORD error |
+| C→S | 0x03/0x02 | ModuleLoaded | (empty) |
+| C→S | 0x03/0x07 | ModuleRunModule | (empty) |
+| C→S | 0x04/0x03 | AreaLoaded | (empty) |
+| C→S | 0x06/0x01 | InputWalkToWayPoint | OBJECTIDClient, FLOAT x/y/z, BYTE, BOOL, BOOL, BYTE, OBJECTIDClient |
+| C→S | 0x06/0x1d | InputDriveControl | FLOAT x/y, OBJECTIDClient, WORD(12-bit), BYTE, BYTE |
+| C→S | 0x09/0x01,0x02,0x03,0x06,0x0e | Chat Talk/Shout/Whisper/Party/DM | CExoString |
+| C→S | 0x09/0x04 | ChatTell | BOOL(false), DWORD target, CExoString |
+| S→C | 0x09/0x01 | Chat Talk | OBJECTIDServer speaker, CExoString |
+| C→S | 0x11/0x01 | RequestServerCharacterList | (empty) |
+| C→S | 0x11/0x03 | RequestCharacterListUpdate | BYTE, CResRef(16) |
+| S→C | 0x11/0x02 | CharList response | WORD count, then entries (see below) |
+| C→S | 0x14/0x03 | DialogReply | OBJECTIDClient creature, DWORD, BYTE, DWORD |
+| C→S | 0x31/0x01,0x02 | PlayModuleCharacterList Start/Stop | (empty) |
+| S→C | 0x31/0x03 | PlayModuleCharacterListResponse | BOOL, DWORD |
+
+CharList response per entry (client `HandleServerToPlayerCharacterList`
+minor 0x02, server `SendServerToPlayerCharList`): WORD count, then each
+entry = CExoLocString, CExoLocString, CResRef(16), BYTE, WORD,
+CResRef(16), BYTE, BYTE, then that many (INT, BYTE) pairs. The
+CExoLocString wire helper and server-side Dialog entry/replies
+builders/parsers are not implemented in WP1 (next WP).
+
+Remaining open items: BNCS 73-byte auth blob generation, frame
+reassembly/compression, CExoLocString + CharList response parsing,
+server→client dialog and area snapshot handlers.

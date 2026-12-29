@@ -38,6 +38,10 @@ open decisions). Execution plan: ACTION_PLAN.md.
   handshake + encrypted login + frame exchange against local stock server
   (`tools/legacy_spike/`, `reports/p0.6-legacy-protocol-spike.md`, verdict
   GO for scoped M3.5); legacy listing API queried (339 servers).
+- 2026-12-28: M3.5 WP1 — stock 8193.37.17 CNWMessage codec
+  (`src/newnw/legacy_cnw.nim`) + login/char-list/enter/move/chat/dialog
+  message builders and parsers (`src/newnw/legacy_msg.nim`), pinned from
+  the unstripped binaries; `tests/legacy_tests.nim` (23 tests; 243/243).
 
 ## Open work packages
 - [x] **M2.1 World/time foundation**: world object model, area residency,
@@ -142,6 +146,20 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `tools/soak/run_soak.sh`, baseline report `reports/soak-baseline.md`
   (30 s local loopback, PRC8_Tester, 71 cycles, 0 errors/timeouts, flat
   RSS), `tests/soak_tests.nim` (5); 217/217 tests.
+- [x] **M3.5 WP1 Legacy CNWMessage codec + message builders** (2026-12-28,
+  session #18): `src/newnw/legacy_cnw.nim` (two-stream codec, widths 1..64,
+  signed/unsigned, floats, strings/resref/bytes/SHA1, empty 3-byte tags,
+  bounds-checked reader) and `src/newnw/legacy_msg.nim` (login, char-list
+  requests, module/area/play-module enter, walk-to-waypoint/drive-control,
+  chat variants + server chat talk, dialog reply; matching parsers),
+  disassembly-verified layouts in `formats/legacy-protocol.md`; 23 tests in
+  `tests/legacy_tests.nim`; 243/243 tests. Deferred: frame
+  reassembly/compression, BNCS auth blob, CExoLocString/char-list response,
+  server dialog entry/replies.
+- [ ] **M3.5 WP2 Transport frame/crypto + BNCS auth**: port LibHydrogen XX
+  handshake, `0x49`+conn-id secretbox envelope, 12-byte frame header
+  (CRC/seq/ack/reassembly + compression) and BNCS auth blob to Nim; live
+  client against local stock nwserver.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
@@ -156,9 +174,13 @@ open decisions). Execution plan: ACTION_PLAN.md.
   UDP client returned on the first decoded packet of a wanted kind;
   fixed with a reply-correlation matcher (`AcceptProc`), regression test
   added. **Attempt 2 launched 2026-12-28 22:08 EST** in tmux `soak72`
-  (`reports/soak-72h/`, version 0.26.0); verify clean report + flat
-  gauges when it completes (due 2026-12-31 ~22:08 EST), then LAN co-op and
-  `reports/soak-72h.md`.
+  (`reports/soak-72h/`, version 0.26.0); it was killed at 235 s (652
+  cycles, 0 errors) when segment #17's wrapper ended at 22:12 (tmux did
+  not survive teardown; output kept in `reports/soak-72h-attempt2-killed/`).
+  **Attempt 3 launched 2026-12-28 22:34 EST** as user systemd unit
+  `newnw-soak72` (systemd-run --user, 0.27.0, `reports/soak-72h/`); verify
+  clean report + flat gauges when it completes (due 2026-12-31 ~22:34
+  EST), then LAN co-op and `reports/soak-72h.md`.
 - [x] **Oracle combat dual-run capture**: combat fixture module from the
   PRC8_Tester seed (GIT-placed controlled sheets via the shared
   `tests/fixtures/combat_probe/` templates/scripts; `tools/oracle/combat_probe.sh`

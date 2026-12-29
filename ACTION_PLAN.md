@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 1+ | 0 | spike verdict **GO** (P0.6); scoped WPs not started |
+| M3.5 — bridge | 1+ | 1 | WP1 codec + messages done; transport frame/crypto + live client next |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -417,6 +417,25 @@ Session log:
   `tests/soak_tests.nim`; 220/220 tests. Relaunched the 72 h soak clean in
   tmux `soak72` at 22:08 EST (`reports/soak-72h/`; attempt #1 kept in
   `reports/soak-72h-attempt1/`). Version 0.26.0; docs synced.
+- 2026-12-28 S2u (ocgo, segment #18) — M3.5 WP1 CNWMessage codec + message
+  builders: disassembled stock 8193.37.17 `nwserver-linux`/`nwmain-linux`
+  (`CNWMessage::*`, `SendPlayerToServer*`, `HandlePlayerToServerMessage`
+  dispatch table) to pin the exact wire codec and message layouts.
+  `src/newnw/legacy_cnw.nim`: 7-byte header + body-end offset, raw LE
+  fixed-width fields, trailing MSB-first bit buffer (3 reserved header
+  bits; final bit position in top 3 bits), unsigned DWORD/WORD/BYTE+bits
+  chunking, sign-magnitude signed, raw float/double when range 1.0,
+  CExoString/CResRef/VOIDPtr/SHA1, 3-byte empty message tag, bounds-checked
+  reader; verified byte-exact against the documented chat trace. 0.27.0;
+  243/243 tests (`tests/legacy_tests.nim` 23 tests). Docs
+  `formats/legacy-protocol.md` WP1 section, `CHANGELOG.md`, `TODO.md`.
+  Progress 30/39 WPs (~77%). Also found soak attempt #2 dead (killed at
+  235 s / 652 cycles when segment #17's wrapper ended; tmux did not
+  survive teardown; kept in `reports/soak-72h-attempt2-killed/`); rebuilt
+  `bin/newnw` 0.27.0 and relaunched attempt #3 at 22:34 EST as user
+  systemd unit `newnw-soak72` (`reports/soak-72h/`, due 2026-12-31 22:34
+  EST). Next: M3.5 WP2 frame/crypto transport port + BNCS auth, or
+  continue soak-watch.
 
 
 ## 2. Proposed source layout
