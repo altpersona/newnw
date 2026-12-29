@@ -58,7 +58,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
-| M3 — server + MP | 3 | 0 | 2 clients co-op; reconnect; 72h soak |
+| M3 — server + MP | 3 | 1 | 2 clients co-op; reconnect; 72h soak |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
@@ -282,6 +282,28 @@ Session log:
   round-count/XP dual-run (dice distributions already dual-run), engine
   kill-XP formula (xpTotal tracks script/journal awards). Next: M3.1
   protocol spec + server loop (or P0.6 legacy protocol spike in parallel).
+- 2026-12-28 S2o (ocgo, segment #12) — M3.1 protocol + server loop/sessions
+  + accounts, adopting and finishing segment #11's unfinished work (it had
+  left accounts.nim/cdkey.nim + tests uncommitted): fixed schema exec (one
+  statement per call), empty getRow handling, account-name min length 3,
+  identity relink/no-account semantics and SQLite text-vs-int comparison;
+  committed as foundation 0.21.0 build. `src/newnw/cdkey.nim` (EE
+  `cdkey.ini` parser, CDUtil key scheme, reference vectors),
+  `src/newnw/accounts.nim` (server-state SQLite schema v1, PBKDF2 verifiers,
+  challenge/proof login, bans, vault, identity import, LocalAuth/
+  ExternalAuth), `src/newnw/protocol.nim` (UDP control protocol v1: 18-byte
+  header + JSON payload, 1200-byte datagram cap), `src/newnw/server.nim`
+  (challenged→authenticated→in_world sessions, auth, char list/select,
+  ping/bye, seq dedupe, endpoint binding, TTL/idle/resume timeouts,
+  one-session-per-account reconnect resume, UDP poll loop). CLI:
+  `newnw account ...`, `newnw cdkey ...`, `newnw server`. Specs
+  `formats/accounts.md`, `formats/net-protocol.md`; `formats/cli.md`
+  synced; tests `cdkey_tests` (10), `accounts_tests` (14), `server_tests`
+  (14); 200/200 tests. **M3.1 done (1/3 M3); progress 26/39 WPs (~67%).** Deferred:
+  payload fragmentation, transport crypto/rate limiting, world attach and
+  area replication (M3.2), `GetPCPublicCDKey` script visibility. Next:
+  M3.2 login/char select/create + area state replication/movement/chat/DM
+  commands (or P0.6 legacy protocol spike in parallel).
 
 ## 2. Proposed source layout
 

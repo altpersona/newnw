@@ -196,28 +196,54 @@ greenfield (V0 exists to kill that risk early).
 - **Legal line**: assets are owned copies; personal/server play fine; no
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
-## Handoff (2026-12-28, segment #10)
+## Handoff (2026-12-28, segment #12)
 
-M2.9 oracle stat comparison complete (0.20.0, 162/162 tests), closing M2
-(9/9 WPs; progress 25/39). `src/newnw/stats.nim`: `CombatStats` accumulator
-on `World.stats` (distinct combat rounds, attacks/hits/misses/crits/kills,
-applied-damage samples + per-type + per-round damage, XP deltas from
-GiveXPToCreature/SetXP via `EngineCtx.onXpGained` and journal final-entry
-XP), `newnw-stats-v1` JSON, distribution summaries, annotated-tolerance
-JSONL comparison (`abs`/`rel`/`side`/`reason`, wildcard metrics) and CLI
-`newnw stats compare`. Real oracle dual-run for dice distributions: same
-official-compiler NCS (`tests/fixtures/stats_probe.ncs`, 2000 d20 + 2000
-1d6+3) runs in newnw VM and nwnxee via `tools/oracle/stats_probe.sh`;
-baseline `tests/corpus/PRC8_Tester/oracle_stats_probe.jsonl` compared with
-`stats_annotations.jsonl` (verified strict fails without annotations).
-Scripted combat fixture (NCS ActionAttack/OnDamaged/OnDeath + GiveXP on
-kill, event loop rounds) deterministic per seed; PRC8 Archivist (class 190)
-levels 1→20 verified against 2DA tables. Specs in `formats/oracle-log.md`.
+M3.1 complete (0.21.0): protocol spec + server loop/sessions + accounts.
+The tree held unfinished work from segment #11 (killed mid-package):
+`accounts.nim`, `cdkey.nim`, their tests, `checksums` nimble dep and a
+partial `tests/all.nim` edit. Adopted it, fixed it to green (per-statement
+schema exec, getRow empty-row checks, account-name min length 3, identity
+relink/no-account rules, SQLite text/number comparison), wrote
+`formats/accounts.md`, and committed it as the M3.1 foundation.
 
-Next up: M3 server + MP starting with M3.1 (protocol spec
-`formats/net-protocol.md` + server loop/sessions/accounts), with P0.6
-legacy protocol spike and full-EE data refresh as parallel open items.
-Deferred: oracle combat module fixture for engine round-count/XP dual-run
-(tracked in TODO), engine kill-XP formula (xpTotal currently tracks
-script/journal awards), plus the M2.3–M2.8 deferred lists in TODO. Tree
-clean and committed; no lock held.
+Delivered in M3.1:
+- `src/newnw/cdkey.nim` — EE `cdkey.ini` parser (comments, `#`-disabled
+  entries, case-insensitive duplicate rule: first active wins) and the
+  nwserver `CDUtil` key scheme (alphabet, 8-char public part, 7-char
+  base-26 CRC-32 check, SHA-1 fingerprint) with reference vectors.
+- `src/newnw/accounts.nim` — server-state SQLite DB schema v1
+  (`server_meta`, `accounts`, `identities`, `key_bans`, `vault`), account
+  CRUD/roles/bans, vault slots, PBKDF2-HMAC-SHA256 verifiers with calibrated
+  iterations, challenge/proof login (HMAC transcript bound to session id,
+  both nonces, account; constant-time compare; dummy challenge for unknown
+  accounts), identity import/relink, key bans, `LocalAuth` and pluggable
+  `ExternalAuth` (`verify` callback, `required`/`fallback`).
+- `src/newnw/protocol.nim` — newnw UDP control protocol v1: 18-byte header
+  (magic NNWP, version, kind, flags, session id, seq, payload length) +
+  JSON payload, 1200-byte datagram cap, 13 packet kinds.
+- `src/newnw/server.nim` — `ServerCore` sessions (`challenged →
+  authenticated → in_world`), hello/challenge/auth/authResult,
+  listChars/chars (vault rows), selectChar/enter (no world object yet),
+  ping/pong, bye/byeAck, error codes, per-session seq dedupe and endpoint
+  binding, challenge TTL (30 s)/idle (120 s)/resume window (60 s), one
+  session per account with reconnect resume of an in-world slot, injectable
+  clock, `tick`, and the UDP transport (`openUdpServer`, `pollOnce`).
+- CLI: `newnw account create|list|passwd|set-role|ban|unban|delete`,
+  `newnw cdkey import|list|ban|unban`, `newnw server` (default state DB
+  `data/db/server-state.sqlite`, default bind 127.0.0.1:27000).
+- Docs/specs: `formats/accounts.md`, `formats/net-protocol.md`,
+  `formats/cli.md` server-state section. Tests: `tests/cdkey_tests.nim`,
+  `tests/accounts_tests.nim`, `tests/server_tests.nim` (incl. real loopback
+  UDP handshake).
+
+Verification: full `nim c -r tests/all.nim` green (200/200);
+CLI smoke-tested end-to-end on a temp state DB (create/passwd/list/ban/
+unban/set-role/delete, cdkey import/list, server listen line + poll loop).
+
+Next up: M3.2 login/char select/create + world replication — attach
+in-world sessions to `World` (spawn PC from vault save, char creation),
+area state replication, movement/chat/DM commands, reconnect state
+preservation, headless docker deploy. Parallel open items unchanged:
+P0.6 legacy protocol spike, full-EE data refresh. Deferred from M3.1:
+payload fragmentation, transport crypto/rate limiting, `GetPCPublicCDKey`
+script visibility, world attach.

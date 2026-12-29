@@ -7,8 +7,7 @@ nimcache/
 
 # test binaries
 tests/all
-tests/world_tests
-tests/rules_tests
+tests/*_tests
 
 # python cache
 __pycache__/
@@ -16,5 +15,3 @@ __pycache__/
 
 # scheduled session state
 Saved/
-tests/bridge_tests
-tests/save_tests

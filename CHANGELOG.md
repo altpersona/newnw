@@ -1,5 +1,37 @@
 # CHANGELOG — newnw
 
+## 0.21.0 — 2026-12-28
+- M3.1 server loop, sessions, protocol and accounts:
+  `src/newnw/cdkey.nim` ports the legacy EE `cdkey.ini` layout and nwserver
+  `CDUtil` key scheme (alphabet, 8-char public part, base-26 CRC-32 check
+  code, duplicate `#`-disabled entries, first-active-wins rule, SHA-1
+  fingerprint) with reference vectors.
+  `src/newnw/accounts.nim` adds the server-state SQLite DB (schema v1:
+  `server_meta`, `accounts`, `identities`, `key_bans`, `vault`),
+  PBKDF2-HMAC-SHA256 verifiers with calibrated iterations, salted
+  challenge/proof login (HMAC transcript bound to session id, both nonces
+  and account, constant-time proof compare, dummy challenge for unknown
+  accounts), account/key bans enforced before credentials, vault slots,
+  identity import/relink, and pluggable auth providers (`LocalAuth`,
+  `ExternalAuth` with `required`/`fallback`).
+  `src/newnw/protocol.nim` implements the newnw UDP control protocol v1
+  (18-byte header + JSON payload, 1200-byte datagram cap, typed packet
+  kinds and validation).
+  `src/newnw/server.nim` implements the session state machine
+  (`challenged → authenticated → in_world`) with hello/challenge/auth,
+  char list/select (vault-backed), ping/pong, bye, per-session seq
+  dedupe and endpoint binding, challenge TTL/idle timeouts, one session
+  per account and reconnect resume of an in-world slot inside the resume
+  window, plus the single-threaded poll loop (`pollOnce`/`openUdpServer`).
+  CLI: `newnw account create|list|passwd|set-role|ban|unban|delete`,
+  `newnw cdkey import|list|ban|unban`, `newnw server`.
+  Specs: `formats/accounts.md`, `formats/net-protocol.md`;
+  tests: `tests/cdkey_tests.nim`, `tests/accounts_tests.nim`,
+  `tests/server_tests.nim`; `checksums` dependency added.
+  Deferred: payload fragmentation, transport crypto, world attach and
+  area replication (M3.2), `GetPCPublicCDKey` script visibility. 200/200
+  tests.
+
 ## 0.20.0 — 2026-12-28
 - M2.9 oracle stat comparison: `src/newnw/stats.nim` adds `CombatStats`
   (combat rounds, attacks/hits/misses/crits, kills, applied-damage samples,

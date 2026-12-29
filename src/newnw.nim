@@ -1,15 +1,16 @@
 ## newnw CLI entry point.
 
-import std/[options, os, strutils]
+import std/[net, options, os, strutils]
 
 import newnw/layers
 import newnw/resman_cmd
 import newnw/[contentdb, importer, dbcli]
 import newnw/[oracle, runner]
 import newnw/[fixture, world, save, stats]
+import newnw/[accounts, cdkey, server]
 
 const AppName = "newnw"
-const AppVersion = "0.20.0"
+const AppVersion = "0.21.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -44,6 +45,20 @@ Usage:
   newnw stats compare <observed.json> <reference.json>
                       [--annotations <jsonl>] [--side <name>]
                       [--damage-bucket N] [--round-bucket N]
+  newnw account create <name> [--role player|dm|admin] [--db <path>]
+  newnw account list [--db <path>]
+  newnw account passwd <name> [--db <path>]
+  newnw account set-role <name> <role> [--db <path>]
+  newnw account ban <name> [--reason <text>] [--db <path>]
+  newnw account unban <name> [--db <path>]
+  newnw account delete <name> [--db <path>]
+  newnw cdkey import <cdkey.ini> [--account <name>] [--db <path>]
+  newnw cdkey list [--db <path>]
+  newnw cdkey ban <public-key> [--reason <text>] [--db <path>]
+  newnw cdkey unban <public-key> [--db <path>]
+  newnw server [--db <path>] [--bind <addr>] [--port <port>] [--module <name>]
+
+  account create/passwd read the password from one stdin line.
 """
 
 proc usage() =
@@ -499,6 +514,225 @@ proc runStats(args: seq[string]): int =
     stderr.writeLine("newnw: ", e.msg)
     return 1
 
+# ---- M3.1 accounts, CD keys and server ----
+
+const DefaultStateDb = "data/db/server-state.sqlite"
+
+proc openStateDb(path: string; create: bool): Option[AccountStore] =
+  if fileExists(path):
+    return some(openAccountStore(path))
+  if not create:
+    stderr.writeLine("server-state DB not found: " & path)
+    return none(AccountStore)
+  let parent = path.parentDir
+  if parent.len > 0 and not dirExists(parent): createDir(parent)
+  some(openAccountStore(path))
+
+proc readPasswordLine(): string =
+  if not stdin.readLine(result): return ""
+  while result.len > 0 and result[^1] in {'\r', '\n'}:
+    result.setLen(result.len - 1)
+
+proc runAccount(args: seq[string]): int =
+  if args.len == 0:
+    stderr.writeLine("usage: newnw account create|list|passwd|set-role|ban|" &
+      "unban|delete ...")
+    return 2
+  let sub = args[0]
+  var pos: seq[string] = @[]
+  var dbPath = DefaultStateDb
+  var role = "player"
+  var reason = ""
+  var i = 1
+  while i < args.len:
+    case args[i]
+    of "--db":
+      if i + 1 >= args.len: return 2
+      inc i
+      dbPath = args[i]
+    of "--role":
+      if i + 1 >= args.len: return 2
+      inc i
+      role = args[i]
+    of "--reason":
+      if i + 1 >= args.len: return 2
+      inc i
+      reason = args[i]
+    else:
+      if args[i].startsWith("--"):
+        stderr.writeLine("unknown option: " & args[i])
+        return 2
+      pos.add args[i]
+    inc i
+  let create = sub == "create"
+  let storeOpt = openStateDb(dbPath, create)
+  if storeOpt.isNone: return 1
+  let s = storeOpt.get
+  defer: closeAccountStore(s)
+  try:
+    case sub
+    of "create":
+      if pos.len != 1: return 2
+      let id = createAccount(s, pos[0], readPasswordLine(), role = role)
+      echo "created ", pos[0].strip.toLowerAscii, " (id ", id, ", role ", role, ")"
+    of "list":
+      for a in listAccounts(s):
+        echo a.id, "\t", a.name, "\t", a.displayName, "\t", a.role, "\t",
+          (if a.banned: "banned" else: "active"), "\t", a.lastLoginAt
+    of "passwd":
+      if pos.len != 1: return 2
+      if not setPassword(s, pos[0], readPasswordLine()):
+        stderr.writeLine("account not found: " & pos[0])
+        return 1
+      echo "password updated: ", pos[0].strip.toLowerAscii
+    of "set-role":
+      if pos.len != 2: return 2
+      if not setRole(s, pos[0], pos[1]):
+        stderr.writeLine("account not found: " & pos[0])
+        return 1
+      echo "role set: ", pos[0].strip.toLowerAscii, " -> ", pos[1]
+    of "ban":
+      if pos.len != 1: return 2
+      if not setBan(s, pos[0], true, reason):
+        stderr.writeLine("account not found: " & pos[0])
+        return 1
+      echo "banned: ", pos[0].strip.toLowerAscii
+    of "unban":
+      if pos.len != 1: return 2
+      if not setBan(s, pos[0], false):
+        stderr.writeLine("account not found: " & pos[0])
+        return 1
+      echo "unbanned: ", pos[0].strip.toLowerAscii
+    of "delete":
+      if pos.len != 1: return 2
+      if not deleteAccount(s, pos[0]):
+        stderr.writeLine("account not found: " & pos[0])
+        return 1
+      echo "deleted: ", pos[0].strip.toLowerAscii
+    else:
+      stderr.writeLine("unknown account command: " & sub)
+      return 2
+  except ValueError as e:
+    stderr.writeLine("newnw: ", e.msg)
+    return 1
+  0
+
+proc runCdkey(args: seq[string]): int =
+  if args.len == 0:
+    stderr.writeLine("usage: newnw cdkey import|list|ban|unban ...")
+    return 2
+  let sub = args[0]
+  var pos: seq[string] = @[]
+  var dbPath = DefaultStateDb
+  var account = ""
+  var reason = ""
+  var i = 1
+  while i < args.len:
+    case args[i]
+    of "--db":
+      if i + 1 >= args.len: return 2
+      inc i
+      dbPath = args[i]
+    of "--account":
+      if i + 1 >= args.len: return 2
+      inc i
+      account = args[i]
+    of "--reason":
+      if i + 1 >= args.len: return 2
+      inc i
+      reason = args[i]
+    else:
+      if args[i].startsWith("--"):
+        stderr.writeLine("unknown option: " & args[i])
+        return 2
+      pos.add args[i]
+    inc i
+  let storeOpt = openStateDb(dbPath, false)
+  if storeOpt.isNone: return 1
+  let s = storeOpt.get
+  defer: closeAccountStore(s)
+  case sub
+  of "import":
+    if pos.len != 1: return 2
+    var accountId = 0'i64
+    if account.len > 0:
+      let acc = s.findAccount(account)
+      if acc.isNone:
+        stderr.writeLine("account not found: " & account)
+        return 1
+      accountId = acc.get.id
+    let cf = parseCdKeyIni(readFile(pos[0]))
+    let sum = importCdKeyFile(s, cf, accountId)
+    echo "imported=", sum.imported, " skipped=", sum.skipped,
+      " relinked=", sum.relinked
+    for w in cf.warnings: stderr.writeLine("warning: ", w)
+  of "list":
+    for id in listIdentities(s):
+      echo id.publicKey, "\t", id.product, "\t", id.slot, "\t", id.accountId,
+        "\t", (if id.enabled: "enabled" else: "disabled"), "\t", id.fingerprint
+    for b in listKeyBans(s):
+      echo "ban\t", b.publicKey, "\t", b.reason, "\t", b.bannedAt
+  of "ban":
+    if pos.len != 1: return 2
+    banKey(s, pos[0], reason)
+    echo "key banned: ", pos[0].toUpperAscii
+  of "unban":
+    if pos.len != 1: return 2
+    if not unbanKey(s, pos[0]):
+      stderr.writeLine("no key ban for: " & pos[0].toUpperAscii)
+      return 1
+    echo "key unbanned: ", pos[0].toUpperAscii
+  else:
+    stderr.writeLine("unknown cdkey command: " & sub)
+    return 2
+  0
+
+proc runServer(args: seq[string]): int =
+  var dbPath = DefaultStateDb
+  var bindAddr = "127.0.0.1"
+  var port = 27000'u16
+  var moduleName = ""
+  var i = 0
+  while i < args.len:
+    case args[i]
+    of "--db":
+      if i + 1 >= args.len: return 2
+      inc i
+      dbPath = args[i]
+    of "--bind":
+      if i + 1 >= args.len: return 2
+      inc i
+      bindAddr = args[i]
+    of "--port":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: port = uint16(parseInt(args[i]))
+      except ValueError:
+        stderr.writeLine("bad port: " & args[i])
+        return 2
+    of "--module":
+      if i + 1 >= args.len: return 2
+      inc i
+      moduleName = args[i]
+    else:
+      stderr.writeLine("unknown option: " & args[i])
+      return 2
+    inc i
+  if not fileExists(dbPath):
+    stderr.writeLine("server-state DB not found: " & dbPath)
+    return 1
+  let store = openAccountStore(dbPath)
+  var cfg = defaultServerConfig()
+  cfg.moduleName = moduleName
+  var srv = newServerCore(store, config = cfg)
+  let sock = openUdpServer(bindAddr, Port(port))
+  let (host, boundPort) = sock.getLocalAddr()
+  echo "newnw server listening on udp://", host, ":", boundPort, " module=",
+    (if moduleName.len > 0: moduleName else: "(none)")
+  let log = proc (msg: string) = stderr.writeLine("newnw server: ", msg)
+  while true:
+    discard pollOnce(sock, srv, 100, log)
+
 proc main(): int =
   let args = commandLineParams()
   if args.len == 0 or args[0] in ["-h", "--help"]:
@@ -529,6 +763,12 @@ proc main(): int =
     return runBic(args[1 .. ^1])
   if args[0] == "stats":
     return runStats(args[1 .. ^1])
+  if args[0] == "account":
+    return runAccount(args[1 .. ^1])
+  if args[0] == "cdkey":
+    return runCdkey(args[1 .. ^1])
+  if args[0] == "server":
+    return runServer(args[1 .. ^1])
   stderr.writeLine("unknown command; try --help")
   return 2
 

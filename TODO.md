@@ -91,6 +91,18 @@ open decisions). Execution plan: ACTION_PLAN.md.
   feats/spell 2DA rows — `formats/oracle-log.md`. Deferred: oracle combat
   module for engine round-count/XP dual-run (see open item below); engine
   kill-XP formula (xpTotal currently tracks script/journal awards).
+- [x] **M3.1 Protocol + server loop/sessions + accounts**: newnw UDP control
+  protocol v1 (`formats/net-protocol.md`, `protocol.nim`), session state
+  machine + poll loop (`server.nim`), server-state SQLite accounts/vaults/
+  identities/key bans + pluggable auth (`accounts.nim`), legacy `cdkey.ini`
+  parser + CDUtil key scheme (`cdkey.nim`, `formats/accounts.md`), CLI
+  `account`/`cdkey`/`server`; tests `cdkey_tests`, `accounts_tests`,
+  `server_tests`. Deferred: payload fragmentation, transport crypto,
+  world attach/area replication (M3.2), `GetPCPublicCDKey`.
+- [ ] **M3.2 Login/char select/create + world replication**: attach in-world
+  sessions to `World` (spawn/select PC from vault save, char create),
+  area state replication, movement/chat/DM commands, disconnect/reconnect
+  state preservation over the M3.1 protocol, headless docker deploy.
 - [ ] **Oracle combat dual-run capture**: build a combat-capable oracle
   fixture module (CreateObject/spawn with controlled sheets) and compare
   round counts, damage distributions and XP totals against `CombatStats`

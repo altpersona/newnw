@@ -57,3 +57,27 @@ On `/tmp/newnw_base.sqlite` (base + PRC8_Tester module) and
 Tests: `tests/dbcli_tests.nim` (resolveLayerId id/key/substring/missing;
 layer counts; `twodaText` cell reconstruction with `****`; disabled layer
 absent from effective view) — 15/15 total pass.
+
+## Server-state commands (M3.1, 2026-12-28)
+
+Default server-state DB: `data/db/server-state.sqlite` (separate from the
+content DB). Specs: `formats/accounts.md`, `formats/net-protocol.md`.
+
+| Command | Purpose |
+|---|---|
+| `newnw account create <name> [--role player\|dm\|admin] [--db <path>]` | create an account; password is one stdin line; creates the state DB + parent dir when missing |
+| `newnw account list [--db <path>]` | id, name, display name, role, active/banned, last login |
+| `newnw account passwd <name> [--db <path>]` | set password from one stdin line |
+| `newnw account set-role <name> <role> [--db <path>]` | change role |
+| `newnw account ban\|unban <name> [--reason <text>] [--db <path>]` | account ban flag |
+| `newnw account delete <name> [--db <path>]` | delete account, vault and identity links |
+| `newnw cdkey import <cdkey.ini> [--account <name>] [--db <path>]` | import valid enabled keys (warnings on stderr; optional account link) |
+| `newnw cdkey list [--db <path>]` | identities (public key, product, slot, account id, enabled, fingerprint) and key bans |
+| `newnw cdkey ban\|unban <public-key> [--reason <text>] [--db <path>]` | ban/unban by 8-char public part |
+| `newnw server [--db <path>] [--bind 127.0.0.1] [--port 27000] [--module <name>]` | run the UDP control server loop (reads accounts/vaults from the state DB) |
+
+- Account, cdkey and server commands refuse a missing state DB (except
+  `account create`). Verification 2026-12-28: create/passwd/list/ban/unban/
+  set-role/delete and cdkey import/list ran against a temp DB; `newnw server
+  --port 0` printed `newnw server listening on udp://127.0.0.1:<port>`
+  and stayed in the poll loop until killed by `timeout`.
