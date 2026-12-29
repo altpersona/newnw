@@ -1,5 +1,21 @@
 # CHANGELOG — newnw
 
+## 0.31.4 — 2026-12-29
+- M3.5 WP5 (work package still open). `parseGameObjUpdate` now decodes
+  the creature `P` blocks that the captured mask-0xFFFF frame lays out
+  byte-exactly, in the stock writer's emission order: 0x1 `WORD`;
+  0x2/0x4/0x8/0x10/0x20/0x40/0x4000 `BYTE`; 0x80 `WORD`; 0x800/0x1000
+  `DWORD`; 0x100 `BYTE n` + n × (slot, model); 0x2000 `WORD` + `INT`; and
+  the 0x200 inventory list (`BYTE n`, then n entries opened by 'D' or
+  'U'). An 'A' (slot add) entry stops at its item record, which is not
+  decoded (+2 tests → 283/283). The harness decoder `capdec.py` works per
+  flag bit now instead of sampling whole commands, which could not reach
+  the live path through that many branches: block variants from
+  single-bit runs, loops folded from call-site repeats, emission order
+  from all-bits and pair runs, a backtracking walk with exact consumption.
+  It reads `cap_0`'s 470 body bytes end to end; that frame's slot-add item
+  record bits and `U` 0x4400 / `I` 0x2A00/0x2000 are still undecoded.
+
 ## 0.31.3 — 2026-12-29
 - M3.5 WP5 (work package still open). Both "unexplained bytes" from
   0.31.2 are identified: the emulation harness now runs nested writers

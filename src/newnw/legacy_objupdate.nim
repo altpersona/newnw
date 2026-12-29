@@ -34,6 +34,10 @@ const
   UpdCreatureAnimation* = 0x00000004'u32
   UpdCreatureFlag8000* = 0x00008000'u32
   AppNames* = 0x0400'u32
+  AppEquipList* = 0x0100'u32
+  AppInventory* = 0x0200'u32
+  ## Creature appearance mask bits `parseCommand` decodes (names included).
+  AppCreatureKnown* = 0x7BFF'u32
 
   MaxVisualTransformEntries* = 4096
   PupdShortDwordIntBool* = 0x0001'u32
@@ -143,8 +147,58 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand) =
       else:
         c.put("name", r.readCExoString())
       rest = rest and not AppNames
-    if rest != 0:
-      gap("appearance mask bits 0x" & rest.int64.toHex(8) & " not decoded")
+    if (rest and not AppCreatureKnown) != 0:
+      gap("appearance mask bits 0x" & (rest and not AppCreatureKnown).int64.toHex(8) &
+          " not decoded")
+    # The stock writer emits the blocks in its own order, not by bit number
+    # (0x80 and the two DWORDs come before 0x8).
+    if (rest and 0x0001'u32) != 0:
+      c.put("app1.word", uint64(r.readWord()))
+    if (rest and 0x0002'u32) != 0:
+      c.put("app2.byte", uint64(r.readByte()))
+    if (rest and 0x0004'u32) != 0:
+      c.put("app4.byte", uint64(r.readByte()))
+    if (rest and 0x0080'u32) != 0:
+      c.put("app80.word", uint64(r.readWord()))
+    if (rest and 0x0800'u32) != 0:
+      c.put("app800.dword", uint64(r.readDword()))
+    if (rest and 0x1000'u32) != 0:
+      c.put("app1000.dword", uint64(r.readDword()))
+    if (rest and 0x0008'u32) != 0:
+      c.put("app8.byte", uint64(r.readByte()))
+    if (rest and 0x0010'u32) != 0:
+      c.put("app10.byte", uint64(r.readByte()))
+    if (rest and 0x0020'u32) != 0:
+      c.put("app20.byte", uint64(r.readByte()))
+    if (rest and 0x0040'u32) != 0:
+      c.put("app40.byte", uint64(r.readByte()))
+    if (rest and AppEquipList) != 0:
+      c.put("equip.count", uint64(r.readByte()))
+      for i in 0 ..< c.fields[^1].uval:
+        c.put("equip.slot", uint64(r.readByte()))
+        c.put("equip.model", uint64(r.readWord()))
+    if (rest and 0x2000'u32) != 0:
+      c.put("app2000.word", uint64(r.readWord()))
+      c.put("app2000.int", int64(r.readInt()))
+    if (rest and 0x4000'u32) != 0:
+      c.put("app4000.byte", uint64(r.readByte()))
+    if (rest and AppInventory) != 0:
+      # One entry per slot change, opened by a letter of its own.
+      c.put("inventory.count", uint64(r.readByte()))
+      for i in 0 ..< c.fields[^1].uval:
+        let op = r.readByte()
+        case op
+        of 'D'.byte, 'U'.byte, 'A'.byte:
+          c.put("inventory.op", $char(op))
+          c.put("inventory.item", uint64(r.readDword() and not ObjectIdListTypeFlag))
+          c.put("inventory.slotFlags", uint64(r.readDword()))
+        else:
+          gap("inventory slot entry letter 0x" & op.int64.toHex(2) & " not decoded")
+        if op == 'U'.byte:
+          c.put("inventory.byte", uint64(r.readByte()))
+          readVisualTransform(r, c)
+        elif op == 'A'.byte:
+          gap("inventory slot add: item record not decoded")
   of LUpdate:
     c.kind = ockUpdate
     c.objType = r.readByte()

@@ -217,15 +217,23 @@ open decisions). Execution plan: ACTION_PLAN.md.
   create incl. the visual-transform record; appearance names (mask
   0x400); update flags 0x1 position, 0x2 orientation, 0x4 animation,
   0x8000 (3 BOOLs); player update flags 0x1; unknown layouts stop with
-  a reason. `cap_6`/`cap_7` decode exactly. The harness
-  `tools/legacy_spike/objupdate/` runs nested writers (`emu.py`), and
-  `order.py` gives a writer's flag-block emission order.
-  **Next:** whole-command sampling cannot hit the live path through the
-  big `P` (mask 0xFFFF) and `U` bodies of `cap_0`/`2`/`3`/`4`/`5`; build
-  the per-bit block decoder in `capdec.py` (single-bit runs = block
-  variants, multi-bit runs = order), then widen the Nim decoder flag by
-  flag. Details and the orders found so far:
-  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #26.
+  a reason. `cap_6`/`cap_7` decode exactly. **Done (0.31.4):** every
+  creature `P` block of the captured mask-0xFFFF frame, in emission order
+  (0x1 WORD; 0x2/0x4/0x8/0x10/0x20/0x40/0x4000 BYTE; 0x80 WORD;
+  0x800/0x1000 DWORD; 0x100 `BYTE n` + n × (slot, model); 0x2000 WORD +
+  INT; 0x200 `BYTE n` + n entries 'D'/'U' (id, slot flags[, BYTE,
+  visual-transform record]); 'A' stops at its item record). The harness
+  `tools/legacy_spike/objupdate/` runs nested writers (`emu.py`),
+  `order.py` gives emission order, and `capdec.py` decodes per flag bit
+  (`LIST=U:5:0x7` lists a bit's block variants, `D=1` prints decoded
+  fields).
+  **Next:** `capdec.py` reads `cap_0`'s 470 body bytes end to end, but no
+  capture with a big body parses exactly yet: the slot-add item record's
+  bit fields (`cap_0`, 22 bits), `U` 0x4400 (`cap_2`) and `I`
+  0x2A00/0x2000 (`cap_3`/`cap_5`) lack matching block variants. Get them
+  (more random seeds, targeted pokes of the item and last-update
+  objects), then port flag by flag. Details and the layouts found so far:
+  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #27.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

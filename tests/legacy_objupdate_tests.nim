@@ -220,3 +220,54 @@ suite "GameObjUpdate command stream":
     let u = parseGameObjUpdate(w.finish())
     check not u.complete
     check u.stopReason.startsWith("truncated:")
+
+suite "GameObjUpdate creature appearance flags":
+  # Mask 0x2383 in the stock writer's emission order: 0x1, 0x2, 0x80, the 0x100
+  # slot/model list, 0x2000, then the 0x200 inventory list with a 'D' and a 'U'
+  # entry; a destroy command follows.  No narrow fields, so the bit byte is 0x60.
+  const withLists = "500501430000005005ffffffff83232a0007100102012c01100000" &
+                    "d800ffffffff02442c01000002000000" &
+                    "552d0100001000000003000000000000000044052c01008060"
+
+  test "appearance words, bytes, equipment list and inventory list":
+    let u = parseGameObjUpdate(fromHex(withLists))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 2
+    let c = u.commands[0]
+    check c.kind == ockAppearance and c.decoded and c.flags == 0x2383'u32
+    check c.fields.len == 20
+    check c.fields[0].name == "app1.word" and c.fields[0].uval == 42'u64
+    check c.fields[1].name == "app2.byte" and c.fields[1].uval == 7'u64
+    check c.fields[2].name == "app80.word" and c.fields[2].uval == 272'u64
+    check c.fields[3].name == "equip.count" and c.fields[3].uval == 2'u64
+    check c.fields[4].name == "equip.slot" and c.fields[4].uval == 1'u64
+    check c.fields[5].name == "equip.model" and c.fields[5].uval == 300'u64
+    check c.fields[6].uval == 16'u64
+    check c.fields[7].name == "equip.model" and c.fields[7].uval == 0'u64
+    check c.fields[8].name == "app2000.word" and c.fields[8].uval == 216'u64
+    check c.fields[9].kind == ofkInt and c.fields[9].ival == -1'i64
+    check c.fields[10].name == "inventory.count" and c.fields[10].uval == 2'u64
+    check c.fields[11].kind == ofkString and c.fields[11].sval == "D"
+    check c.fields[12].name == "inventory.item" and c.fields[12].uval == 0x12C'u64
+    check c.fields[13].name == "inventory.slotFlags" and c.fields[13].uval == 2'u64
+    check c.fields[14].sval == "U"
+    check c.fields[15].uval == 0x12D'u64
+    check c.fields[16].uval == 16'u64
+    check c.fields[17].name == "inventory.byte" and c.fields[17].uval == 3'u64
+    check c.fields[18].name == "xform.count" and c.fields[18].ival == 0'i64
+    check c.fields[19].name == "xform.countAgain" and c.fields[19].ival == 0'i64
+    check u.commands[1].kind == ockDestroy and u.commands[1].decoded
+
+  test "inventory slot add stops at the item record":
+    # 'A' entry (`WriteGameObjUpdate_WriteInventorySlotAdd`): owner id, slot
+    # flags, then the item appearance record, which is not decoded yet.
+    const slotAdd = "5005011f0000005005ffffffff000201412c0100800200000010000000060060"
+    let u = parseGameObjUpdate(fromHex(slotAdd))
+    check not u.complete
+    check u.stopReason.contains("inventory slot add")
+    let c = u.commands[0]
+    check not c.decoded
+    check c.fields[^3].sval == "A"
+    check c.fields[^2].name == "inventory.item" and c.fields[^2].uval == 0x12C'u64
+    check c.fields[^1].uval == 2'u64

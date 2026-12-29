@@ -683,6 +683,20 @@ reads `A P U`.
   `BOOL locStrings`; 1 → two `CExoLocString` (first, last name), 0 →
   one `CExoString`. Live: mask 0xFFFF, `04 00 00 00 "Dell"`,
   `05 00 00 00 "Davis"`.
+- `P` creature, the other blocks, in emission order (0.31.4; the captured
+  mask 0xFFFF frame lays them out byte-exactly): 0x1 `WORD`; 0x2, 0x4
+  `BYTE`; 0x80 `WORD`; 0x800, 0x1000 `DWORD`; 0x8, 0x10, 0x20, 0x40
+  `BYTE`; 0x100 `BYTE n` + n × (`BYTE` slot, `WORD` model) — live n = 19;
+  0x2000 `WORD` (216), `INT` (-1); 0x4000 `BYTE`; 0x200 `BYTE n` + n slot
+  changes, each opened by a letter of its own: `D` (id, `DWORD` slot
+  flags), `U` (id, slot flags, `BYTE`, visual-transform record), `A`
+  (`WriteGameObjUpdate_WriteInventorySlotAdd`: owner id, slot flags, then
+  `AddItemAppearanceToMessage` and `AddActiveItemPropertiesToMessage` —
+  the item record is not decoded). Live n = 6: five `D` (id 0x7F000000,
+  flags 2, 1, 1, 0x20, 0x10) and one `A` (owner 0x80000773, flags 2).
+  0x8000 writes nothing in any sampled state. In emulated dummy state the
+  0x100 and 0x200 counts do not match the entries written; on live frames
+  they do.
 - `U` flag 0x1 (position): `FLOAT x,y` as `trunc(v*100)` unsigned 16;
   `z` as `trunc((z+20)/340*(2^18-1))` unsigned 18. Live: `20 1c 20 03
   d2 12` + 2 bits = (72.00, 8.00, 5.00).
@@ -723,9 +737,12 @@ entry function. `setup.sh` makes the venv (unicorn, capstone, pyelftools).
 - `dtrace.py` — the instructions one run executes.
 - `order.py <nwserver> P|U <type> [fill] [mode] <mask>...` — each flag
   bit's block writes, and the emission order for the given masks.
-- `capdec.py <nwserver> <cap_N.bin>...` — decodes captured frames by
-  emulating each command's exact (type, flags) and requiring exact
-  consumption.
+- `capdec.py <nwserver> <cap_N.bin>...` — decodes captured frames per flag
+  bit (block variants from single-bit runs, loops folded from call-site
+  repeats, emission order from all-bits and pair runs; see the module
+  docstring) and requires exact consumption of bytes and bits.
+  `LIST=U:5:0x7` lists a bit's block variants, `D=1` prints decoded
+  fields, `WHOLE=1` is the older whole-command sampling.
 
 The harness gives dummy objects their class vtable (the writers compare
 vtable slots), relocates GOT and vtables for its load base, and can
@@ -779,3 +796,21 @@ Still open:
   different bodies (the live `I` flags 0x1 frame matches the null path).
 - Captures `Saved/legacy-wp5/cap_0..7.bin` (git-ignored) come from
   `wp5_capture.nim`; `cap_1` is 0x05/0x02 (15-byte body, undecoded).
+- Update 2026-12-29 (#27): the per-bit decoder reads `cap_0`'s 470 body
+  bytes end to end in the order above. Still open: the slot-add item
+  record's bit fields (22 bits left unconsumed in `cap_0`; the record
+  starts `DWORD` 16, `WORD` 6, then a tail no emulated shape matches);
+  the `U` 0x4000 body of `cap_2` (the bytes after the four 0x400 `SHORT`s
+  do not fit `BOOL ×5, id, CExoLocString ×2`); the `I`
+  0x200/0x800/0x2000 blocks of `cap_3`/`cap_5` (almost no emulated
+  variants: zero fill loops, self fill faults before the first write).
+  `U` creature blocks seen in single-bit runs, not live-verified, for the
+  next port: 0x8 `WORD`; 0x10 `BOOL`; 0x20 `WORD`; 0x40 `BOOL, WORD, BYTE,
+  WORD, BYTE, BOOL`; 0x100 two raw `FLOAT`s; 0x200 `INT, INT`; 0x400 four
+  `SHORT`s; 0x800 `BYTE`; 0x1000 `WORD, CExoString ×2, BYTE, SHORT ×2,
+  BOOL ×2, BYTE` [, `BYTE, BYTE` × n]; 0x2000 id, `WORD, BOOL ×3`; 0x4000
+  `BOOL ×5` [, id, `CExoLocString ×2`], `BOOL ×2`; 0x10000 `BOOL`,
+  [`CExoLocString ×2` | `CExoString`]; 0x20000 `WORD`; 0x40000 id;
+  0x80000 `BOOL, CExoString`; 0x100000 `INT` × n; 0x200000 `WORD`;
+  0x400000 raw `FLOAT ×3, INT, BOOL, INT, INT, CExoString`; 0x800000 and
+  0x1000000 `DWORD` [, `CResRef` pairs × n].

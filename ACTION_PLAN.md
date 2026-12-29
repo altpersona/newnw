@@ -583,6 +583,27 @@ Session log:
   33/39 WPs (~85%). Next: M3.5 WP5 block decoder → widen
   `parseGameObjUpdate` to the captured `P`/`U`/`I` bodies; then 72 h
   soak watch/gate (due 2027-01-01 ~05:31 EST), full-EE data refresh.
+- 2026-12-29 S32 (zai, segment #27) — M3.5 WP5 per-bit block decoder; no
+  WP closed. `capdec.py` decodes per flag bit by default now: single-bit
+  emulated runs per block (runs that stop early keep their writes as a
+  block prefix), loops folded from call-site repeats joined by a backward
+  jump in the instruction trace and from runs of one nested-writer family
+  (`WriteInventorySlot{Delete,Update,Add}`), emission order from all-bits
+  and pair runs, a backtracking walk that must consume every byte and
+  bit. It reads `cap_0`'s 470 body bytes end to end in the order 0x400,
+  0x1, 0x2, 0x4, 0x80, 0x800, 0x1000, 0x8, 0x10, 0x20, 0x40, 0x100, 0x2000,
+  0x4000, 0x200: slot list 19 = 19 pairs, inventory 6 = 5 deletes + 1
+  slot add. Landed in `parseGameObjUpdate` (0.31.4): those creature `P`
+  blocks and the 'D'/'U' inventory entries; 'A' stops at its item record;
+  +2 tests → 283/283. Not exact yet: `cap_0` leaves the slot-add item
+  record's bit fields (22 bits in the frame) unconsumed; `cap_2` `U`
+  0x4400 and `cap_3`/`cap_5` `I` 0x2A00/0x2000 have no matching block
+  variants. Progress stays 33/39 WPs (~85%). Next: M3.5 WP5 — the slot
+  add's item record (`AddItemAppearanceToMessage`,
+  `AddActiveItemPropertiesToMessage`) and the `I` 0x200/0x800/0x2000
+  blocks (random-seed and targeted-poke runs), then the remaining `U`
+  flags flag by flag; then 72 h soak watch/gate (due 2027-01-01 ~05:31
+  EST), full-EE data refresh.
 
 ## 2. Proposed source layout
 

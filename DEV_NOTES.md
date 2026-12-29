@@ -766,3 +766,59 @@ during WP5). Tree clean at 0.31.3; `nim c -r tests/all.nim` 281/281.
 
 Next up: finish M3.5 WP5 with the block decoder, then 72 h soak
 watch/gate, full-EE data refresh for V0, soak LAN co-op gate.
+
+## Handoff (2026-12-29, segment #27)
+
+Tree clean at 0.31.4; `nim c -r tests/all.nim` 283/283. No work package
+closed (M3.5 WP5 stays open).
+
+- **`capdec.py` decodes per flag bit now** (default; `WHOLE=1` is the
+  old whole-command sampling). Block variants come from single-bit runs
+  over the config battery. Every run's writes are kept, also from runs
+  that stop early (instruction limit, fault): they are a valid block
+  prefix, and dropping them cost the `U` 0x2 shape "vector 0, 12-bit
+  facing, locked 0". Loops fold from a call-site pattern that repeats
+  with a backward jump inside one function (sites are the `call`
+  instruction addresses taken from the instruction trace) and from a run
+  of nested writers of one name family; the loop count is the integer
+  written just before it when there is one (tried first, then unbounded).
+  Emission order comes from all-bits runs plus pair runs for bits they
+  leave unplaced. `LIST=P:5:0xffff` lists a bit's variants, `D=1` prints
+  decoded fields. Cache: `OBJUPD_CACHE` (I used
+  `Saved/legacy-wp5/scratch/objupd-cache.pkl`; ~1.5 min cold with
+  `RSEEDS=40`).
+- **Established on live bytes:** `cap_0`'s `P` (creature, mask 0xFFFF)
+  consumes all 470 body bytes in the order 0x400, 0x1, 0x2, 0x4, 0x80,
+  0x800, 0x1000, 0x8, 0x10, 0x20, 0x40, 0x100, 0x2000, 0x4000, 0x200
+  (0x8000 writes nothing). 0x100: count 19 = 19 (slot, model) pairs.
+  0x200: count 6 = five `D` (id 0x7F000000, slot flags 2, 1, 1, 0x20,
+  0x10) + one `A` (`WriteGameObjUpdate_WriteInventorySlotAdd`: owner id
+  0x80000773, slot flags 2, then `AddItemAppearanceToMessage` and
+  `AddActiveItemPropertiesToMessage`). In dummy state those two counts do
+  not match the entries written (9 vs 10, 5 vs 4); on live frames they do.
+  Landed in Nim (0.31.4) up to the `A` entry.
+- **Not exact yet.** `cap_0`: bytes exact, 22 bit-buffer bits left — the
+  slot add's item record. It starts `DWORD` 16, `WORD` 6, then a tail no
+  emulated shape matches; run `AddItemAppearanceToMessage` /
+  `AddActiveItemPropertiesToMessage` with item-state pokes. `cap_3`
+  (`I` 0x2A00) and `cap_5` (`I` 0x2000): the `I` 0x200/0x800/0x2000
+  blocks have almost no variants (zero fill loops, self fill faults
+  before its first write) — the last-update object needs poking; on
+  `cap_5` the `I` 0x2000 body is 12 bytes + 4 bits. `cap_2` (`U` 0x4400):
+  after the four 0x400 `SHORT`s the 0x4000 block does not fit
+  `BOOL ×5, id, CExoLocString ×2` (bytes `49 ff ff ff ff d5 0d 00 14 00
+  00 00 d8 00 00 00`).
+- **The existing `U` 0x7 decode of `cap_5` is right** (I doubted it and
+  was wrong): the 9 bytes after the position block are orientation
+  (BOOL 0, 12-bit facing = `a8` + 4 bits, BOOL 0) then animation (float
+  1.0, WORD 0, BYTE 0, WORD 0).
+- `nim` is not on PATH in this harness:
+  `export PATH="$HOME/.nimble/bin:$PATH"`.
+- Stock server docker `legacy-wp5` is still up; keep it until WP5 is
+  verified.
+- Soak attempt #4 (`newnw-soak72`, 0.31.1) was still logging sessions at
+  16:41 EST; counters were not read this session.
+
+Next up: finish M3.5 WP5 (item record, `I` blocks, remaining `U` flags
+flag by flag), then 72 h soak watch/gate, full-EE data refresh for V0,
+soak LAN co-op gate.
