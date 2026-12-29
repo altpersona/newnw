@@ -212,17 +212,20 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `D` destroy, `I` player update; live-verify against captured
   enter-area stream. `formats/legacy-protocol.md` WP4 has the initial
   captured flag/byte notes and WP3's probe scanner.
-  **Done (0.31.2):** `parseGameObjUpdate`
-  (`src/newnw/legacy_objupdate.nim`) — framing for A/P/U/D/I, creature
-  create record, appearance names, update flags 0x1/0x2/0x4, player
-  update flags 0x1; unknown layouts stop with a reason. Emulation
-  tooling `tools/legacy_spike/objupdate/` (run `setup.sh`) derives field
-  lists from the stock writer instead of reading disassembly.
-  **Next:** let nested `CNWSMessage::Write*`/`Add*` helpers run in
-  `emu.py`, find the source of the unlogged bytes (8 after the own PC's
-  `A`, 1 after `U` flags 0x8000), get `capdec.py` to decode
-  `Saved/legacy-wp5/cap_*.bin` exactly, then widen the Nim decoder.
-  Details: `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #25.
+  **Done (0.31.3):** `parseGameObjUpdate`
+  (`src/newnw/legacy_objupdate.nim`) — framing for A/P/U/D/I; creature
+  create incl. the visual-transform record; appearance names (mask
+  0x400); update flags 0x1 position, 0x2 orientation, 0x4 animation,
+  0x8000 (3 BOOLs); player update flags 0x1; unknown layouts stop with
+  a reason. `cap_6`/`cap_7` decode exactly. The harness
+  `tools/legacy_spike/objupdate/` runs nested writers (`emu.py`), and
+  `order.py` gives a writer's flag-block emission order.
+  **Next:** whole-command sampling cannot hit the live path through the
+  big `P` (mask 0xFFFF) and `U` bodies of `cap_0`/`2`/`3`/`4`/`5`; build
+  the per-bit block decoder in `capdec.py` (single-bit runs = block
+  variants, multi-bit runs = order), then widen the Nim decoder flag by
+  flag. Details and the orders found so far:
+  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #26.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

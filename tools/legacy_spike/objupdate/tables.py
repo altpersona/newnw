@@ -25,7 +25,7 @@ img = emu.Image(BIN)
 KIND = {'WriteCHAR': 'C', 'WriteBYTE': 'b', 'WriteWORD': 'w', 'WriteDWORD': 'd',
         'WriteINT': 'i', 'WriteSHORT': 'h', 'WriteBOOL': 'B', 'WriteFLOAT': 'f',
         'WriteDOUBLE': 'F', 'WriteCExoString': 'S', 'WriteCResRef': 'R',
-        'WriteCExoLocString': 'LS', 'WriteOBJECTIDServer': 'O',
+        'WriteCExoLocStringServer': 'LS', 'WriteOBJECTIDServer': 'O',
         'WriteOBJECTIDClient': 'oc'}
 SUB = {'U': 'WriteGameObjUpdate_UpdateObject', 'I': 'WriteGameObjUpdate_PlayerUpdate',
        'A': 'CreateNewLastUpdateObject', 'P': 'WriteGameObjUpdate_UpdateAppearance',

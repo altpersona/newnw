@@ -700,3 +700,69 @@ Tree clean at 0.31.2; `nim c -r tests/all.nim` 279/279.
 Next up: finish M3.5 WP5 per the blocker list (one segment once 1 and 2
 are fixed), then 72 h soak watch/gate, full-EE data refresh for V0,
 soak LAN co-op gate.
+
+## Handoff (2026-12-29, segment #26)
+
+No work package closed this segment (the wrapper's credit cap ended it
+during WP5). Tree clean at 0.31.3; `nim c -r tests/all.nim` 281/281.
+
+- **WP5 harness blockers from #25 are fixed.**
+  - `emu.py`: nested writers run in place. Rule (`Image.subwriters`): a
+    callee executes when it reaches a `CNWMessage::Write*` primitive
+    through direct calls, never creates a message of its own, and gets
+    the message pointer in an argument register. The call graph comes
+    from `objdump -d` (PLT targets resolved). Do not go back to a name
+    prefix: `ObjectVisualTransformData::Write` is not a `CNWSMessage`
+    member, and `WriteOBJECTIDServer` inlines its primitive (it must
+    stay stubbed, or its bytes vanish from the log).
+  - `fill=self` (every qword = own address − 16) makes std::map members
+    read as empty, so rb-tree loops end. Zero fill loops to the
+    instruction limit on them; self fill breaks virtual calls on
+    secondary objects (`UC_ERR_INSN_INVALID @ 0x2008xxxx`). Use both as
+    variants.
+  - The 8 bytes after the own PC's `A` are `ObjectVisualTransformData::Write`
+    (`0x61fe80`): `INT n`, `n` × `INT key`, `INT n`, then `INT key` +
+    `CAurObjectVisualTransformData::Write` per entry (unsymboled, at
+    `0x61f930`; entry layout still unknown, so `n > 0` stops the parse).
+    The "`U` 0x8000 extra byte" was the bit buffer: that block is 3
+    `BOOL`s = two literal true + a module list membership test.
+- **Correction to #25's method:** a writer's flag blocks go out in
+  *emission order*, which is not call-site address order. For `P` the
+  address order is close to the reverse of the wire order. Take the
+  order from multi-bit runs: `tools/legacy_spike/objupdate/order.py
+  <nwserver> P|U <type> [fill] [mode] <mask>...` labels each write site
+  with the bit whose single-bit run wrote there, then reads a multi-bit
+  run off. Verified orders (creature type 5):
+  - `P` mask 0xFFFF: 0x400, 0x1, 0x2, 0x4, 0x80, 0x800, 0x1000, 0x8,
+    0x10, 0x20, 0x40, 0x100, 0x2000, 0x4000, 0x200 (0x8000 wrote
+    nothing sampled). `cap_0` fits this through the 0x100 list's count
+    byte (19).
+  - `U` 0x3967: 0x1, 0x2, 0x20, {0x4 and 0x40 share code}, 0x100, 0x800,
+    0x1000, 0x2000. `U` 0x1e0f0000: 0x80000, 0x40000, 0x10000, 0x20000.
+  - `U` traces under dummy state start with a nested `P` command
+    (`WriteGameObjUpdate_UpdateAppearance` called by `U`); live frames
+    with flags 0x7 and 0x8000 have none. The gate is a stubbed call —
+    not identified.
+- **Block decoder to build next (design only, not started):**
+  whole-command sampling cannot hit the live path through the 0xFFFF
+  `P` body. In `capdec.py`: run each single bit under the config
+  battery → block variants per bit; take the order from multi-bit runs
+  (`order.py`); decode by walking the set bits in order and trying that
+  bit's variants (backtracking, exact consumption of the whole message);
+  a nested appearance writer inside `U` becomes a recursive `P`
+  command. Then widen `parseGameObjUpdate` flag by flag. `capdec.py`
+  state: full-trace candidates (no header slicing), failed runs
+  dropped, `D=1` prints decoded fields; decodes `cap_6`/`cap_7` and
+  `cap_0`'s `A` only. The Python env is
+  `Saved/legacy-wp5/scratch/venv` (the ignored scratch copy; `setup.sh`
+  makes `tools/legacy_spike/objupdate/.venv`).
+- `nim` is not on PATH in this harness: use
+  `export PATH="$HOME/.nimble/bin:$PATH"` before `nim c -r tests/all.nim`.
+- **Stock server for live checks is still up:** docker `legacy-wp5` (as
+  in #25). Keep it until WP5 is verified.
+- **Soak attempt #4** (`newnw-soak72`, 0.31.1): 44,973 cycles at 11:35
+  EST, 0 errors, 0 timeouts, 899 reconnects — past attempt #3's cycle
+  count (37,902). Due 2027-01-01 ~05:31 EST.
+
+Next up: finish M3.5 WP5 with the block decoder, then 72 h soak
+watch/gate, full-EE data refresh for V0, soak LAN co-op gate.

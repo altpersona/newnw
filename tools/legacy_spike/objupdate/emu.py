@@ -3,19 +3,26 @@
 
 Runs one function from the binary with dummy objects; every call target
 except an allow-list is stubbed; CNWMessage::Write* calls are logged with
-their arguments.  Import as a module (Image, run) or use the CLI.
+their arguments.  Nested writers (functions that reach a Write* primitive
+without creating a message of their own) run for real when handed the
+message pointer, so fields written by ObjectVisualTransformData::Write,
+WriteGuiEffectIconsUpdate and the like land in the trace at their true
+position.  Import as a module (Image, run) or use the CLI.
 
 usage: emu.py <binary> <mangled-name-substr> [k=v ...]
   rdi/rsi/rdx/rcx/r8/r9=<int|msg|player|obj|lu>   (default msg,player,obj,lu,0,0)
   type=<n>        poke the object type byte at [objreg+0xc]   (objreg default rdx)
   ret=ptr|nptr|zero|once|m1    stub return policy (default ptr)
   fill=<n>        byte value filling the dummy object memory (default 0)
+  fill=self       every qword holds its own address - 16: std::map members
+                  read as empty (begin() == end()), so rb-tree loops end
   real=1          run the genuine CNWMessage writer on a fake message object
   dump=<n>        hexdump the first n bytes of the message object after the run
   logall=1        log every stubbed call
   allow=a,b       functions (mangled substrings) to execute for real
   maxins=200000
 """
+import bisect
 import random
 import re
 import struct
@@ -57,6 +64,7 @@ class Image:
         nm = subprocess.check_output(['nm', '-S', '--defined-only', path],
                                      text=True, errors='replace')
         self.syms = {}
+        self.fsize = {}
         allsyms = []
         for line in nm.splitlines():
             p = line.split(None, 3)
@@ -66,6 +74,7 @@ class Image:
             allsyms.append((a, sz, n))
             if p[2] in 'TtiWw':
                 self.syms[a + self.base] = n
+                self.fsize[a + self.base] = sz
         allsyms.sort()
         self.plt = {}
         od = subprocess.check_output(
@@ -119,6 +128,9 @@ class Image:
                         nrel += 1
         self.nrel = nrel
         self.raw = bytes(raw)
+        self.path = path
+        self.cg = None
+        self.subw = None
         self.cf = subprocess.Popen(['c++filt'], stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, text=True, bufsize=1)
         self.dem = {}
@@ -142,6 +154,74 @@ class Image:
             if k.endswith(cls) and k[:-len(cls)].isdigit():
                 return a
         return None
+
+    def callgraph(self):
+        """Direct calls and out-of-function jumps of every function."""
+        if self.cg is None:
+            od = subprocess.check_output(
+                ['objdump', '-d', '--no-show-raw-insn', self.path], text=True, errors='replace')
+            starts = sorted(self.syms)
+            byname = {}
+            for a, n in self.syms.items():
+                byname.setdefault(n, a)
+            for p, n in self.plt.items():
+                if n in byname:
+                    byname['@plt%#x' % p] = byname[n]
+            cg = {}
+            cur = None
+            head = re.compile(r'^([0-9a-f]+) <.*>:$')
+            edge = re.compile(r'\b(call|jmp)\s+([0-9a-f]+) <')
+            for line in od.splitlines():
+                m = head.match(line)
+                if m:
+                    cur = int(m.group(1), 16) + self.base
+                    continue
+                m = edge.search(line)
+                if not m or cur is None:
+                    continue
+                t = int(m.group(2), 16) + self.base
+                t = byname.get('@plt%#x' % t, t)
+                i = bisect.bisect_right(starts, t) - 1
+                if i < 0:
+                    continue
+                if m.group(1) == 'jmp' and starts[i] == cur:
+                    continue
+                if i + 1 < len(starts) and t >= starts[i + 1]:
+                    continue
+                cg.setdefault(cur, set()).add(starts[i])
+            self.cg = cg
+        return self.cg
+
+    def subwriters(self):
+        """Functions that write into a caller-supplied message: they reach a
+        CNWMessage::Write* primitive through direct calls and do not create
+        a message of their own.  Names are not enough: ObjectVisualTransformData
+        ::Write and friends live outside CNWSMessage.
+        Excluded on purpose: functions with an inlined primitive (they write
+        bytes with no logged call, e.g. WriteOBJECTIDServer) stay stubbed and
+        logged by name."""
+        if self.subw is None:
+            cg = self.callgraph()
+            rev = {}
+            for a, ts in cg.items():
+                for t in ts:
+                    rev.setdefault(t, set()).add(a)
+            prim = {a for a, n in self.syms.items() if re.match(r'_ZN10CNWMessage\d+Write', n)}
+            ext = {a for a, n in self.syms.items() if 'ExtendWrite' in n and
+                   n.startswith('_ZN10CNWMessage')}
+            helper = {a for a, n in self.syms.items() if re.match(r'_ZN11CNWSMessage\d+(Write|Add)', n)}
+            work = list(prim | helper)
+            reach = set(work)
+            while work:
+                for p in rev.get(work.pop(), ()):
+                    if p not in reach:
+                        reach.add(p)
+                        work.append(p)
+            owners = {a for a, ts in cg.items()
+                      if any('CreateWriteMessage' in self.syms.get(t, '') for t in ts)}
+            inlined = {a for a, ts in cg.items() if ts & ext} - prim
+            self.subw = reach - owners - prim - inlined
+        return self.subw
 
     def find(self, sub, many=False):
         hits = [(a, n) for a, n in self.syms.items() if sub in n]
@@ -204,10 +284,12 @@ def read_args(uc, args, has_this):
 
 def run(img, sub, regs=None, typ=None, objreg='rdx', ret='ptr', logall=False,
         allow=(), maxins=200000, extra=None, poke=(), fill=0, ctx=False, vtab=True,
-        real=False, header=None, dumpobj=0, rand_seed=None, tr=False):
+        real=False, header=None, dumpobj=0, rand_seed=None, tr=False, subw=True):
     addr, mn = img.find(sub, many=True)
     entry = addr
     names = img.all_names()
+    writers = img.subwriters() if subw and not real else ()
+    M = NAMES['msg']
     rawsyms = dict(img.plt)
     rawsyms.update(img.syms)
     names = dict(names)
@@ -240,7 +322,9 @@ def run(img, sub, regs=None, typ=None, objreg='rdx', ret='ptr', logall=False,
         uc.mem_map(a, n)
     uc.mem_write(0, pat)
     uc.mem_write(0, b'\xc3')
-    if fill:
+    if fill == 'self':
+        uc.mem_write(OBJ, b''.join(struct.pack('<Q', a - 16) for a in range(OBJ, OBJ + 0x200000, 8)))
+    elif fill:
         uc.mem_write(OBJ, bytes([fill]) * 0x200000)
     rng = random.Random(rand_seed) if rand_seed is not None else None
     retmap = {}
@@ -276,7 +360,7 @@ def run(img, sub, regs=None, typ=None, objreg='rdx', ret='ptr', logall=False,
 
     st = {'n': 0, 'log': [], 'calls': [], 'done': False, 'err': None, 'seen': {},
           'ctx': [] if ctx else None, 'ring': [], 'uc': uc, 'lazy': set(),
-          'tr': [] if tr else None,
+          'tr': [] if tr else None, 'nested': [], 'sites': [],
           'heap': HEAP, 'alloc': {}, 'real': real}
 
     def map_lazy(address, size):
@@ -410,6 +494,20 @@ def run(img, sub, regs=None, typ=None, objreg='rdx', ret='ptr', logall=False,
             return {'rax': TLS + 0x2000}
         return None
 
+    starts = sorted(img.syms)
+    frames = [[addr, None]]   # [function, entry-level call site] of the running nested writers
+
+    def level(retaddr):
+        """The call site, inside the entry function, that a call returning to
+        `retaddr` belongs to: frames found returned are dropped first."""
+        o = owner(retaddr)
+        if o is not None:
+            for i in range(len(frames) - 1, -1, -1):
+                if frames[i][0] == o:
+                    del frames[i + 1:]
+                    break
+        return retaddr if len(frames) == 1 else frames[-1][1]
+
     def hook(uc, address, size, ud):
         if address == SENT:
             st['done'] = True
@@ -429,6 +527,21 @@ def run(img, sub, regs=None, typ=None, objreg='rdx', ret='ptr', logall=False,
             return
         rsp = uc.reg_read(R('RSP'))
         retaddr = struct.unpack('<Q', uc.mem_read(rsp, 8))[0]
+        outer = level(retaddr)
+        site = outer - img.base
+        if address in writers and any(M <= uc.reg_read(r) < M + 0x10000 for r in INT_LIST):
+            # nested writer on the same message: let it run, its own
+            # CNWMessage::Write* calls are logged below
+            frames.append([address, outer])
+            st['n'] += 1
+            if st['n'] > maxins:
+                st['err'] = 'insn limit'
+                uc.emu_stop()
+            st['nested'].append((names[address].split('(')[0], len(st['calls']), site))
+            st['log'].append('  > %s' % names[address].rsplit('CNWS', 1)[-1])
+            if st['tr'] is not None:
+                st['tr'].append((address, size, '> ' + names[address].rsplit('CNWS', 1)[-1]))
+            return
         full = names[address]
         short = full.rsplit('::', 1)[-1]
         if 'Message::Write' in full or 'WriteOBJECTID' in full:
@@ -438,6 +551,7 @@ def run(img, sub, regs=None, typ=None, objreg='rdx', ret='ptr', logall=False,
             except Exception as e:  # noqa
                 vals = ['?%s' % e]
             st['calls'].append((full, vals))
+            st['sites'].append(site)
             st['log'].append('%s(%s)' % (fname, ', '.join(fmtv(v) for v in vals)))
             if st['tr'] is not None:
                 st['tr'].append((address, size, 'W ' + fname))
@@ -498,6 +612,14 @@ def run(img, sub, regs=None, typ=None, objreg='rdx', ret='ptr', logall=False,
             st['objdump'] = rd(M, dumpobj)
 
     uc.hook_add(UC_HOOK_MEM_INVALID, on_invalid)
+
+    def owner(a):
+        i = bisect.bisect_right(starts, a) - 1
+        if i < 0:
+            return None
+        s = starts[i]
+        return s if a <= s + max(img.fsize.get(s, 0), 1) else None
+
     rsp = STACK + 0x180000
     rsp -= 8
     uc.mem_write(rsp, struct.pack('<Q', SENT))
@@ -537,9 +659,9 @@ def _cli():
     st = run(img, sub, regs=regs,
              typ=int(kv['type'], 0) if 'type' in kv else None,
              objreg=kv.get('objreg', 'rdx'), ret=kv.get('ret', 'ptr'),
-             fill=int(str(kv.get('fill', '0')), 0),
+             fill=kv.get('fill', '0') if kv.get('fill') == 'self' else int(str(kv.get('fill', '0')), 0),
              logall=kv.get('logall') == '1', real=kv.get('real') == '1', header=header,
-             dumpobj=int(kv.get('dumpobj', '0'), 0),
+             dumpobj=int(kv.get('dumpobj', '0'), 0), subw=kv.get('subw', '1') == '1',
              allow=[a for a in kv.get('allow', '').split(',') if a],
              maxins=int(kv.get('maxins', '200000')))
     print('# %s' % st['name'])

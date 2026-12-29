@@ -1,5 +1,20 @@
 # CHANGELOG — newnw
 
+## 0.31.3 — 2026-12-29
+- M3.5 WP5 (work package still open). Both "unexplained bytes" from
+  0.31.2 are identified: the emulation harness now runs nested writers
+  (`ObjectVisualTransformData::Write`, inventory-slot writers) and logs
+  every write with its call site. The 8 bytes after the own PC's `A` are
+  the visual-transform record (`INT n`, keys, `INT n` again, an entry
+  per key on build 8193.35+ clients). The `U` flag 0x8000 "extra byte"
+  was the bit buffer; that block is three `BOOL`s. `parseGameObjUpdate`
+  decodes both (+2 tests → 281/281; `cap_6`/`cap_7` now decode to the
+  exact end). Correction for the rest of the package: flag blocks go out
+  in emission order, which is not call-site address order. New
+  `order.py` derives it from multi-bit runs; the `P` creature order for
+  mask 0xFFFF fits the capture and is recorded with a per-bit block
+  decoder design in `formats/legacy-protocol.md` WP5.
+
 ## 0.31.2 — 2026-12-29
 - M3.5 WP5 groundwork (work package still open). Previous segments
   tried to read the 8193.37.17 `GameObjUpdate` writers out of

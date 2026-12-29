@@ -3,8 +3,14 @@
 
 For every command in a capture the emulator runs the stock writer with that
 exact (type, flags) under a battery of dummy inputs; a backtracking decoder
-must consume every message exactly.
-usage: capdec.py <binary> <capture.bin>...    env TYPES=5,6,... RSEEDS=80 V=1
+must consume every message exactly.  A trace covers the whole command,
+nested writers included (the 'U' writer emits a 'P' command before its own
+header when appearance bits are set), and entries starting '>' mark where a
+nested writer begins; they consume nothing.
+
+usage: capdec.py <binary> <capture.bin>...
+env: TYPES=5,6,... RSEEDS=80 V=1 (variant per command) D=1 (decoded fields)
+     DBG=1 (search trace) MAXINS=60000 OBJUPD_CACHE=/tmp/objupd-cache.pkl
 """
 import os
 import pickle
@@ -16,45 +22,59 @@ import emu  # noqa: E402
 
 BIN, CAPS = sys.argv[1], sys.argv[2:]
 TYPES = [int(x) for x in os.environ.get('TYPES', '5,6,7,9,10,3').split(',')]
-CONFIGS = [('ptr', 0), ('nptr', 0), ('ptr', 255), ('nptr', 255)] + \
-          [('rnd', s) for s in range(int(os.environ.get('RSEEDS', '80')))]
+# (stub return policy, dummy fill, null last-update pointers): zero fill
+# leaves std::map members malformed (rb-tree loops never end), the self fill
+# makes every map empty but breaks virtual calls; random seeds explore branches.
+CONFIGS = [('ptr', 0, 0), ('nptr', 0, 0), ('ptr', 'self', 0), ('nptr', 'self', 0),
+           ('ptr', 255, 0), ('nptr', 255, 0), ('ptr', 0, 1), ('nptr', 0, 1)] + \
+          [('rnd', s, 0) for s in range(int(os.environ.get('RSEEDS', '80')))]
 VERBOSE = os.environ.get('V') == '1'
-HERE = os.path.dirname(os.path.abspath(__file__))
+FIELDS = os.environ.get('D') == '1'
+MAXINS = int(os.environ.get('MAXINS', '60000'))
+CACHE = os.environ.get('OBJUPD_CACHE', '/tmp/objupd-cache.pkl')
 img = emu.Image(BIN)
 cache = {}
-if os.path.exists(os.environ.get('OBJUPD_CACHE', '/tmp/objupd-cache.pkl')):
-    cache = pickle.load(open(os.environ.get('OBJUPD_CACHE', '/tmp/objupd-cache.pkl'), 'rb'))
+if os.path.exists(CACHE):
+    cache = pickle.load(open(CACHE, 'rb'))
 
 
 def short(name):
     return name.rsplit('::', 1)[-1]
 
 
-def canon(calls):
-    return tuple((short(n), tuple(p for p in a[1:] if not isinstance(p, str))) for n, a in calls)
+def canon(st):
+    """Primitive writes with args (minus `this`), '>' markers at nested writers."""
+    out, nested, k = [], st['nested'], 0
+    for full, a in st['calls']:
+        while k < len(nested) and nested[k][1] <= len(out):
+            out.append(('>' + short(nested[k][0]), ()))
+            k += 1
+        out.append((short(full), tuple(p for p in a[1:] if not isinstance(p, str))))
+    return tuple(out)
 
 
-def trace(fn, t, key, mode, fill):
+def trace(fn, t, key, mode, fill, nul):
     global cache
-    k = (fn, t, key, mode, fill)
+    k = (fn, t, key, mode, fill, nul)
     if k not in cache:
+        lu = 0 if nul else emu.OBJ + 0x30000
         if fn == 'U':
-            regs = {'rdi': 'msg', 'rsi': 'player', 'rdx': 'obj', 'rcx': 'lu', 'r8': key, 'r9': key}
+            regs = {'rdi': 'msg', 'rsi': 'player', 'rdx': 'obj', 'rcx': lu, 'r8': key, 'r9': key}
             sub, objreg = 'WriteGameObjUpdate_UpdateObject', 'rdx'
         elif fn == 'P':
-            regs = {'rdi': 'msg', 'rsi': 'obj', 'rdx': 'lu', 'rcx': key, 'r8': 'player'}
+            regs = {'rdi': 'msg', 'rsi': 'obj', 'rdx': lu, 'rcx': key, 'r8': 'player'}
             sub, objreg = 'WriteGameObjUpdate_UpdateAppearance', 'rsi'
         elif fn == 'A':
             regs = {'rdi': 'msg', 'rsi': 'player', 'rdx': 'obj', 'rcx': emu.OBJ + 0x40000,
                     'r8': emu.OBJ + 0x50000}
             sub, objreg = 'CreateNewLastUpdateObject', 'rdx'
         else:
-            regs = {'rdi': 'msg', 'rsi': 'player', 'rdx': emu.OBJ + 0x60000, 'rcx': 'lu',
-                    'r8': key, 'r9': key}
+            regs = {'rdi': 'msg', 'rsi': 'player', 'rdx': (0 if nul else emu.OBJ + 0x60000),
+                    'rcx': lu, 'r8': key, 'r9': key}
             sub, objreg = 'WriteGameObjUpdate_PlayerUpdate', 'rdx'
         st = emu.run(img, sub, regs=regs, typ=t, objreg=objreg, ret=mode, fill=fill,
-                     maxins=8000, rand_seed=fill if mode == 'rnd' else None)
-        cache[k] = canon(st['calls'])
+                     maxins=MAXINS, rand_seed=fill if mode == 'rnd' else None)
+        cache[k] = canon(st) if st['done'] and st['err'] is None else None
     return cache[k]
 
 
@@ -62,7 +82,6 @@ def union(ts):
     return [x for i, x in enumerate(ts) if x and x not in ts[:i]]
 
 
-HDR = {'U': 4, 'P': 4, 'I': 3}
 FAIL = []
 
 
@@ -79,6 +98,9 @@ K1 = {'WriteCHAR': 'C', 'WriteBYTE': 'b', 'WriteWORD': 'w', 'WriteDWORD': 'd', '
 def compact(var):
     out = []
     for n, a in var:
+        if n.startswith('>'):
+            out.append(n)
+            continue
         k = K1.get(n, '>' + n)
         a = list(a)
         if k in ('O', 'B', 'LS', 'S') or (k == 'b' and a in ([8], [8, 1])) or \
@@ -193,11 +215,15 @@ def fld(rd, n, a):
 def run_fields(rd, var):
     vals = []
     for n, a in var:
+        if n.startswith('>'):
+            vals.append(n)
+            continue
         vals.append(fld(rd, n, a))
     return vals
 
 
 NODES = 0
+LETTERS = {0x41: 'A', 0x50: 'P', 0x55: 'U', 0x49: 'I'}
 
 
 def decode(msg, limit=3):
@@ -209,58 +235,45 @@ def decode(msg, limit=3):
 
     def gen_cmd(rd):
         ch = rd.body[rd.p]
-        t = rd.body[rd.p + 1]
-        anyv = False
+        t = rd.body[rd.p + 1] if rd.p + 1 < len(body) else -1
         if ch == 0x44 and rd.p + 6 <= len(body):
             r = rd.clone()
             vals = run_fields(r, [('WriteCHAR', ()), ('WriteBYTE', (8, 1)), ('WriteOBJECTIDServer', ())])
-            yield r, ('D', t, vals[2], None, [], 0)
+            yield r, ('D', t, vals[2], None, [], vals, 0)
             return
         if ch == 0x41 and t in TYPES:
-            cands = [v for v in union([trace('A', t, 0, m, f) for m, f in CONFIGS])]
-        elif ch == 0x50 and t in TYPES and rd.p + 11 <= len(body):
-            mask = int.from_bytes(rd.body[rd.p + 7:rd.p + 9], 'little')
-            cands = [v for v in union([trace('P', t, mask, m, f)[4:] for m, f in CONFIGS])]
-        elif ch in (0x55, 0x49) and rd.p + 11 <= len(body):
+            cands = [v for v in union([trace('A', t, 0, m, f, n) for m, f, n in CONFIGS])]
+            fl = None
+        elif ch == 0x50 and t in TYPES and rd.p + 8 <= len(body):
+            fl = int.from_bytes(rd.body[rd.p + 6:rd.p + 8], 'little')
+            cands = [v for v in union([trace('P', t, fl, m, f, n) for m, f, n in CONFIGS])]
+        elif ch in (0x55, 0x49) and rd.p + (10 if ch == 0x55 else 7) <= len(body):
             fn = 'U' if ch == 0x55 else 'I'
             tt = t if fn == 'U' else 0
-            fl = int.from_bytes(rd.body[rd.p + 6:rd.p + 10], 'little') if fn == 'U' else \
-                int.from_bytes(rd.body[rd.p + 6:rd.p + 8], 'little')
-            if tt not in TYPES and fn == 'U':
+            fl = int.from_bytes(rd.body[rd.p + 6:rd.p + 10 if fn == 'U' else rd.p + 8], 'little')
+            if fn == 'U' and tt not in TYPES:
                 FAIL.append(('type?', ch, t, fl, rd.p))
                 return
-            cands = [v for v in union([trace(fn, tt, fl, m, f)[HDR[fn]:] for m, f in CONFIGS])]
+            cands = [v for v in union([trace(fn, tt, fl, m, f, n) for m, f, n in CONFIGS])]
         else:
             FAIL.append(('letter?', ch, t, None, rd.p))
             return
-        hlen = 0 if ch == 0x41 else (11 if ch == 0x50 else (10 if ch == 0x55 else 7))
         if os.environ.get('DBG'):
-            print('DBG p=%d ch=%#x t=%d cands=%d first=%s' % (rd.p, ch, t, len(cands),
-                                                         [compact(c)[:60] for c in cands[:4]]))
+            print('DBG p=%d ch=%s t=%d cands=%d' % (rd.p, LETTERS.get(ch, '%#x' % ch), t, len(cands)))
+            for c in cands[:6]:
+                print('      ' + compact(c)[:200])
         for vi, var in enumerate(cands):
             r = rd.clone()
-            r.p += hlen
             try:
                 vals = run_fields(r, var)
-            except EOF:
-                anyv = True
+            except (EOF, IndexError, struct.error):
                 continue
-            except Exception as e:  # noqa
-                if os.environ.get('DBG'):
-                    import traceback
-                    traceback.print_exc()
-                anyv = True
-                continue
-            anyv = True
-            fl = None
-            if ch in (0x55, 0x49):
-                fl = int.from_bytes(rd.body[rd.p + 6:rd.p + 10 if ch == 0x55 else rd.p + 8], 'little')
-            elif ch == 0x50:
-                fl = int.from_bytes(rd.body[rd.p + 7:rd.p + 9], 'little')
-            yield r, ({0x41: 'A', 0x50: 'P', 0x55: 'U', 0x49: 'I'}[ch], t,
-                      int.from_bytes(rd.body[rd.p + 2:rd.p + 6], 'little'), fl, var, vals, vi)
-        if not anyv:
-            FAIL.append(('novar', ch, t, None, rd.p))
+            if ch in (0x41, 0x50, 0x55):
+                oid = int.from_bytes(rd.body[rd.p + 2:rd.p + 6], 'little') & 0x7fffffff
+            else:
+                oid = int.from_bytes(rd.body[rd.p + 1:rd.p + 5], 'little') & 0x7fffffff
+            yield r, (LETTERS[ch], t, oid, fl, var, vals, vi)
+        FAIL.append(('novar', ch, t, fl, rd.p))
 
     def dfs(rd, out):
         global NODES
@@ -282,6 +295,25 @@ def decode(msg, limit=3):
     return results, None
 
 
+def show(rd_vals, var):
+    out = []
+    for n, v in zip(var, rd_vals):
+        if n[0].startswith('>'):
+            out.append('|' + n[0][1:][:34])
+            continue
+        name, a = n
+        if isinstance(v, (bytes, bytearray)):
+            s = '%s=%r' % (K1.get(name, name), bytes(v[:24]))
+        elif isinstance(v, float):
+            s = '%s=%.6g' % (K1.get(name, name), v)
+        else:
+            s = '%s=%s' % (K1.get(name, name), ('%#x' % v) if K1.get(name) == 'O' else v)
+        if K1.get(name) in ('b', 'w', 'd', 'h', 'i', 'f', 'F', 'LS'):
+            s += '{%s}' % ','.join(fnum(x) for x in a)
+        out.append(s)
+    return ' '.join(out)
+
+
 USED = {}
 for cap in CAPS:
     msg = open(cap, 'rb').read()
@@ -291,21 +323,23 @@ for cap in CAPS:
     del FAIL[:]
     res, err = decode(msg)
     if not res:
-        fails = sorted({(f[0], chr(f[1]) if f[1] else 0, f[2], f[3]) for f in FAIL}, key=repr)
+        fails = sorted({(f[0], chr(f[1]) if 32 <= f[1] < 127 else '%#x' % f[1], f[2], f[3]) for f in FAIL}, key=repr)
         print('%s: NO PARSE (%s) len=%d fails=%s' % (os.path.basename(cap), err, len(msg),
-                                               ['%s %s t=%s fl=%s' % x for x in fails][:6]))
+                                                   ['%s %s t=%s fl=%s' % x for x in fails][:6]))
         continue
     print('%s: OK len=%d parses>=%d nodes=%d' % (os.path.basename(cap), len(msg), len(res), NODES))
     for tag, t, oid, fl, var, vals, vi in res[0]:
         line = '  %s t=%d id=%#x' % (tag, t, oid) + (' flags=%#x' % fl if fl is not None else '')
-        line += ' [%d bytes]' % sum(len(str(v)) for v in vals if isinstance(v, (bytes, bytearray)))
+        line += ' [%d bytes]' % sum(len(v) for v in vals if isinstance(v, (bytes, bytearray)))
         print(line[:100])
         key = (tag, t, fl)
         if key not in USED:
             USED[key] = (var, cap)
         if VERBOSE:
             print('      ' + compact(var)[:600])
-pickle.dump(cache, open(os.environ.get('OBJUPD_CACHE', '/tmp/objupd-cache.pkl'), 'wb'))
+        if FIELDS:
+            print('      ' + show(vals, var)[:900])
+pickle.dump(cache, open(CACHE, 'wb'))
 if os.environ.get('TABLE', '1') == '1':
     print('--- live field table (variants used by exact parses) ---')
     for (tag, t, fl), (var, cap) in sorted(USED.items(), key=lambda x: (x[0][0], x[0][1], x[0][2] or 0)):

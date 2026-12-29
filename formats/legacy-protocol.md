@@ -673,9 +673,12 @@ reads `A P U`.
 
 ### Bodies decoded in Nim
 
-- `A` creature (5): raw `FLOAT x,y,z`, raw `FLOAT ox,oy,oz`, `WORD`.
-  Live: (72, 8, 5), (0, 1, 0), WORD 1; 8 zero bytes then follow before
-  the next command for the own PC (see open items).
+- `A` creature (5): raw `FLOAT x,y,z`, raw `FLOAT ox,oy,oz`, `WORD`,
+  then the visual-transform record (`ObjectVisualTransformData::Write`,
+  clients of build 8193.35+): `INT n`, `n` × `INT key`, `INT n` again,
+  then `INT key` + an entry record per entry. The entry record is not
+  decoded, so `n > 0` stops the parse. Live: (72, 8, 5), (0, 1, 0),
+  WORD 1, `n` = 0 twice.
 - `P` creature, mask bit 0x400 (names, written before the other bits):
   `BOOL locStrings`; 1 → two `CExoLocString` (first, last name), 0 →
   one `CExoString`. Live: mask 0xFFFF, `04 00 00 00 "Dell"`,
@@ -687,6 +690,9 @@ reads `A P U`.
   unsigned 16; 0 → facing as `trunc(degrees*10)` unsigned 12. Then
   `BOOL locked`; 1 → `OBJECTIDServer lockTarget`.
 - `U` flag 0x4 (creature): raw `FLOAT`, `WORD`, `BYTE`, `WORD`.
+- `U` flag 0x8000 (creature): `BOOL, BOOL, BOOL` — two literal true
+  flags, then a module list membership test. Live (`55 05 21 02 00 80
+  00 80 00 00` + 3 bits): 1, 1, 0.
 - `I` flags 0x1: `SHORT, DWORD, INT, BOOL`. Live: 13, 20, 215, 0.
 
 `WriteGameObjUpdate_UpdateObject` writes flag blocks in its own test
@@ -701,13 +707,22 @@ stop with `stopReason`.
 
 `tools/legacy_spike/objupdate/` runs the real writer functions from
 `nwserver-linux` in Unicorn with dummy objects. Every callee is stubbed
-except `CNWMessage::Write*` calls, which are logged with their
-arguments, so bit widths and quantization constants come from the
-binary. `setup.sh` makes the venv (unicorn, capstone, pyelftools).
+and `CNWMessage::Write*` calls are logged with their arguments, so bit
+widths and quantization constants come from the binary. Nested writers
+run in place: a callee executes when it reaches a `CNWMessage::Write*`
+primitive through direct calls, never creates a message of its own, and
+is handed the message pointer (`emu.py` `Image.subwriters`; a name
+prefix is not enough — `ObjectVisualTransformData::Write` is not a
+`CNWSMessage` member). Helpers whose primitive is inlined
+(`WriteOBJECTIDServer`) stay stubbed and logged by name, or their bytes
+would be invisible. Every logged write carries its call site inside the
+entry function. `setup.sh` makes the venv (unicorn, capstone, pyelftools).
 
 - `emu.py <nwserver> <WriterName> type=5 r8=0x3967` — one run.
 - `tables.py <nwserver> U|P|Pb|I|A|D` — per-type / per-flag tables.
 - `dtrace.py` — the instructions one run executes.
+- `order.py <nwserver> P|U <type> [fill] [mode] <mask>...` — each flag
+  bit's block writes, and the emission order for the given masks.
 - `capdec.py <nwserver> <cap_N.bin>...` — decodes captured frames by
   emulating each command's exact (type, flags) and requiring exact
   consumption.
@@ -715,17 +730,51 @@ binary. `setup.sh` makes the venv (unicorn, capstone, pyelftools).
 The harness gives dummy objects their class vtable (the writers compare
 vtable slots), relocates GOT and vtables for its load base, and can
 randomize object memory and per-function return values (`ret=rnd`).
+`fill=self` makes every qword hold its own address minus 16, so std::map
+members read as empty and rb-tree loops end; zero fill loops on them to
+the instruction limit, and the self fill breaks virtual calls on
+secondary objects. Use both as variants.
 
 ### Open items (block decoding whole captured frames)
 
-- Nested writer helpers (`WriteGuiEffectIconsUpdate`,
-  `Add{Item,Door,Placeable}AppearanceToMessage`, ...) are stubbed, so
-  their fields are missing from traces: let `CNWSMessage::Write*` /
-  `Add*` helpers execute for real.
-- Some wire bytes come from no logged `Write*` call: 8 zero bytes after
-  the own PC's `A` creature record, 1 zero byte after `U` creature flags
-  0x8000 (frame `55 05 21 02 00 80 00 80 00 00 00` + 3 BOOL bits).
-  Unresolved; suspect inlined writer code or a caller-side write.
+Solved 2026-12-29 (#26): nested writers run in the harness, and both
+unexplained byte runs are decoded — the 8 bytes after the own PC's `A`
+are the visual-transform record, and the `U` 0x8000 frame is header +
+3 `BOOL` bits (the trailing byte is the bit buffer, not a body byte).
+`capdec.py` decodes `cap_6`/`cap_7` exactly and the `A` record of
+`cap_0`.
+
+Still open:
+
+- Flag blocks go out in **emission order**, which is not call-site
+  address order (for `P` the address order is close to the reverse).
+  `order.py` labels every write site with the bit whose single-bit run
+  wrote there, then reads a multi-bit run off. Creature type 5:
+  - `P` mask 0xFFFF: 0x400, 0x1, 0x2, 0x4, 0x80, 0x800, 0x1000, 0x8,
+    0x10, 0x20, 0x40, 0x100, 0x2000, 0x4000, 0x200 (0x8000 wrote
+    nothing in any sampled state). Blocks seen: 0x400 names (`BOOL`,
+    `CExoLocString` ×2 — or `BOOL`, `CExoString`), 0x1 `WORD`,
+    0x2/0x4/0x8/0x10/0x20/0x40/0x4000 `BYTE`, 0x80 `WORD`, 0x800 and
+    0x1000 `DWORD`, 0x100 `BYTE count` + count × (`BYTE`, `WORD`),
+    0x2000 `WORD`, `INT`, 0x200 inventory slots (nested
+    `WriteGameObjUpdate_WriteInventorySlot*` writers). `cap_0` fits this
+    layout through the 0x100 count byte (19).
+  - `U` 0x3967: 0x1, 0x2, 0x20, {0x4 and 0x40 share code}, 0x100, 0x800,
+    0x1000, 0x2000. `U` 0x1e0f0000: 0x80000, 0x40000, 0x10000, 0x20000.
+  - Under dummy state `U` traces start with a nested `P` command; live
+    frames with flags 0x7 and 0x8000 have none (the gate is a stubbed
+    call, not identified).
+- The `P` body for mask 0xFFFF (`cap_0`) and the multi-flag `U`/`I`
+  bodies (`cap_0` `U` 0x3967, `cap_2` `U` 0x4400, `cap_3`/`cap_5` `I`
+  0x2A00/0x2000) do not decode: whole-command sampling cannot hit the
+  live path through that many branches. Next: a per-bit block decoder in
+  `capdec.py` — single-bit runs give each bit's variants and `order.py`
+  the order; the decode walks the set bits in order trying that bit's
+  variants (backtracking, exact consumption of the whole message), and a
+  nested appearance writer inside `U` is parsed as a recursive `P`.
+- The visual-transform entry record
+  (`CAurObjectVisualTransformData::Write`, unsymboled, `0x61f930`) is
+  not decoded.
 - `I` takes a `CNWSPlayerLastUpdateObject*`; null and non-null pick
   different bodies (the live `I` flags 0x1 frame matches the null path).
 - Captures `Saved/legacy-wp5/cap_0..7.bin` (git-ignored) come from

@@ -17,6 +17,8 @@ const
   capSelfUpdate = "5005013a0000005505ffffffff07000000e81c20030013a80000803f" &
                   "000000000049ffffffff0020010000008c0700800000000044058c" &
                   "070080830d"
+  capFlag8000 = ["5005011100000055052102008000800000db",
+                 "5005011100000055051d02008000800000db"]
 
 suite "GameObjUpdate command stream":
   test "live frame: player update flags 0x1 decodes to the exact end":
@@ -55,6 +57,20 @@ suite "GameObjUpdate command stream":
     check p.kind == ockPlayerUpdate and not p.decoded
     check p.flags == 0x2000'u32
 
+  test "live frames: creature update flag 0x8000 is three bools":
+    for hex in capFlag8000:
+      let u = parseGameObjUpdate(fromHex(hex))
+      check u.complete
+      check u.stopReason == ""
+      check u.commands.len == 1
+      let c = u.commands[0]
+      check c.kind == ockUpdate and c.decoded
+      check c.objType == 5'u8 and c.flags == 0x8000'u32
+      check c.fields.len == 3
+      check c.fields[0].uval == 1'u64
+      check c.fields[1].uval == 1'u64
+      check c.fields[2].uval == 0'u64
+
   test "built create, appearance, update, player update, destroy stream":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
     w.writeByte(byte('A'))
@@ -63,6 +79,8 @@ suite "GameObjUpdate command stream":
     for f in [72.0'f32, 8.0'f32, 5.0'f32, 0.0'f32, 1.0'f32, 0.0'f32]:
       w.writeFloat(f)
     w.writeWord(1'u16)
+    w.writeInt(0'i32)
+    w.writeInt(0'i32)
     w.writeByte(byte('P'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(0x7FFFFFFF'u32)
@@ -103,6 +121,8 @@ suite "GameObjUpdate command stream":
     check a.kind == ockCreate and a.decoded
     check a.fields[0].fval == 72.0'f32 and a.fields[5].fval == 0.0'f32
     check a.fields[6].kind == ofkUInt and a.fields[6].uval == 1'u64
+    check a.fields[7].name == "xform.count" and a.fields[7].ival == 0
+    check a.fields[8].name == "xform.countAgain" and a.fields[8].ival == 0
     let p = u.commands[1]
     check p.kind == ockAppearance and p.flags == 0x400'u32
     check p.fields.len == 3
@@ -151,12 +171,34 @@ suite "GameObjUpdate command stream":
     check c.fields[4].kind == ofkBool and c.fields[4].uval == 1'u64
     check c.fields[5].kind == ofkUInt and c.fields[5].uval == 0x21D'u64
 
+  test "visual transform entries are read up to the undecoded entry record":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('A'))
+    w.writeByte(5'u8)
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    for f in [72.0'f32, 8.0'f32, 5.0'f32, 0.0'f32, 1.0'f32, 0.0'f32]:
+      w.writeFloat(f)
+    w.writeWord(1'u16)
+    w.writeInt(2'i32)
+    w.writeInt(0x11'i32)
+    w.writeInt(0x22'i32)
+    w.writeInt(2'i32)
+    let u = parseGameObjUpdate(w.finish())
+    check not u.complete
+    check u.commands.len == 1
+    let a = u.commands[0]
+    check a.kind == ockCreate and not a.decoded
+    check a.fields.len == 11
+    check a.fields[8].ival == 0x11 and a.fields[9].ival == 0x22
+    check a.fields[10].ival == 2
+    check u.stopReason.contains("visual transform entries (2) not decoded")
+
   test "undecoded layouts stop the stream with a reason":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
     w.writeByte(byte('U'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(0x80000221'u32)
-    w.writeDword(0x8000'u32)
+    w.writeDword(0x800'u32)
     w.writeByte(byte('D'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(1'u32)
@@ -165,7 +207,7 @@ suite "GameObjUpdate command stream":
     check u.commands.len == 1
     check u.commands[0].kind == ockUpdate and not u.commands[0].decoded
     check u.commands[0].fields.len == 0
-    check u.stopReason.contains("0x00008000")
+    check u.stopReason.contains("0x00000800")
 
   test "rejects other messages and truncated commands":
     expect LegacyProtocolError:

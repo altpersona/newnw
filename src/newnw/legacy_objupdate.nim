@@ -32,7 +32,10 @@ const
   UpdPosition* = 0x00000001'u32
   UpdOrientation* = 0x00000002'u32
   UpdCreatureAnimation* = 0x00000004'u32
+  UpdCreatureFlag8000* = 0x00008000'u32
   AppNames* = 0x0400'u32
+
+  MaxVisualTransformEntries* = 4096
   PupdShortDwordIntBool* = 0x0001'u32
 
 type
@@ -98,6 +101,19 @@ proc readRange(r: var CNWReader; c: var ObjCommand; name: string;
   let q = float32(int64(r.readUnsigned(width)))
   c.put(name, lo + q * (hi - lo) / float32((1'i64 shl width) - 1))
 
+proc readVisualTransform(r: var CNWReader; c: var ObjCommand) =
+  ## `ObjectVisualTransformData::Write` (clients of build 8193.35+): the map
+  ## size, its keys, the size again, then key + entry per element.
+  let count = r.readInt()
+  if count < 0 or count > MaxVisualTransformEntries:
+    gap("visual transform entry count " & $count & " out of range")
+  c.put("xform.count", count)
+  for i in 0 ..< count:
+    c.put("xform.key", r.readInt())
+  c.put("xform.countAgain", r.readInt())
+  if count > 0:
+    gap("visual transform entries (" & $count & ") not decoded")
+
 proc parseCommand(r: var CNWReader; c: var ObjCommand) =
   case c.letter
   of LCreate:
@@ -109,6 +125,7 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand) =
     for n in ["pos.x", "pos.y", "pos.z", "orient.x", "orient.y", "orient.z"]:
       c.put(n, r.readFloat())
     c.put("tailWord", uint64(r.readWord()))
+    readVisualTransform(r, c)
   of LAppearance:
     c.kind = ockAppearance
     c.objType = r.readByte()
@@ -134,7 +151,7 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand) =
     c.id = r.readDword() and not ObjectIdListTypeFlag
     c.flags = r.readDword()
     let supported = if c.objType == GouTypeCreature:
-        UpdPosition or UpdOrientation or UpdCreatureAnimation
+        UpdPosition or UpdOrientation or UpdCreatureAnimation or UpdCreatureFlag8000
       else:
         UpdPosition or UpdOrientation
     if (c.flags and not supported) != 0:
@@ -162,6 +179,11 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand) =
       c.put("anim.wordA", uint64(r.readWord()))
       c.put("anim.byte", uint64(r.readByte()))
       c.put("anim.wordB", uint64(r.readWord()))
+    if (c.flags and UpdCreatureFlag8000) != 0:
+      # Two literal true flags, then a module list membership test; the
+      # stock writer tests this flag after the animation block.
+      for n in ["flag8000.a", "flag8000.b", "flag8000.c"]:
+        c.put(n, r.readBool())
   of LDestroy:
     c.kind = ockDestroy
     c.objType = r.readByte()

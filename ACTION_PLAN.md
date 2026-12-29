@@ -556,6 +556,34 @@ Session log:
   `parseGameObjUpdate`; after that 72 h soak watch/gate (attempt #4 due
   2027-01-01 ~05:31 EST), full-EE data refresh.
 
+- 2026-12-29 S31 (zai, segment #26) — M3.5 WP5, both harness blockers
+  from #25 removed; no WP closed. `emu.py` now runs nested writers in
+  place: a callee executes when it reaches a `CNWMessage::Write*`
+  primitive by direct calls, never creates a message, and is handed the
+  message pointer (static call graph from objdump; a name prefix was
+  not enough — `ObjectVisualTransformData::Write` is not a
+  `CNWSMessage` member). Helpers with an inlined primitive stay stubbed
+  and logged. `fill=self` makes std::map members read as empty so
+  rb-tree loops end. Found: the 8 bytes after the own PC's `A` are the
+  visual-transform record (`INT n`, keys, `INT n`, entry per key); the
+  `U` creature 0x8000 frame is header + 3 `BOOL` bits (1, 1, 0), the
+  trailing byte being the bit buffer. Landed in `parseGameObjUpdate`
+  (0.31.3): both layouts; +2 tests → 281/281; `capdec.py` decodes
+  `cap_6`/`cap_7` exactly and the `A` record of `cap_0`. Correction to
+  #25's method: flag blocks go out in emission order and that is not
+  call-site address order (for `P` it is close to the reverse). New
+  `order.py` takes the order from multi-bit runs: `P` creature mask
+  0xFFFF = 0x400, 0x1, 0x2, 0x4, 0x80, 0x800, 0x1000, 0x8, 0x10, 0x20,
+  0x40, 0x100, 0x2000, 0x4000, 0x200 (fits the capture); `U` 0x3967 =
+  0x1, 0x2, 0x20, {0x4, 0x40}, 0x100, 0x800, 0x1000, 0x2000. Not done
+  (wrapper credit cap): `cap_0`/`2`/`3`/`4`/`5` still stop at the first
+  big `P`/`U` body; they need the per-bit block decoder designed in
+  `formats/legacy-protocol.md` WP5. Soak attempt #4 clean: 44,973 cycles
+  at 11:35 EST, 0 errors, past attempt #3's cycle count. Progress stays
+  33/39 WPs (~85%). Next: M3.5 WP5 block decoder → widen
+  `parseGameObjUpdate` to the captured `P`/`U`/`I` bodies; then 72 h
+  soak watch/gate (due 2027-01-01 ~05:31 EST), full-EE data refresh.
+
 ## 2. Proposed source layout
 
 ```
