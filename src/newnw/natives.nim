@@ -162,6 +162,8 @@ type
     damageImmunity*: Table[int32, int32]    # DAMAGE_TYPE_* -> percent (0..100)
     damageTaken*: Table[int32, int32]       # damage received by type
     totalDamageTaken*: int32
+    lastDamageTaken*: Table[int32, int32]   # last damage event by type
+    lastDamageTotal*: int32                 # last damage event total
     damageReduction*: int32
     damageReductionPower*: int32
     # Derived effect aggregates (M2.4), rebuilt by effects.recomputeEffects.

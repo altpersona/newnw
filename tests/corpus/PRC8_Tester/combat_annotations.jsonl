@@ -1,0 +1,31 @@
+# Annotated tolerances for the M2.9 oracle combat dual-run (combat_probe).
+# newnw and the nwnxee oracle draw independent PRNG streams, so counts and
+# damage distributions differ by sampling noise only. The oracle kills a
+# 12-HP target: its OnDamaged callback does not fire on the killing blow, so
+# oracle damage samples lack that one hit (hits gains it via the death event).
+{"metric":"attacks","abs":4,"reason":"kill-pair initiative order can shift its last attack by 1-2 (endurance pairs are exact)"}
+{"metric":"hits","abs":25,"reason":"binomial ~95% hit-rate sampling noise over ~290 independent attacks"}
+{"metric":"misses","abs":25,"reason":"binomial ~5% miss-rate sampling noise over ~290 independent attacks"}
+{"metric":"crits","abs":15,"reason":"~10% crit-rate sampling noise; killing blow crit status is not logged by the oracle"}
+{"metric":"damageTotal","rel":0.15,"reason":"damage-sum sampling noise over ~280 hits plus the unlogged killing blow"}
+{"metric":"damage.count","abs":25,"reason":"hits minus the oracle-unlogged killing blow; sampling noise over ~290 attacks"}
+{"metric":"damage.mean","abs":1.0,"reason":"per-hit damage mean sampling noise over ~280 hits"}
+{"metric":"damage.stdDev","abs":0.8,"reason":"per-hit damage spread sampling noise over ~280 hits"}
+{"metric":"damage.min","abs":2,"reason":"distribution tail jitter (6..11 normal / 12..22 crit)"}
+{"metric":"damage.max","abs":2,"reason":"crit tail jitter (12..22 range)"}
+{"metric":"damage.p10","abs":3,"reason":"nearest-rank quantile jitter over ~280 samples"}
+{"metric":"damage.p25","abs":3,"reason":"nearest-rank quantile jitter over ~280 samples"}
+{"metric":"damage.p50","abs":3,"reason":"nearest-rank quantile jitter over ~280 samples"}
+{"metric":"damage.p75","abs":3,"reason":"nearest-rank quantile jitter over ~280 samples"}
+{"metric":"damage.p90","abs":3,"reason":"nearest-rank quantile jitter over ~280 samples"}
+{"metric":"damage.bin.*","abs":0.10,"reason":"per-bucket share noise over ~280 hits (max bucket ~18%)"}
+{"metric":"roundDamage.mean","rel":0.20,"reason":"per-round damage sum noise; 18 rounds of ~16 hit rolls each"}
+{"metric":"roundDamage.stdDev","abs":15,"reason":"per-round damage spread noise; only 18 rounds"}
+{"metric":"roundDamage.min","abs":35,"reason":"per-round total tail jitter (independent rolls; one round's killing blow unlogged)"}
+{"metric":"roundDamage.max","abs":35,"reason":"per-round total tail jitter (independent rolls; one round's killing blow unlogged)"}
+{"metric":"roundDamage.p10","abs":35,"reason":"per-round total quantile jitter; only 18 samples"}
+{"metric":"roundDamage.p25","abs":35,"reason":"per-round total quantile jitter; only 18 samples"}
+{"metric":"roundDamage.p50","abs":35,"reason":"per-round total quantile jitter; only 18 samples"}
+{"metric":"roundDamage.p75","abs":35,"reason":"per-round total quantile jitter; only 18 samples"}
+{"metric":"roundDamage.p90","abs":35,"reason":"per-round total quantile jitter; only 18 samples"}
+{"metric":"roundDamage.bin.*","abs":0.28,"reason":"per-round total histogram shares move in 1/18 steps; only 18 samples"}

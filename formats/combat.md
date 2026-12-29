@@ -78,8 +78,11 @@ order:
    weapon's `enhancement` (power) `>=` the DR power.
 
 Applied damage subtracts HP, accumulates `damageTaken[type]` and
-`totalDamageTaken` (`GetDamageDealtByType`, `GetTotalDamageDealt` report
-damage received by the caller), and marks the creature dead at 0 HP.
+`totalDamageTaken` lifetime counters, records the triggering event in
+`lastDamageTaken`/`lastDamageTotal` (`GetDamageDealtByType` and
+`GetTotalDamageDealt` report that last damage event's applied damage, per
+type / total, matching the oracle's OnDamaged semantics), and marks the
+creature dead at 0 HP.
 Characters use their `Character.currentHp/maxHp`; sheet-less creatures use
 `CombatState.hp/maxHp` (a first hit on an unconfigured sheet-less creature
 gives it a 1 HP pool). Dead creatures take no further damage and `heal`

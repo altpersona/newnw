@@ -369,22 +369,28 @@ suite "combat core (synthetic data)":
       st.damageReductionPower = 2)
     var res = ctx.applyDamage(mob, 10, DamageTypeFire, 0)
     check res.applied == 5 and res.hpAfter == 15 and not res.immune
+    # Damage natives report the triggering damage event (oracle OnDamaged
+    # semantics), not lifetime totals.
+    check callAs(w, mob, 344, vmInt(DamageTypeFire)).intVal == 5
+    check callAs(w, mob, 345).intVal == 5
     res = ctx.applyDamage(mob, 10, DamageTypeSlashing, 0)  # 10-3-2
     check res.applied == 5 and res.hpAfter == 10 and res.resisted == 5
+    check callAs(w, mob, 344, vmInt(DamageTypeSlashing)).intVal == 5
+    check callAs(w, mob, 344, vmInt(DamageTypeFire)).intVal == 0
+    check callAs(w, mob, 345).intVal == 5
     res = ctx.applyDamage(mob, 4, DamageTypeSlashing, 2)   # DR bypassed
     check res.applied == 1 and res.hpAfter == 9
     check ctx.stateOf(mob).damageTaken[DamageTypeFire] == 5
     check ctx.stateOf(mob).damageTaken[DamageTypeSlashing] == 6
     check ctx.stateOf(mob).totalDamageTaken == 11
+    check callAs(w, mob, 344, vmInt(DamageTypeSlashing)).intVal == 1
+    check callAs(w, mob, 345).intVal == 1
 
     ctx.setState(mob, proc (st: var CombatState) =
       st.damageImmunity[DamageTypeCold] = 100)
     res = ctx.applyDamage(mob, 10, DamageTypeCold, 0)
     check res.immune and res.applied == 0 and res.hpAfter == 9
-
-    # Damage natives report damage dealt to the caller (OBJECT_SELF).
-    check callAs(w, mob, 344, vmInt(DamageTypeFire)).intVal == 5
-    check callAs(w, mob, 345).intVal == 11
+    check callAs(w, mob, 345).intVal == 0
 
     # Heal caps at max; dead stays dead.
     check ctx.heal(mob, 5) == 14

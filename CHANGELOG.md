@@ -1,5 +1,39 @@
 # CHANGELOG — newnw
 
+## 0.24.0 — 2026-12-28
+- Oracle combat dual-run (M2.9 capture): `tests/fixtures/combat_probe/` holds
+  the shared combat fixture (compiled NCS `nw_cp_main/attacked/damaged/death`,
+  `nw_cp_duelist`/`nw_cp_target` UTC templates, `nw_cp_sword` UTI, `nw_cp.git`:
+  8 duelist pairs with Fighter 5 / STR 20 / short sword, 5000 HP, plus a
+  12-HP kill pair). `tools/oracle/combat_probe.sh` builds a minimal module
+  from the PRC8_Tester seed (`combat_probe_build.py`), runs the pinned nwnxee
+  image, normalizes and filters `NWNCOMBAT` events (`filter_events.py`) to
+  `tests/corpus/PRC8_Tester/oracle_combat_probe.jsonl` (baseline: 18 rounds,
+  291 attacks, 281 hits, 1 kill, 150 XP, 280 damage samples, 27 identifiable
+  crits). `tests/stats_tests.nim` rebuilds the oracle `CombatStats` from the
+  events, runs the same scripts/templates/GIT in a newnw world, and compares
+  summaries with `combat_annotations.jsonl` tolerances (rounds/kills/XP
+  exact; hit/crit counts and damage/round-damage distributions annotated for
+  independent-PRNG sampling noise and the killing blow missing from oracle
+  OnDamaged). The fixture script's `GetTotalDamageDealt` log is cross-checked
+  against newnw `CombatStats` samples; strict comparison without annotations
+  is verified to fail.
+- Creature sheet/equipment loading from GIT/.utc: `applyCreatureSheet`
+  (`space.nim`, shared with `spawnCreatureTemplateAt`) reads abilities,
+  alignment, feats, class levels, race size (`Rules.sizeCategoryForRace`
+  from `appearance.2da`), `HitPoints`/`CurrentHitPoints` (fallback
+  `HP`/`CurrentHP`) and `Equip_ItemList` (`.uti` via `createItemFromUti`,
+  equipped into the struct-id bit slot, feeding combat/AC aggregates).
+  Creature GIT positions now read `XPosition/YPosition/ZPosition` +
+  orientation vector (with `X/Y/Z`/`Bearing` fallback); `loadAreaObjects`
+  takes `rules`.
+- Fixed `GetDamageDealtByType` / `GetTotalDamageDealt` (combat natives
+  344/345) to report the triggering damage event's applied damage (oracle
+  OnDamaged semantics) via transient `CombatState.lastDamageTaken` /
+  `lastDamageTotal`, instead of lifetime totals. Docs:
+  `formats/oracle-log.md` (combat dual-run section), `formats/space.md`,
+  `formats/combat.md`.
+
 ## 0.23.0 — 2026-12-28
 - M3.3 soak harness + metrics/logs baseline:
   `src/newnw/metrics.nim` defines `ServerMetrics` counters and JSONL

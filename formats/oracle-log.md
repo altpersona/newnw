@@ -194,3 +194,53 @@ integer counters and totals.
   those annotations. Full engine round-count/XP dual-run against the oracle
   awaits a combat-capable oracle fixture module; the comparison harness and
   `CombatStats` schema are the contract for it.
+
+### Oracle combat dual-run (combat_probe)
+
+- Fixture: `tests/fixtures/combat_probe/` holds shared compiled scripts
+  (`nw_cp_main/attacked/damaged/death.nss/.ncs`), creature templates
+  `nw_cp_duelist.utc` / `nw_cp_target.utc`, weapon `nw_cp_sword.uti`, and
+  GIT `nw_cp.git`. Sheet: Fighter 5 (BAB 5), STR 20 (+5), DEX/CON/INT/WIS/CHA
+  10, Human, short sword (1d6+5, 19-20/x2); AC 10, attack bonus +10. A normal
+  hit deals 6..11 and a confirmed crit 12..22, so crits are identifiable
+  from damage alone. `nw_cp.git` places 8 duelist pairs (`nwcp_aN`/`nwcp_dN`,
+  5000 HP each) plus a kill pair (`nwcp_ka` vs 12-HP `nwcp_kd`).
+- Module build: `tools/oracle/combat_probe.sh` extracts `PRC8_Tester.mod`
+  to a temp dir, `combat_probe_build.py` writes the fixture binaries and a
+  minimal module (module.ifo with only `Mod_OnModLoad=nw_cp_main`, empty hak
+  list/heartbeats; `limbo001` area files from the seed; our GIT/templates/
+  scripts), runs `run_smoke.sh` for `ORACLE_SECS` (default 100), normalizes,
+  filters `NWNCOMBAT` events and writes
+  `tests/corpus/PRC8_Tester/oracle_combat_probe.jsonl`.
+- Scripts: `nw_cp_main` seeds `nwcp_hp` locals and pairs every creature
+  with `AssignCommand(a, ActionAttack(d))` both ways; `nw_cp_attacked` logs
+  `NWNCOMBAT attack <attacker> <self>` per attack attempt; `nw_cp_damaged`
+  logs `NWNCOMBAT hit <attacker> <self> <hpDelta> <GetTotalDamageDealt>`;
+  `nw_cp_death` gives the killer 150 XP and logs before/after XP.
+- Oracle behaviours observed (2026-12-28): `GetTotalDamageDealt` equals the
+  per-hit HP delta (the triggering damage event, not a lifetime total);
+  OnDamaged does **not** fire for the killing blow, so a death contributes
+  one hit (`hits += deaths`) and an XP award of 150 but no damage sample.
+- Oracle summary reconstruction (`oracleCombatStats` in
+  `tests/stats_tests.nim`): endurance-round count `R` is the minimum attack
+  count over the `nwcp_aN`/`nwcp_dN` creatures (a timeout-cut partial round
+  is dropped per attacker); `rounds = R`; `hits = recordedHits + deaths`;
+  `misses = attacks - hits`; `damageSamples` = logged hit deltas;
+  `crits` = recorded hits with damage >= 12; `roundDamage[r]` sums hits by
+  the attacker's attack ordinal `r` (all creatures start in round 1).
+  Captured baseline: 18 rounds, 291 attacks, 281 hits (incl. kill), 1 kill,
+  XP 150, 280 damage samples, 27 identifiable crits, `roundDamage` mean
+  146.8.
+- Newnw side: `runCombatProbeWorld` loads the same GIT/templates/UTI and
+  the same compiled NCS from the fixture dir with base-game rules
+  (`applyCreatureSheet` in `space.nim`), runs `nw_cp_main` on module load,
+  `advance(0)` to flush the queued `AssignCommand/ActionAttack` actions, then
+  advances `R` rounds. `CombatStats` is compared to the oracle summary with
+  `tests/corpus/PRC8_Tester/combat_annotations.jsonl` (sampling tolerances;
+  the killing blow's damage is absent from the oracle samples and its crit
+  status is unknown). The fixture log is also cross-checked:
+  `GetTotalDamageDealt` in newnw equals the applied damage samples in order.
+- Fix found by the dual-run: newnw's `GetTotalDamageDealt` /
+  `GetDamageDealtByType` returned lifetime totals; they now report the last
+  damage event (`CombatState.lastDamageTotal` / `lastDamageTaken`) to match
+  the oracle.

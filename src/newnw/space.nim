@@ -7,7 +7,7 @@
 import std/[algorithm, math, options, streams, strutils, tables]
 
 import neverwinter/gff
-import newnw/natives
+import newnw/[natives, rules, items]
 
 type
   Vec3* = array[3, float32]
@@ -632,6 +632,69 @@ proc lkLoc(l: Lookup, label: string): string =
   if a.len > 0: return a
   locOf(l.tmpl, label)
 
+proc lkList(l: Lookup, label: string): GffList =
+  if not l.inst.isNil and l.inst.hasField(label, GffList):
+    return l.inst[label, GffList]
+  if not l.tmpl.isNil and l.tmpl.hasField(label, GffList):
+    return l.tmpl[label, GffList]
+  @[]
+
+proc equipSlotFromStructId(id: int32): int =
+  ## `Equip_ItemList` entries carry an inventory slot bitmask as struct id.
+  if id <= 0: return -1
+  var n = id
+  var slot = 0
+  while n > 1:
+    if (n and 1) != 0: return -1
+    n = n shr 1
+    inc slot
+  slot
+
+proc applyCreatureSheet*(ctx: EngineCtx, rules: Rules, id: uint32,
+                         inst, tmpl: GffStruct,
+                         getResource: proc (resref, ext: string): Option[
+                           string]) =
+  ## Populates a creature's `Character` sheet and equipped items from its
+  ## `.utc` template and/or GIT instance (instance fields win): abilities,
+  ## size from the race's appearance row, feats, class levels, HP and
+  ## `Equip_ItemList` items (`.uti` templates equipped into their slots).
+  let lk = Lookup(inst: inst, tmpl: tmpl)
+  var hp = lkInt(lk, "HitPoints", 0)
+  if hp <= 0: hp = lkInt(lk, "HP", 1)
+  hp = max(1'i32, hp)
+  var curHp = lkInt(lk, "CurrentHitPoints", -1)
+  if curHp < 0: curHp = lkInt(lk, "CurrentHP", hp)
+  var ch = Character(race: lkInt(lk, "Race", 0),
+                     gender: lkInt(lk, "Gender", 0),
+                     alignment: [lkInt(lk, "GoodEvil", 50),
+                                 lkInt(lk, "LawfulChaotic", 50)],
+                     baseSkills: initTable[int32, int32](),
+                     effectSkills: initTable[int32, int32](),
+                     itemSkills: initTable[int32, int32](),
+                     maxHp: hp, currentHp: clamp(curHp, 0, hp))
+  const abilityFields = ["Str", "Dex", "Con", "Int", "Wis", "Cha"]
+  for i, field in abilityFields:
+    ch.baseAbilities[i] = lkInt(lk, field, 10)
+  let sz = rules.sizeCategoryForRace(ch.race)
+  ch.sizeCategory = if sz > 0: sz else: SizeMedium
+  for fs in lkList(lk, "FeatList"):
+    ch.feats.add intOf(fs, "Feat").v
+  for cs in lkList(lk, "ClassList"):
+    ch.classes.add ClassLevel(classId: intOf(cs, "Class").v,
+                              level: max(1'i32, intOf(cs, "ClassLevel").v))
+  ctx.chars[id] = ch
+  for es in lkList(lk, "Equip_ItemList"):
+    let slot = equipSlotFromStructId(es.id)
+    if slot < 0 or slot >= NumInventorySlots: continue
+    let res = strOf(es, "EquippedRes")
+    if not res.ok or res.v.len == 0: continue
+    let data = getResource(res.v.toLowerAscii, "uti")
+    if data.isNone: continue
+    let itemId = createItemFromUti(ctx, data.get())
+    if itemId == 0: continue
+    if addItemToInventory(ctx, itemId, id):
+      discard equipItem(ctx, itemId, slot, rules)
+
 proc loadTemplate(getResource: proc (resref, ext: string): Option[string],
                   resref, ext: string): GffStruct =
   if resref.len == 0: return nil
@@ -649,7 +712,8 @@ proc headingFrom(xo, yo: float32): float32 =
   else: arctan2(yo, xo)
 
 proc loadAreaObjects*(ctx: EngineCtx, areaId: uint32, gitData: string,
-                      getResource: proc (resref, ext: string): Option[string]) =
+                      getResource: proc (resref, ext: string): Option[string],
+                      rules: Rules = nil) =
   ## Loads an area's `.git` dynamic objects into the world: triggers, doors,
   ## placeables, waypoints and creatures. GIT instance fields override the
   ## corresponding `.utt`/`.utd`/`.utp`/`.utc` template fields. Static `.gic`
@@ -782,10 +846,15 @@ proc loadAreaObjects*(ctx: EngineCtx, areaId: uint32, gitData: string,
       if name.len == 0: name = lk.lkLoc("FirstName")
       let id = ctx.addObject(okCreature, tag, name, resref, areaId = areaId)
       var o = ctx.objects[id]
-      o.posX = lkFloat(lk, "X")
-      o.posY = lkFloat(lk, "Y")
-      o.posZ = lkFloat(lk, "Z")
-      o.facing = lkFloat(lk, "Bearing")
+      o.posX = lkFloat(lk, "XPosition", lkFloat(lk, "X"))
+      o.posY = lkFloat(lk, "YPosition", lkFloat(lk, "Y"))
+      o.posZ = lkFloat(lk, "ZPosition", lkFloat(lk, "Z"))
+      let bearing = floatOf(lk.inst, "Bearing")
+      if bearing.ok:
+        o.facing = bearing.v
+      else:
+        o.facing = headingFrom(lkFloat(lk, "XOrientation"),
+                               lkFloat(lk, "YOrientation"))
       o.onHeartbeat = lkStr(lk, "ScriptHeartbeat")
       o.onAttacked = lkStr(lk, "ScriptAttacked")
       o.onDamaged = lkStr(lk, "ScriptDamaged")
@@ -794,18 +863,7 @@ proc loadAreaObjects*(ctx: EngineCtx, areaId: uint32, gitData: string,
       o.onSpawn = lkStr(lk, "ScriptSpawn")
       o.onUserDefined = lkStr(lk, "ScriptUserDefine")
       ctx.objects[id] = o
-      let hp = lkInt(lk, "HP", 1).int32
-      let curHp = lkInt(lk, "CurrentHP", hp).int32
-      var ch = Character(race: lkInt(lk, "Race"),
-                         baseSkills: initTable[int32, int32](),
-                         effectSkills: initTable[int32, int32](),
-                         itemSkills: initTable[int32, int32](),
-                         maxHp: max(1'i32, hp), currentHp: max(1'i32, curHp))
-      if tmpl != nil and tmpl.hasField("ClassList", GffList):
-        for cs in tmpl["ClassList", GffList]:
-          ch.classes.add ClassLevel(classId: intOf(cs, "Class").v,
-                                    level: max(1'i32, intOf(cs, "ClassLevel").v))
-      ctx.chars[id] = ch
+      applyCreatureSheet(ctx, rules, id, s, tmpl, getResource)
 
 proc resolveTransitions*(ctx: EngineCtx) =
   ## Resolves each object's LinkedTo tag against the loaded world: flag 1

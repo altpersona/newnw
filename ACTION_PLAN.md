@@ -352,6 +352,39 @@ Session log:
   (5); 217/217 tests. **M3.3 done (3/3 M3); progress 28/39 WPs (~72%).**
   M3 gate remaining: 72 h wall-clock soak launch + 2-client LAN co-op run
   (harness ready, tracked in TODO). Deferred unchanged from M3.2.
+- 2026-12-28 S2r (ocgo, segment #15) — Oracle combat dual-run capture
+  (M2.9 follow-through) + GIT/template sheet loading: `tests/fixtures/
+  combat_probe/` shared fixture (compiled NCS `nw_cp_main/attacked/damaged/
+  death`, `nw_cp_duelist`/`nw_cp_target` UTC, `nw_cp_sword` UTI, `nw_cp.git`:
+  8 duelist pairs Fighter 5 / STR 20 / short sword / 5000 HP + 12-HP kill
+  pair; normal 6..11 vs crit 12..22 disjoint so crits are observable).
+  `tools/oracle/combat_probe.sh` + `combat_probe_build.py` +
+  `filter_events.py` build a minimal module from the PRC8_Tester seed,
+  run pinned nwnxee, and write `tests/corpus/PRC8_Tester/oracle_combat_probe
+  .jsonl` (baseline 18 rounds, 291 attacks, 281 hits incl. kill, 1 kill,
+  XP 150, 280 damage samples, 27 identifiable crits; oracle OnDamaged does
+  not fire on the killing blow; `GetTotalDamageDealt` == per-hit HP delta).
+  `tests/stats_tests.nim` rebuilds oracle `CombatStats` from events
+  (partial timeout round dropped; `roundDamage` by attacker attack ordinal)
+  and runs the same fixture on newnw (base-game rules, `advance(0)` flushes
+  queued actions then `R` rounds), comparing summaries with
+  `combat_annotations.jsonl` (rounds/kills/XP exact; hits/misses/crits,
+  damage and round-damage distributions annotated for independent-PRNG
+  sampling noise + unlogged killing blow); script-log cross-check of
+  `GetTotalDamageDealt`; strict comparison verified to fail. Newnw changes:
+  `space.nim` `applyCreatureSheet` (abilities, alignment, feats, class
+  levels, race appearance size via `Rules.sizeCategoryForRace`, HP fields,
+  `Equip_ItemList` `.uti` equipped into struct-id bit slots; shared with
+  `spawnCreatureTemplateAt`), creature GIT positions `XPosition/YPosition/
+  ZPosition` + orientation vector, `loadAreaObjects` takes rules;
+  `CombatState.lastDamageTaken/lastDamageTotal` make natives 344/345 report
+  the triggering damage event (per oracle semantics) instead of lifetime
+  totals. Docs `formats/oracle-log.md`, `formats/space.md`,
+  `formats/combat.md`; 219/219 tests. **Oracle combat dual-run done;
+  progress 28/39 WPs (~72%, M3 gate 72h soak + LAN co-op still pending).**
+  Next: M3 gate runs (72 h soak + 2-client LAN co-op) or P0.6 legacy
+  protocol spike / full-EE data refresh in parallel.
+
 
 ## 2. Proposed source layout
 

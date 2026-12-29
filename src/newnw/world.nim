@@ -541,7 +541,7 @@ proc loadModule*(w: World, getResource: ResourceResolver): bool =
       w.spaces[areaId] = sp
       let git = getResource(resref, "git")
       if git.isSome:
-        loadAreaObjects(ctx, areaId, git.get(), getResource)
+        loadAreaObjects(ctx, areaId, git.get(), getResource, w.rules)
   # Module entry location (Mod_Entry_Area / X / Y / Z / Dir_X / Dir_Y).
   let entryArea = $ifo.getOrDefault("Mod_Entry_Area", GffResRef(""))
   var startArea = 0'u32
@@ -1781,12 +1781,12 @@ proc installCombatNatives*(w: World) =
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let id = resolveObj(ctx, ObjSelfRaw)
       let st = ctx.stateOf(id)
-      vmInt(st.damageTaken.getOrDefault(args[0].intVal, 0)))
+      vmInt(st.lastDamageTaken.getOrDefault(args[0].intVal, 0)))
 
   vm.defineNative(345'u16, "GetTotalDamageDealt", @[], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       let id = resolveObj(ctx, ObjSelfRaw)
-      vmInt(ctx.stateOf(id).totalDamageTaken))
+      vmInt(ctx.stateOf(id).lastDamageTotal))
 
   vm.defineNative(346'u16, "GetLastDamager", @[nkObject], nrObject,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
@@ -2164,15 +2164,6 @@ proc sayLine(w: World, id: uint32, text: string) =
   if label.len > 0: ctx.logs.add label & ": " & text
   else: ctx.logs.add text
 
-proc gffTemplateInt(root: GffStruct, label: string,
-                    default: int32 = 0): int32 =
-  if root.hasField(label, GffShort): return int32(root[label, GffShort])
-  if root.hasField(label, GffWord): return int32(root[label, GffWord])
-  if root.hasField(label, GffDword): return int32(root[label, GffDword])
-  if root.hasField(label, GffInt): return root[label, GffInt]
-  if root.hasField(label, GffByte): return int32(root[label, GffByte])
-  default
-
 proc spawnCreatureTemplateAt*(w: World, resref: string, areaId: uint32,
                               x, y, z, facing: float32,
                               masterId: uint32 = 0): uint32 =
@@ -2214,18 +2205,7 @@ proc spawnCreatureTemplateAt*(w: World, resref: string, areaId: uint32,
   o.onSpawn = $root.getOrDefault("ScriptSpawn", GffResRef(""))
   o.masterId = masterId
   ctx.objects[id] = o
-  let hp = max(1'i32, gffTemplateInt(root, "HP", 1))
-  let curHp = max(0'i32, min(hp, gffTemplateInt(root, "CurrentHP", hp)))
-  var ch = Character(race: gffTemplateInt(root, "Race", 0),
-                     baseSkills: initTable[int32, int32](),
-                     effectSkills: initTable[int32, int32](),
-                     itemSkills: initTable[int32, int32](),
-                     maxHp: hp, currentHp: curHp)
-  if root.hasField("ClassList", GffList):
-    for cs in root["ClassList", GffList]:
-      ch.classes.add ClassLevel(classId: gffTemplateInt(cs, "Class", 0),
-        level: max(1'i32, gffTemplateInt(cs, "ClassLevel", 1)))
-  ctx.chars[id] = ch
+  applyCreatureSheet(ctx, w.rules, id, nil, root, w.resources)
   id
 
 proc spawnCreatureTemplate(w: World, resref: string,

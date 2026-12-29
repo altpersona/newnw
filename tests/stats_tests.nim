@@ -1,7 +1,8 @@
-import std/[algorithm, json, math, options, os, strutils, tables, unittest]
+import std/[algorithm, json, math, options, os, streams, strutils, tables,
+            unittest]
 
-import neverwinter/nwscript/nwasm
-import newnw/[ncs, nwvm, natives, host, rules, combat, world, stats]
+import neverwinter/[gff, nwscript/nwasm]
+import newnw/[ncs, nwvm, natives, host, rules, combat, world, stats, layers]
 
 # ---- synthetic 2DA fixtures ----
 
@@ -511,3 +512,181 @@ suite "oracle dice probe dual-run (M2.9)":
                                        side = "newnw", prefix = nw.series)
         check not strict.clean
 
+
+# ---- oracle combat dual-run (M2.9) ----
+
+const CombatProbeDir = "tests/fixtures/combat_probe"
+const CombatOracleFile = "tests/corpus/PRC8_Tester/oracle_combat_probe.jsonl"
+const CombatAnnotationFile =
+  "tests/corpus/PRC8_Tester/combat_annotations.jsonl"
+
+proc gffBytes(root: GffRoot): string =
+  let io = newStringStream("")
+  write(io, root)
+  io.data
+
+proc textLoc(s: string): GffCExoLocString =
+  result = newCExoLocString()
+  result.entries[0] = s
+
+proc isEnduranceTag(tag: string): bool =
+  tag.len == 7 and
+    (tag.startsWith("nwcp_a") or tag.startsWith("nwcp_d")) and
+    tag[6] in {'0' .. '7'}
+
+proc oracleCombatStats(path: string): CombatStats =
+  ## Rebuilds the oracle's combat observations (NWNCOMBAT events from the
+  ## nwnxee run) into the same CombatStats shape newnw records. Endurance
+  ## pairs run for R complete rounds (the minimum attack count over those
+  ## creatures; a timeout-cut partial round is dropped per attacker). The
+  ## killing blow is not reported through OnDamaged, so a death adds one hit
+  ## to `hits` but no damage sample.
+  var attackCounts = initTable[string, int]()
+  var attacks: seq[tuple[attacker: string, ord: int]] = @[]
+  var hits: seq[tuple[attacker: string, ord: int, dmg: int32]] = @[]
+  var deaths = 0
+  var xp = 0'i64
+  for line in readFile(path).splitLines():
+    let s = line.strip
+    if s.len == 0: continue
+    let ev = parseJson(s)["event"].getStr
+    let p = ev.splitWhitespace()
+    if p.len < 3 or p[0] != "NWNCOMBAT": continue
+    case p[1]
+    of "attack":
+      let att = p[2]
+      attackCounts[att] = attackCounts.getOrDefault(att, 0) + 1
+      attacks.add (att, attackCounts[att])
+    of "hit":
+      let att = p[2]
+      let dmg = parseInt(p[4]).int32
+      if parseInt(p[5]) != int(dmg):
+        raise newException(ValueError,
+          "oracle hit delta/total mismatch: " & ev)
+      hits.add (att, attackCounts.getOrDefault(att, 0), dmg)
+    of "death":
+      inc deaths
+      xp += int64(parseInt(p[5]) - parseInt(p[4]))
+    else: discard
+  var R = high(int)
+  for att, c in attackCounts:
+    if isEnduranceTag(att): R = min(R, c)
+  if R == high(int): R = 0
+  result = CombatStats()
+  result.rounds = R
+  result.kills = deaths
+  result.xpTotal = xp
+  result.roundDamage = newSeq[int64](R)
+  var keptAttacks = 0
+  var recordedHits = 0
+  for a in attacks:
+    if not isEnduranceTag(a.attacker) or a.ord <= R: inc keptAttacks
+  for h in hits:
+    if isEnduranceTag(h.attacker) and h.ord > R: continue
+    inc recordedHits
+    result.damageSamples.add h.dmg
+    result.damageTotal += int64(h.dmg)
+    if h.dmg >= 12: inc result.crits   # normal 6..11, crit 12..22
+    let idx = h.ord - 1
+    if idx >= 0 and idx < result.roundDamage.len:
+      result.roundDamage[idx] += int64(h.dmg)
+  result.attacks = keptAttacks
+  result.hits = recordedHits + deaths
+  result.misses = keptAttacks - result.hits
+
+proc runCombatProbeWorld(rounds: int): World =
+  ## Loads the newnw-side combat fixture (same templates/GIT/scripts as the
+  ## oracle module) with base-game rules and advances `rounds` rounds.
+  let stack = buildDefaultStack("data/base")
+  let rules = newRulesFromResman(stack.rm)
+  var files = initTable[string, string]()
+  files["nw_cp_duelist.utc"] = readFile(CombatProbeDir / "nw_cp_duelist.utc")
+  files["nw_cp_target.utc"] = readFile(CombatProbeDir / "nw_cp_target.utc")
+  files["nw_cp_sword.uti"] = readFile(CombatProbeDir / "nw_cp_sword.uti")
+  files["probe.git"] = readFile(CombatProbeDir / "nw_cp.git")
+  for name in ["nw_cp_main", "nw_cp_attacked", "nw_cp_damaged",
+               "nw_cp_death"]:
+    files[name & ".ncs"] = readFile(CombatProbeDir / (name & ".ncs"))
+
+  var ifo = newGffRoot("IFO ")
+  ifo.putValue("Mod_Name", GffCExoLocString, textLoc("newnw combat probe"))
+  ifo.putValue("Mod_Tag", GffCExoString, GffCExoString("NWCP"))
+  var areas = newGffList()
+  var areaRef = newGffStruct()
+  areaRef.putValue("Area_Name", GffResRef, GffResRef("probe"))
+  areas.add areaRef
+  ifo.putValue("Mod_Area_list", GffList, areas)
+  ifo.putValue("Mod_Entry_Area", GffResRef, GffResRef("probe"))
+  ifo.putValue("Mod_OnModLoad", GffResRef, GffResRef("nw_cp_main"))
+  files["module.ifo"] = gffBytes(ifo)
+  var are = newGffRoot("ARE ")
+  are.putValue("Tag", GffCExoString, GffCExoString("probe"))
+  are.putValue("Name", GffCExoLocString, textLoc("Probe Area"))
+  files["probe.are"] = gffBytes(are)
+
+  let scriptResolver = proc (name: string): Option[string] =
+    let key = name & ".ncs"
+    if files.hasKey(key): some(files[key]) else: none(string)
+  let resResolver = proc (resref, ext: string): Option[string] =
+    let key = resref & "." & ext
+    if files.hasKey(key): some(files[key]) else: none(string)
+  let w = newWorld(scriptResolver, rules = rules)
+  discard loadModule(w, resResolver)
+  discard w.host.runEntry("nw_cp_main", w.host.ctx.moduleId)
+  w.advance(0)   # run the queued AssignCommand/ActionAttack actions at t=0
+  for i in 0 ..< rounds: w.advance(RoundMs)
+  w
+
+suite "oracle combat dual-run (M2.9)":
+
+  test "oracle combat probe events rebuild a complete reference":
+    if not fileExists(CombatOracleFile): skip()
+    else:
+      let refS = oracleCombatStats(CombatOracleFile)
+      check refS.rounds >= 10
+      check refS.kills == 1
+      check refS.xpTotal == 150
+      check refS.attacks == refS.hits + refS.misses
+      check refS.attacks > 200
+      check refS.hits > 200
+      check refS.damageSamples.len == refS.hits - 1
+      # Normal hits 6..11, confirmed crits 12..22.
+      for v in refS.damageSamples:
+        check v >= 6 and v <= 22
+      check refS.crits > 0
+      check refS.roundDamage.len == refS.rounds
+      var rdSum = 0'i64
+      for v in refS.roundDamage: rdSum += v
+      check rdSum == refS.damageTotal
+
+  test "newnw combat probe matches oracle reference within annotation":
+    if not fileExists(CombatOracleFile) or not dirExists("data/base") or
+       not fileExists(CombatProbeDir / "nw_cp.git"):
+      skip()
+    else:
+      let refS = oracleCombatStats(CombatOracleFile)
+      let w = runCombatProbeWorld(refS.rounds)
+      check w.host.errors.join("; ") == ""
+      let obs = w.stats
+      check obs.rounds == refS.rounds
+      check obs.kills == 1
+      check obs.xpTotal == 150
+      for v in obs.damageSamples:
+        check v >= 6 and v <= 22
+      # Script-side cross-check: the same compiled NCS logging script runs in
+      # newnw; GetTotalDamageDealt reports the triggering hit's applied
+      # damage (oracle semantics), matching CombatStats samples in order.
+      var logged: seq[int32] = @[]
+      for ev in w.host.ctx.logs:
+        if ev.startsWith("NWNCOMBAT hit "):
+          let p = ev.splitWhitespace()
+          logged.add parseInt(p[5]).int32
+      check logged == obs.damageSamples
+      let tol = loadTolerances(CombatAnnotationFile)
+      check tol.len > 0
+      let rep = compareSummaries(obs.summarize(), refS.summarize(), tol)
+      if not rep.clean: echo rep.report
+      check rep.clean
+      # Independent PRNG streams: without tolerances the run diverges.
+      let strict = compareSummaries(obs.summarize(), refS.summarize(), @[])
+      check not strict.clean

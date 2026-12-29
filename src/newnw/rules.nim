@@ -246,6 +246,17 @@ proc raceInfo*(r: Rules, race: int32): Option[RaceInfo] =
     intCell(s, race, "WisAdjust", 0), intCell(s, race, "ChaAdjust", 0)]
   some(info)
 
+proc sizeCategoryForRace*(r: Rules, race: int32): int32 =
+  ## Size category from the race's `appearance.2da` row; 0 when unknown.
+  if r == nil: return 0
+  let ri = r.raceInfo(race)
+  if ri.isNone: return 0
+  let t = r.sheet("appearance")
+  if t.isNone: return 0
+  let s = t.get()
+  if ri.get().appearance < 0 or int(ri.get().appearance) >= s.len: return 0
+  max(0'i32, intCell(s, ri.get().appearance, "SIZECATEGORY", 0))
+
 proc classInfo*(r: Rules, classId: int32): Option[ClassInfo] =
   if classId < 0: return none(ClassInfo)
   let t = r.sheet("classes")

@@ -197,62 +197,59 @@ greenfield (V0 exists to kill that risk early).
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
 
-## Handoff (2026-12-28, segment #14)
+## Handoff (2026-12-28, segment #15)
 
-M3.3 complete (0.23.0): soak harness + metrics/logs baseline. (M3.2 world
-replication is complete in 0.22.0 — see git history / CHANGELOG.)
+Oracle combat dual-run capture complete (0.24.0) — M2.9 follow-through, plus
+GIT/template creature sheet loading and a damage-native semantics fix.
 Delivered:
-- `src/newnw/metrics.nim` — `ServerMetrics` counters + JSONL serializers:
-  `metricsJson` snapshot (`type=metrics`, ts, uptimeMs, `rssKb`, gauges
-  sessions/inWorld/worldObjects/areas, counters packetsIn/Out, malformed,
-  sessionsOpened, authOk/Fail, enters, resumes, byes, disconnects,
-  createChars, worldMsgs, moveReqs, chatMsgs, dmCmds, errors, sendErrors,
-  worldTicks, worldSimMs, pcSaves, pcSaveFails) and `eventLine` JSONL
-  event records.
-- `src/newnw/worldserver.nim` — `GameServer.metrics` + `onEvent` hook:
-  counters at session/auth/enter/bye/disconnect/save/world-msg/error/sim
-  sites; `metricsSnapshot`; structured events `auth_ok`, `auth_fail`,
-  `char_create`, `enter`, `enter_failed`, `leave`, `bye`, `pc_save`,
-  `malformed`, `send_error`, `recv_error`. Fixed `flushOutbox` cursor bug
-  (`let o = outbox[i]` dangled after `delete`) using `move` before delete.
-- `src/newnw/soak.nim` — transport-agnostic soak client/driver: in-process
-  router + real UDP wire; co-op phase (all clients in area, cross-client
-  chat delivery verified, moves) then per-client cycles (auth/list/create/
-  select/move/chat/bye) with periodic abrupt-drop reconnect-resume
-  (`reconnectEvery`) asserting same PC, and area snapshot checks; JSON
-  report + progress lines.
-- CLI `newnw server` — `--metrics-file <path>`, `--metrics-interval <sec>`
-  (default 60; startup + periodic + SIGINT/SIGTERM final flush),
-  `--log-file <path>` (JSONL events), `--log-json` (JSONL stderr); clean
-  signal shutdown. CLI `newnw soak` — `--url`, repeatable `--client
-  account:password[:slot]`, `--slot`, `--cycles`, `--duration-s` (total
-  wall budget split across clients), `--moves`, `--chats`,
-  `--reconnect-every`, `--gap-ms`, `--timeout-ms`, `--no-create`,
-  `--progress`; prints `soak_report` JSON, exit 0/1/2.
-- `tools/soak/run_soak.sh` — local wrapper: fresh state DB with two soak
-  accounts, server with metrics/log files, wait for listen banner, run
-  soak, SIGTERM server, report paths. `reports/soak-baseline.md` — 30 s
-  local loopback baseline on PRC8_Tester (2 clients, 71 cycles, 73
-  sessions, 13 resumes, 0 errors/timeouts, 60 PC saves, RSS flat 396.6 MB
-  after warmup, worldObjects 382 / areas 21).
-- Docs: `formats/net-protocol.md` (metrics/logs/soak section),
-  `formats/cli.md` (server flags + soak + wrapper). Tests
-  `tests/soak_tests.nim` (5: metrics counters/events, auth-fail counters,
-  eventLine JSONL, in-process 2-client co-op/reconnect soak, UDP socket
-  soak with pump).
+- `tests/fixtures/combat_probe/`: shared fixture sources and binaries —
+  compiled NCS `nw_cp_main` (AssignCommand ActionAttack both ways for 8
+  duelist pairs + kill pair; seeds `nwcp_hp` locals), `nw_cp_attacked`
+  (`NWNCOMBAT attack <att> <self>`), `nw_cp_damaged` (`NWNCOMBAT hit <att>
+  <self> <hpDelta> <GetTotalDamageDealt>`), `nw_cp_death` (GiveXP 150 +
+  before/after), UTC `nw_cp_duelist` (Fighter 5, STR 20, short sword, 5000
+  HP) / `nw_cp_target` (12 HP), UTI `nw_cp_sword` (base item 0), GIT
+  `nw_cp.git` (16 duelists + `nwcp_ka`/`nwcp_kd`). Normal hit 6..11, crit
+  12..22 (disjoint, crits observable from damage alone).
+- `tools/oracle/combat_probe.sh` + `combat_probe_build.py` +
+  `filter_events.py`: extract PRC8_Tester seed in temp, regenerate fixture
+  GFF binaries, build minimal module (only `Mod_OnModLoad=nw_cp_main`; no
+  haks/heartbeats; limbo001 area files), run pinned nwnxee (`ORACLE_SECS`
+  default 100), normalize+filter → `tests/corpus/PRC8_Tester/
+  oracle_combat_probe.jsonl` (baseline: 18 rounds, 291 attacks, 281 hits,
+  1 kill, XP 150, 280 damage samples, 27 identifiable crits, roundDamage
+  mean 146.8). Oracle observations: OnDamaged does not fire on the killing
+  blow (death adds 1 hit, no damage sample); `GetTotalDamageDealt` ==
+  per-hit HP delta.
+- `tests/stats_tests.nim`: `oracleCombatStats` rebuilds oracle `CombatStats`
+  (R = min attack count over endurance tags, partial timeout round dropped;
+  `roundDamage` by attacker attack ordinal); `runCombatProbeWorld` loads the
+  same fixture files with base-game rules, runs `nw_cp_main`, `advance(0)`
+  flushes queued actions, advances R rounds; compares with
+  `tests/corpus/PRC8_Tester/combat_annotations.jsonl` via
+  `compareSummaries`. Asserts rounds/kills/xp exact, script log
+  `GetTotalDamageDealt` == `CombatStats.damageSamples`, strict comparison
+  fails without annotations. 2 new tests; 219/219 full suite.
+- `src/newnw/space.nim`: `applyCreatureSheet` (shared by `loadAreaObjects`
+  and `spawnCreatureTemplateAt`) populates Character abilities/alignment/
+  feats/classes/size (`Rules.sizeCategoryForRace` from appearance.2da) and
+  HP (`HitPoints/CurrentHitPoints`, fallback `HP/CurrentHP`), and equips
+  `Equip_ItemList` `.uti` items by struct-id bit slot; creature GIT
+  positions read `XPosition/YPosition/ZPosition` + X/YOrientation (fallback
+  X/Y/Z Bearing); `loadAreaObjects` takes `rules`.
+- `src/newnw/combat.nim` + `world.nim` + `natives.nim`: `CombatState.
+  lastDamageTaken/lastDamageTotal` (transient, reset per damage call);
+  natives 344/345 now return the triggering damage event (oracle OnDamaged
+  semantics) rather than lifetime totals; combat test updated.
+- Docs synced: `formats/oracle-log.md`, `formats/space.md`,
+  `formats/combat.md`.
 
-Verification: full `nim c -r tests/all.nim` green (217/217); built
-`bin/newnw`; `tools/soak/run_soak.sh --duration-s 30 --reconnect-every 5`
-against PRC8_Tester passed (exit 0) with metrics/logs/report inspected,
-including SIGTERM final metrics snapshot.
+Verification: full `nim c -r tests/all.nim` green (219/219); oracle capture
+reproduced via `tools/oracle/combat_probe.sh`; newnw fixture run verified
+through tests.
 
-Next up: M3 gate wall-clock runs — launch the 72 h soak
-(`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
---report-dir reports/soak-72h`, tmux/systemd) and a 2-client co-op run over
-LAN; record results in `reports/soak-72h.md` (TODO M3 gate run item).
-Parallel open items unchanged: P0.6 legacy protocol spike, full-EE data
-refresh for V0, oracle combat dual-run capture. Deferred from M3.2:
-client inventory/equipment/dialogue/use/trigger intents, module
-OnClientEnter/PC spawn hooks, visual event/dialogue replication, generic
-payload fragmentation, transport crypto/rate limiting, `GetPCPlayerName`/
-`GetPCIPAddress`, periodic live-session PC saves.
+Next up: M3 gate wall-clock runs (72 h soak in tmux/systemd + 2-client LAN
+co-op; harness ready, tracked in TODO). Parallel open items unchanged: P0.6
+legacy protocol spike, full-EE data refresh for V0, grow natives on demand
+(#1151, #513, #197; scripts mod_events, hd_o0_heartbeat). Deferred from
+M3.2 unchanged.

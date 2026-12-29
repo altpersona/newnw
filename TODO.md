@@ -27,6 +27,12 @@ open decisions). Execution plan: ACTION_PLAN.md.
   accounts/CD-key identity, world attach from vault (`newnw-character`
   docs), char create, chunked area replication + state deltas, movement/
   chat/DM intents, disconnect/resume preservation, headless Docker deploy.
+- 2026-12-28: Oracle combat dual-run — `tests/fixtures/combat_probe/`
+  fixture + `tools/oracle/combat_probe.sh` capture (nwnxee baseline:
+  18 rounds, 281 hits, 1 kill/150 XP) compared against newnw `CombatStats`
+  with annotated tolerances; GIT/template creature sheet + equipment
+  loading; `GetTotalDamageDealt`/`GetDamageDealtByType` fixed to per-event
+  semantics.
 
 ## Open work packages
 - [x] **M2.1 World/time foundation**: world object model, area residency,
@@ -136,10 +142,13 @@ open decisions). Execution plan: ACTION_PLAN.md.
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
   co-op run over LAN; verify clean report + flat `rssKb`/world gauges and
   record results in `reports/soak-72h.md`.
-- [ ] **Oracle combat dual-run capture**: build a combat-capable oracle
-  fixture module (CreateObject/spawn with controlled sheets) and compare
-  round counts, damage distributions and XP totals against `CombatStats`
-  using the M2.9 tolerance harness.
+- [x] **Oracle combat dual-run capture**: combat fixture module from the
+  PRC8_Tester seed (GIT-placed controlled sheets via the shared
+  `tests/fixtures/combat_probe/` templates/scripts; `tools/oracle/combat_probe.sh`
+  → `tests/corpus/PRC8_Tester/oracle_combat_probe.jsonl`) and newnw
+  `CombatStats` compared with `combat_annotations.jsonl` (18 rounds exact,
+  kills 1 / XP 150 exact, damage/round-damage distributions within sampling
+  tolerance; `GetTotalDamageDealt` per-event fix).
 - [ ] **Grow natives on demand** from `reports/builtin-frequency.csv` and
   fixture chain stops (DelayCommand #7, Get2DAString #710, campaign locals
   and #599 now wired; next from PRC8_Tester round ticks: #1151, #513, #197;

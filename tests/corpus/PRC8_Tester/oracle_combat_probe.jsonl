@@ -1,0 +1,581 @@
+{"seq": 0, "event": "NWNCOMBAT start"}
+{"seq": 1, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 2, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 3, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 4, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 5, "event": "NWNCOMBAT attack nwcp_ka nwcp_kd"}
+{"seq": 6, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 7, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 8, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 9, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 10, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 19 19"}
+{"seq": 11, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 9 9"}
+{"seq": 12, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 11 11"}
+{"seq": 13, "event": "NWNCOMBAT hit nwcp_ka nwcp_kd 6 6"}
+{"seq": 14, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 8 8"}
+{"seq": 15, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 9 9"}
+{"seq": 16, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 9 9"}
+{"seq": 17, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 7 7"}
+{"seq": 18, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 9 9"}
+{"seq": 19, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 20, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 21, "event": "NWNCOMBAT attack nwcp_kd nwcp_ka"}
+{"seq": 22, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 23, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 9 9"}
+{"seq": 24, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 25, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 26, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 27, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 28, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 29, "event": "NWNCOMBAT hit nwcp_kd nwcp_ka 8 8"}
+{"seq": 30, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 6 6"}
+{"seq": 31, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 9 9"}
+{"seq": 32, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 10 10"}
+{"seq": 33, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 17 17"}
+{"seq": 34, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 6 6"}
+{"seq": 35, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 11 11"}
+{"seq": 36, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 37, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 38, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 39, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 40, "event": "NWNCOMBAT attack nwcp_ka nwcp_kd"}
+{"seq": 41, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 42, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 43, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 44, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 45, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 11 11"}
+{"seq": 46, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 7 7"}
+{"seq": 47, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 11 11"}
+{"seq": 48, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 8 8"}
+{"seq": 49, "event": "NWNCOMBAT death nwcp_kd nwcp_ka 0 150"}
+{"seq": 50, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 11 11"}
+{"seq": 51, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 8 8"}
+{"seq": 52, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 7 7"}
+{"seq": 53, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 17 17"}
+{"seq": 54, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 55, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 56, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 57, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 58, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 59, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 60, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 61, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 62, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 9 9"}
+{"seq": 63, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 9 9"}
+{"seq": 64, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 7 7"}
+{"seq": 65, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 7 7"}
+{"seq": 66, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 7 7"}
+{"seq": 67, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 11 11"}
+{"seq": 68, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 9 9"}
+{"seq": 69, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 9 9"}
+{"seq": 70, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 71, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 72, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 73, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 74, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 75, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 76, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 77, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 78, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 10 10"}
+{"seq": 79, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 17 17"}
+{"seq": 80, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 11 11"}
+{"seq": 81, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 20 20"}
+{"seq": 82, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 16 16"}
+{"seq": 83, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 11 11"}
+{"seq": 84, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 7 7"}
+{"seq": 85, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 8 8"}
+{"seq": 86, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 87, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 88, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 89, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 90, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 91, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 92, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 93, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 94, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 11 11"}
+{"seq": 95, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 6 6"}
+{"seq": 96, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 8 8"}
+{"seq": 97, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 7 7"}
+{"seq": 98, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 9 9"}
+{"seq": 99, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 11 11"}
+{"seq": 100, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 10 10"}
+{"seq": 101, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 10 10"}
+{"seq": 102, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 103, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 104, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 105, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 106, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 107, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 108, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 109, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 110, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 11 11"}
+{"seq": 111, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 9 9"}
+{"seq": 112, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 10 10"}
+{"seq": 113, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 9 9"}
+{"seq": 114, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 11 11"}
+{"seq": 115, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 14 14"}
+{"seq": 116, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 11 11"}
+{"seq": 117, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 118, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 119, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 120, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 121, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 122, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 123, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 124, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 125, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 11 11"}
+{"seq": 126, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 8 8"}
+{"seq": 127, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 10 10"}
+{"seq": 128, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 6 6"}
+{"seq": 129, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 7 7"}
+{"seq": 130, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 10 10"}
+{"seq": 131, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 10 10"}
+{"seq": 132, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 21 21"}
+{"seq": 133, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 134, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 135, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 136, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 137, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 138, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 139, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 140, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 6 6"}
+{"seq": 141, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 142, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 8 8"}
+{"seq": 143, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 9 9"}
+{"seq": 144, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 21 21"}
+{"seq": 145, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 8 8"}
+{"seq": 146, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 7 7"}
+{"seq": 147, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 8 8"}
+{"seq": 148, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 10 10"}
+{"seq": 149, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 150, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 151, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 152, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 153, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 154, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 155, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 156, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 157, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 10 10"}
+{"seq": 158, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 9 9"}
+{"seq": 159, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 16 16"}
+{"seq": 160, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 8 8"}
+{"seq": 161, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 10 10"}
+{"seq": 162, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 14 14"}
+{"seq": 163, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 11 11"}
+{"seq": 164, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 165, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 166, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 167, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 168, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 169, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 170, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 171, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 10 10"}
+{"seq": 172, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 173, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 10 10"}
+{"seq": 174, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 20 20"}
+{"seq": 175, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 6 6"}
+{"seq": 176, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 11 11"}
+{"seq": 177, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 6 6"}
+{"seq": 178, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 9 9"}
+{"seq": 179, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 11 11"}
+{"seq": 180, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 181, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 182, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 183, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 184, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 185, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 186, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 10 10"}
+{"seq": 187, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 188, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 189, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 10 10"}
+{"seq": 190, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 16 16"}
+{"seq": 191, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 10 10"}
+{"seq": 192, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 9 9"}
+{"seq": 193, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 7 7"}
+{"seq": 194, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 195, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 196, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 197, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 198, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 199, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 200, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 201, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 8 8"}
+{"seq": 202, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 8 8"}
+{"seq": 203, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 204, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 6 6"}
+{"seq": 205, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 6 6"}
+{"seq": 206, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 7 7"}
+{"seq": 207, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 10 10"}
+{"seq": 208, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 6 6"}
+{"seq": 209, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 210, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 211, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 212, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 213, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 214, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 215, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 216, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 10 10"}
+{"seq": 217, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 11 11"}
+{"seq": 218, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 219, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 20 20"}
+{"seq": 220, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 8 8"}
+{"seq": 221, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 12 12"}
+{"seq": 222, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 11 11"}
+{"seq": 223, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 17 17"}
+{"seq": 224, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 9 9"}
+{"seq": 225, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 226, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 227, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 228, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 229, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 230, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 231, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 232, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 10 10"}
+{"seq": 233, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 11 11"}
+{"seq": 234, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 6 6"}
+{"seq": 235, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 236, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 6 6"}
+{"seq": 237, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 12 12"}
+{"seq": 238, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 8 8"}
+{"seq": 239, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 10 10"}
+{"seq": 240, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 241, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 242, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 10 10"}
+{"seq": 243, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 244, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 10 10"}
+{"seq": 245, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 246, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 247, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 248, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 249, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 9 9"}
+{"seq": 250, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 251, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 6 6"}
+{"seq": 252, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 10 10"}
+{"seq": 253, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 11 11"}
+{"seq": 254, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 8 8"}
+{"seq": 255, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 6 6"}
+{"seq": 256, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 9 9"}
+{"seq": 257, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 258, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 259, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 260, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 261, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 262, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 263, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 9 9"}
+{"seq": 264, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 11 11"}
+{"seq": 265, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 266, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 10 10"}
+{"seq": 267, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 268, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 7 7"}
+{"seq": 269, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 10 10"}
+{"seq": 270, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 9 9"}
+{"seq": 271, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 7 7"}
+{"seq": 272, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 273, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 274, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 6 6"}
+{"seq": 275, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 276, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 277, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 278, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 279, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 15 15"}
+{"seq": 280, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 11 11"}
+{"seq": 281, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 6 6"}
+{"seq": 282, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 283, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 284, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 8 8"}
+{"seq": 285, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 17 17"}
+{"seq": 286, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 11 11"}
+{"seq": 287, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 10 10"}
+{"seq": 288, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 7 7"}
+{"seq": 289, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 290, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 291, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 292, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 293, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 294, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 7 7"}
+{"seq": 295, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 296, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 7 7"}
+{"seq": 297, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 298, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 10 10"}
+{"seq": 299, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 10 10"}
+{"seq": 300, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 301, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 7 7"}
+{"seq": 302, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 7 7"}
+{"seq": 303, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 7 7"}
+{"seq": 304, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 305, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 306, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 10 10"}
+{"seq": 307, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 308, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 309, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 310, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 311, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 11 11"}
+{"seq": 312, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 11 11"}
+{"seq": 313, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 314, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 18 18"}
+{"seq": 315, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 316, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 9 9"}
+{"seq": 317, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 8 8"}
+{"seq": 318, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 7 7"}
+{"seq": 319, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 8 8"}
+{"seq": 320, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 9 9"}
+{"seq": 321, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 322, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 323, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 324, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 325, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 326, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 327, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 18 18"}
+{"seq": 328, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 7 7"}
+{"seq": 329, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 330, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 6 6"}
+{"seq": 331, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 9 9"}
+{"seq": 332, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 333, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 10 10"}
+{"seq": 334, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 11 11"}
+{"seq": 335, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 336, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 337, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 9 9"}
+{"seq": 338, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 8 8"}
+{"seq": 339, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 340, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 341, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 342, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 343, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 9 9"}
+{"seq": 344, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 10 10"}
+{"seq": 345, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 346, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 7 7"}
+{"seq": 347, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 348, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 10 10"}
+{"seq": 349, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 6 6"}
+{"seq": 350, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 6 6"}
+{"seq": 351, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 8 8"}
+{"seq": 352, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 7 7"}
+{"seq": 353, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 354, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 355, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 356, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 357, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 358, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 359, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 6 6"}
+{"seq": 360, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 8 8"}
+{"seq": 361, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 362, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 9 9"}
+{"seq": 363, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 7 7"}
+{"seq": 364, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 365, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 9 9"}
+{"seq": 366, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 8 8"}
+{"seq": 367, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 368, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 369, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 7 7"}
+{"seq": 370, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 371, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 8 8"}
+{"seq": 372, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 373, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 374, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 9 9"}
+{"seq": 375, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 9 9"}
+{"seq": 376, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 377, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 11 11"}
+{"seq": 378, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 379, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 380, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 11 11"}
+{"seq": 381, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 9 9"}
+{"seq": 382, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 7 7"}
+{"seq": 383, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 8 8"}
+{"seq": 384, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 16 16"}
+{"seq": 385, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 386, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 387, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 388, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 389, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 390, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 9 9"}
+{"seq": 391, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 392, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 8 8"}
+{"seq": 393, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 19 19"}
+{"seq": 394, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 395, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 10 10"}
+{"seq": 396, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 10 10"}
+{"seq": 397, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 398, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 8 8"}
+{"seq": 399, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 400, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 401, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 6 6"}
+{"seq": 402, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 403, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 9 9"}
+{"seq": 404, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 405, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 6 6"}
+{"seq": 406, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 407, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 16 16"}
+{"seq": 408, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 409, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 11 11"}
+{"seq": 410, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 411, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 9 9"}
+{"seq": 412, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 413, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 8 8"}
+{"seq": 414, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 7 7"}
+{"seq": 415, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 6 6"}
+{"seq": 416, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 7 7"}
+{"seq": 417, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 418, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 419, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 420, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 421, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 9 9"}
+{"seq": 422, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 423, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 10 10"}
+{"seq": 424, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 425, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 7 7"}
+{"seq": 426, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 427, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 13 13"}
+{"seq": 428, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 11 11"}
+{"seq": 429, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 430, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 8 8"}
+{"seq": 431, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 432, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 433, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 9 9"}
+{"seq": 434, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 435, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 436, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 8 8"}
+{"seq": 437, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 10 10"}
+{"seq": 438, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 8 8"}
+{"seq": 439, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 440, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 441, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 442, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 11 11"}
+{"seq": 443, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 444, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 9 9"}
+{"seq": 445, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 6 6"}
+{"seq": 446, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 6 6"}
+{"seq": 447, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 448, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 449, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 450, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 451, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 8 8"}
+{"seq": 452, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 453, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 9 9"}
+{"seq": 454, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 455, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 7 7"}
+{"seq": 456, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 457, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 7 7"}
+{"seq": 458, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 8 8"}
+{"seq": 459, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 11 11"}
+{"seq": 460, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 10 10"}
+{"seq": 461, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 462, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 463, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 464, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 465, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 466, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 8 8"}
+{"seq": 467, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 10 10"}
+{"seq": 468, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 7 7"}
+{"seq": 469, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 470, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 471, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 11 11"}
+{"seq": 472, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 473, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 11 11"}
+{"seq": 474, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 475, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 6 6"}
+{"seq": 476, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 10 10"}
+{"seq": 477, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 6 6"}
+{"seq": 478, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 8 8"}
+{"seq": 479, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 480, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 481, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 482, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 483, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 7 7"}
+{"seq": 484, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 485, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 486, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 6 6"}
+{"seq": 487, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 488, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 11 11"}
+{"seq": 489, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 8 8"}
+{"seq": 490, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 491, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 492, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 6 6"}
+{"seq": 493, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 494, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 7 7"}
+{"seq": 495, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 496, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 9 9"}
+{"seq": 497, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 11 11"}
+{"seq": 498, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 499, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 11 11"}
+{"seq": 500, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 501, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 502, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 7 7"}
+{"seq": 503, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 504, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 505, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 19 19"}
+{"seq": 506, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 10 10"}
+{"seq": 507, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 7 7"}
+{"seq": 508, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 9 9"}
+{"seq": 509, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 510, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 511, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 512, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 513, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 10 10"}
+{"seq": 514, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 6 6"}
+{"seq": 515, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 516, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 517, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 9 9"}
+{"seq": 518, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 519, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 9 9"}
+{"seq": 520, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 521, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 522, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 8 8"}
+{"seq": 523, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 6 6"}
+{"seq": 524, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 525, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 526, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 9 9"}
+{"seq": 527, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 10 10"}
+{"seq": 528, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 529, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 6 6"}
+{"seq": 530, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 19 19"}
+{"seq": 531, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 532, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 533, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 9 9"}
+{"seq": 534, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 535, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 6 6"}
+{"seq": 536, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 10 10"}
+{"seq": 537, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 538, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 9 9"}
+{"seq": 539, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 11 11"}
+{"seq": 540, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 10 10"}
+{"seq": 541, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 542, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 543, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 544, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 545, "event": "NWNCOMBAT hit nwcp_a1 nwcp_d1 9 9"}
+{"seq": 546, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 11 11"}
+{"seq": 547, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 548, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 549, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 6 6"}
+{"seq": 550, "event": "NWNCOMBAT hit nwcp_a7 nwcp_d7 6 6"}
+{"seq": 551, "event": "NWNCOMBAT attack nwcp_d5 nwcp_a5"}
+{"seq": 552, "event": "NWNCOMBAT attack nwcp_d6 nwcp_a6"}
+{"seq": 553, "event": "NWNCOMBAT attack nwcp_d1 nwcp_a1"}
+{"seq": 554, "event": "NWNCOMBAT hit nwcp_d0 nwcp_a0 8 8"}
+{"seq": 555, "event": "NWNCOMBAT hit nwcp_d2 nwcp_a2 11 11"}
+{"seq": 556, "event": "NWNCOMBAT attack nwcp_d4 nwcp_a4"}
+{"seq": 557, "event": "NWNCOMBAT hit nwcp_d5 nwcp_a5 9 9"}
+{"seq": 558, "event": "NWNCOMBAT attack nwcp_d3 nwcp_a3"}
+{"seq": 559, "event": "NWNCOMBAT hit nwcp_d1 nwcp_a1 10 10"}
+{"seq": 560, "event": "NWNCOMBAT hit nwcp_d6 nwcp_a6 7 7"}
+{"seq": 561, "event": "NWNCOMBAT attack nwcp_d7 nwcp_a7"}
+{"seq": 562, "event": "NWNCOMBAT hit nwcp_d4 nwcp_a4 6 6"}
+{"seq": 563, "event": "NWNCOMBAT attack nwcp_a0 nwcp_d0"}
+{"seq": 564, "event": "NWNCOMBAT attack nwcp_a2 nwcp_d2"}
+{"seq": 565, "event": "NWNCOMBAT hit nwcp_d3 nwcp_a3 11 11"}
+{"seq": 566, "event": "NWNCOMBAT attack nwcp_a5 nwcp_d5"}
+{"seq": 567, "event": "NWNCOMBAT hit nwcp_d7 nwcp_a7 9 9"}
+{"seq": 568, "event": "NWNCOMBAT hit nwcp_a0 nwcp_d0 10 10"}
+{"seq": 569, "event": "NWNCOMBAT attack nwcp_a4 nwcp_d4"}
+{"seq": 570, "event": "NWNCOMBAT hit nwcp_a2 nwcp_d2 10 10"}
+{"seq": 571, "event": "NWNCOMBAT hit nwcp_a5 nwcp_d5 10 10"}
+{"seq": 572, "event": "NWNCOMBAT hit nwcp_a4 nwcp_d4 9 9"}
+{"seq": 573, "event": "NWNCOMBAT attack nwcp_a1 nwcp_d1"}
+{"seq": 574, "event": "NWNCOMBAT attack nwcp_a6 nwcp_d6"}
+{"seq": 575, "event": "NWNCOMBAT attack nwcp_a3 nwcp_d3"}
+{"seq": 576, "event": "NWNCOMBAT attack nwcp_a7 nwcp_d7"}
+{"seq": 577, "event": "NWNCOMBAT hit nwcp_a6 nwcp_d6 6 6"}
+{"seq": 578, "event": "NWNCOMBAT attack nwcp_d0 nwcp_a0"}
+{"seq": 579, "event": "NWNCOMBAT attack nwcp_d2 nwcp_a2"}
+{"seq": 580, "event": "NWNCOMBAT hit nwcp_a3 nwcp_d3 7 7"}

@@ -88,12 +88,20 @@ placeables (`Placeable List`) and creatures (`Creature List`) in that order.
 GIT instance fields override the corresponding template (`*.utw/.utt/.utd/
 *.utp/.utc`) fields; templates are optional. Static `.gic` placeables are
 not loaded (not script-visible). Creature objects get name, position, facing,
-script slots and a minimal `Character` (race, HP, classes); full `.utc`
-character import remains with character generation/level-up work.
+script slots and a full `Character` sheet plus equipped items via
+`applyCreatureSheet` (shared with `spawnCreatureTemplateAt`): `HitPoints` /
+`CurrentHitPoints` (fallback `HP` / `CurrentHP`), `Str/Dex/Con/Int/Wis/Cha`
+(default 10), `Race`, `Gender`, `GoodEvil`/`LawfulChaotic` alignment,
+`FeatList`, `ClassList`, size from the race's `appearance.2da`
+`SIZECATEGORY` (fallback medium), and `Equip_ItemList` entries (struct id is
+the inventory slot bitmask; the `EquippedRes` `.uti` is instantiated with
+`createItemFromUti`, added to inventory and equipped, so weapons/armor feed
+combat and AC aggregates).
 
-Positions: doors/placeables/creatures use `X/Y/Z` + `Bearing` (radians);
-triggers and waypoints use `XPosition/YPosition/ZPosition` + direction vector
-`XOrientation/YOrientation` (`facing = atan2(Y, X)`).
+Positions: doors/placeables use `X/Y/Z` + `Bearing` (radians); triggers,
+waypoints and creatures use `XPosition/YPosition/ZPosition` + direction
+vector `XOrientation/YOrientation` (`facing = atan2(Y, X)`); creature loading
+also accepts `Bearing` or `X/Y/Z` fallbacks.
 
 Object fields loaded:
 - **Trigger**: `Type`, `LinkedTo`, `LinkedToFlags`,
@@ -107,8 +115,11 @@ Object fields loaded:
   `Appearance`, `OnUsed/OnClick/OnOpen/OnClosed/OnDamaged/OnDeath/
   OnHeartbeat/OnUserDefined`.
 - **Waypoint**: position/facing.
-- **Creature**: `HP/CurrentHP`, `ScriptHeartbeat/ScriptAttacked/
-  ScriptDamaged/ScriptDeath/Conversation/ScriptSpawn/ScriptUserDefine`.
+- **Creature**: `HitPoints/CurrentHitPoints` (fallback `HP/CurrentHP`),
+  `Str/Dex/Con/Int/Wis/Cha`, `Race`, `Gender`, `GoodEvil/LawfulChaotic`,
+  `FeatList`, `ClassList`, `Equip_ItemList`, `Conversation`, and
+  `ScriptHeartbeat/ScriptAttacked/ScriptDamaged/ScriptDeath/ScriptSpawn/
+  ScriptUserDefine`.
 
 `resolveTransitions` resolves each `LinkedTo` tag: `LinkedToFlags` 1 links
 to a door, 2 to a waypoint; other values search any object kind. The resolved

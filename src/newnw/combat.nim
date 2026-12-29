@@ -372,6 +372,8 @@ proc applyDamage*(ctx: EngineCtx, targetId: uint32, amount: int32,
   if amount <= 0 or not ctx.isCreature(targetId): return
   if creatureDead(ctx, targetId): return
   var st = ctx.stateFor(targetId)
+  st.lastDamageTaken = initTable[int32, int32]()
+  st.lastDamageTotal = 0
   var dmg = amount
   let immPct = clamp(max(max(st.damageImmunity.getOrDefault(dtype, 0),
                              st.effectDamageImmunity.getOrDefault(dtype, 0)),
@@ -411,6 +413,8 @@ proc applyDamage*(ctx: EngineCtx, targetId: uint32, amount: int32,
   if result.applied > 0:
     st.damageTaken[dtype] = st.damageTaken.getOrDefault(dtype, 0) + result.applied
     st.totalDamageTaken += result.applied
+    st.lastDamageTaken[dtype] = result.applied
+    st.lastDamageTotal = result.applied
     var hpLoss = result.applied
     if st.tempHp > 0:
       let absorbed = min(st.tempHp, hpLoss)
