@@ -639,3 +639,64 @@ command-stream decode — the #22 handoff below has the per-command field
 notes, and `Saved/legacy-wp5/wp5bin/*.txt` is the disassembly to read.
 Parallel: soak attempt #4 watch/gate (due 2027-01-01 ~05:31 EST),
 full-EE data refresh for V0, soak LAN co-op gate.
+
+## Handoff (2026-12-29, segment #25)
+
+No work package closed this segment (quota ran to the WP5 groundwork).
+Tree clean at 0.31.2; `nim c -r tests/all.nim` 279/279.
+
+- **WP5 approach changed.** Segments #22/#23 tried to read the
+  `WriteGameObjUpdate_*` functions out of disassembly; #23 was killed
+  mid-read. They are now emulated:
+  `tools/legacy_spike/objupdate/emu.py` runs a real writer from
+  `nwserver-linux` 8193.37.17 in Unicorn with dummy objects and logs
+  every `CNWMessage::Write*` call with its arguments (bit widths,
+  quantization constants). `tools/legacy_spike/objupdate/setup.sh`
+  makes the venv (unicorn, capstone, pyelftools); a run costs ~5 ms.
+  Binary and captures stay git-ignored in `Saved/legacy-wp5/`
+  (`wp5bin/nwserver`, `cap_0..7.bin`, `wp5_capture.nim`, #23's
+  disassembly excerpts). The binary is identical to the container's
+  (md5 0fa8c362...).
+- **Landed (0.31.2):** `src/newnw/legacy_objupdate.nim`
+  `parseGameObjUpdate` and 6 tests in
+  `tests/legacy_objupdate_tests.nim` (two captured live frames, built
+  round-trips). What it decodes: `formats/legacy-protocol.md` WP5.
+- **Blocker — whole frames still do not decode:**
+  1. Nested writer helpers are stubbed by the harness
+     (`WriteGuiEffectIconsUpdate`, `Add*AppearanceToMessage`, ...), so
+     their fields are missing from traces. Fix: in `emu.py` `run()`,
+     drop callees whose demangled name starts with
+     `CNWSMessage::Write` or `CNWSMessage::Add` from `stubset` (they
+     write into the same message; they are not senders).
+  2. Some wire bytes come from no logged `Write*` call: 8 zero bytes
+     after the own PC's `A` creature record (`cap_0`), 1 zero byte after
+     `U` creature flags 0x8000 (`cap_6`, `cap_7`). Unresolved; suspect
+     inlined writer code or a write from the caller. The harness has an
+     unfinished "real writer" mode (`real=1`) that stops at init
+     because `CNWMessage::WriteDWORD` is not among the binary's defined
+     function symbols (probably imported from a shared library; not
+     verified) — check `nm -D`/`ldd` before relying on that mode.
+  3. `capdec.py` (exact-consumption decoder over emulated variants)
+     answered NO PARSE for every frame because of 1 and 2. It was last
+     run before its header-offset fix was verified, so expect to debug
+     it as well.
+- **Facts established:** command inventory `A P U D I W` plus `G`+panel
+  and `M`+letter; per object the server writes `A`, then `U`, whose
+  writer calls the appearance writer first (`A P U` for a new object);
+  `U` flag blocks follow the writer's test order (0x1, 0x2, 0x100000,
+  0x200000, 0x20, 0x400000, 0x800000, 0x1000000, 0x4, 0x8, 0x10,
+  0x80000, 0x40, creature-only blocks, 0x100, 0x40000, 0x200, 0x400,
+  0x10000, 0x4000, 0x8000, 0x20000, 0x800, 0x1000, 0x2000), not
+  ascending; the appearance header is `'P', type, id, WORD mask` and
+  the mask 0x400 names come first.
+- **Stock server for live checks is still up:** docker `legacy-wp5`
+  (`nwnxee/unified:build8193.37.17`, host net, UDP 5122, module
+  PRC8_Tester, vault `/tmp/wp5vault`, character `delldavis`, password
+  `x`). `docker rm -f legacy-wp5` once WP5 is verified.
+- **Soak attempt #4** (`newnw-soak72`, 0.31.1) was clean through this
+  segment: 7,690 cycles at 06:30 EST, 0 errors, 0 `move_rejected`. Due
+  2027-01-01 ~05:31 EST; watch as in the #24 handoff.
+
+Next up: finish M3.5 WP5 per the blocker list (one segment once 1 and 2
+are fixed), then 72 h soak watch/gate, full-EE data refresh for V0,
+soak LAN co-op gate.

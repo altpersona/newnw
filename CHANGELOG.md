@@ -1,5 +1,26 @@
 # CHANGELOG — newnw
 
+## 0.31.2 — 2026-12-29
+- M3.5 WP5 groundwork (work package still open). Previous segments
+  tried to read the 8193.37.17 `GameObjUpdate` writers out of
+  disassembly and stalled, so this adds
+  `tools/legacy_spike/objupdate/`: the stock writer functions emulated
+  in Unicorn with dummy objects, logging every `CNWMessage::Write*` call
+  with its bit widths and constants, plus per-flag tables and a capture
+  decoder (`setup.sh` makes the venv). Found this way: the command
+  inventory (`A P U D I W`, `G`+panel, `M`+letter); update flag blocks
+  go out in the writer's own test order, not ascending; orientation is
+  a self-describing vector/facing pair. Landed
+  `src/newnw/legacy_objupdate.nim` `parseGameObjUpdate`: framing for
+  `A`/`P`/`U`/`D`/`I` (live-verified) and bodies for creature create,
+  appearance names (mask 0x400), update flags 0x1 position / 0x2
+  orientation / 0x4 creature block, player update flags 0x1; any other
+  layout stops the parse with a reason. Whole captured frames still do
+  not decode: nested writer helpers are stubbed by the harness and some
+  bytes come from no logged `Write` call (`DEV_NOTES.md` #25). +6 tests
+  (`tests/legacy_objupdate_tests.nim`, two captured live frames) →
+  279/279. Docs `formats/legacy-protocol.md` WP5.
+
 ## 0.31.1 — 2026-12-29
 - M3 gate soak fix. Attempt #3 failed at 5 h 16 m (37,902 cycles) with
   `move error: no_path` on both soak clients, each on the first move

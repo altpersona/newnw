@@ -202,7 +202,8 @@ open decisions). Execution plan: ACTION_PLAN.md.
   docs `formats/legacy-protocol.md` WP4. Deferred: full GameObjUpdate
   0x05/0x01 command stream (A/P/U/I/D), tile-change/lighting event
   handlers, EE client ↔ newnw server direction, relay/sign_pk.
-- [ ] **M3.5 WP5 GameObjUpdate command-stream decode**: decode
+- [ ] **M3.5 WP5 GameObjUpdate command-stream decode** (started
+  2026-12-29, session #25): decode
   0x05/0x01 commands — `A` create (per object type: creature 5, item 6,
   door 10, trigger 7, placeable 9, AOE 11; creature = 6 floats + WORD +
   ObjectVisualTransformData), `P` appearance update, `U` update (flag
@@ -211,6 +212,17 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `D` destroy, `I` player update; live-verify against captured
   enter-area stream. `formats/legacy-protocol.md` WP4 has the initial
   captured flag/byte notes and WP3's probe scanner.
+  **Done (0.31.2):** `parseGameObjUpdate`
+  (`src/newnw/legacy_objupdate.nim`) — framing for A/P/U/D/I, creature
+  create record, appearance names, update flags 0x1/0x2/0x4, player
+  update flags 0x1; unknown layouts stop with a reason. Emulation
+  tooling `tools/legacy_spike/objupdate/` (run `setup.sh`) derives field
+  lists from the stock writer instead of reading disassembly.
+  **Next:** let nested `CNWSMessage::Write*`/`Add*` helpers run in
+  `emu.py`, find the source of the unlogged bytes (8 after the own PC's
+  `A`, 1 after `U` flags 0x8000), get `capdec.py` to decode
+  `Saved/legacy-wp5/cap_*.bin` exactly, then widen the Nim decoder.
+  Details: `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #25.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

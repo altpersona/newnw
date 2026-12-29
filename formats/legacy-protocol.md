@@ -633,3 +633,100 @@ ambient music ints `[45000,2,4,35,110,111]`.
 `area payload ok: tileset='tno01' grid=8x8 tiles=64 firstTile=63`,
 chat echo, dialog shopkeeper 541 entry + 2 replies, reply 0 accepted,
 DriveControl moved (72,8) → (74,8), `WP4 probe PASS`.
+
+## WP5 — GameObjUpdate command stream (2026-12-29, in progress)
+
+Implemented in Nim: `src/newnw/legacy_objupdate.nim`
+(`parseGameObjUpdate`); tests `tests/legacy_objupdate_tests.nim`.
+Tooling: `tools/legacy_spike/objupdate/` (see "Method" below).
+
+### Command inventory (stock nwserver-linux 8193.37.17)
+
+One 0x50/0x05/0x01 message carries a sequence of commands, each opened
+by a raw letter:
+
+| Letter | Writer | Meaning |
+|---|---|---|
+| `A` 0x41 | `CreateNewLastUpdateObject` | object enters the client's view |
+| `P` 0x50 | `WriteGameObjUpdate_UpdateAppearance` | appearance |
+| `U` 0x55 | `WriteGameObjUpdate_UpdateObject` | flagged field update |
+| `D` 0x44 | `DeleteLastUpdateObjectsForObject` | object leaves |
+| `I` 0x49 | `WriteGameObjUpdate_PlayerUpdate` | player state update |
+| `W` 0x57 | `WriteGameObjUpdate_WorkRemaining` | not decoded |
+| `G` + panel letter, `M` + letter | GUI panels, store inventory | not decoded |
+
+`ComputeGameObjectUpdateForObject` emits `A` for a new object, then
+`U`; the `U` writer calls the appearance writer first, so a new object
+reads `A P U`.
+
+### Headers (live-verified)
+
+- `A`: `BYTE objectType, OBJECTIDServer id`, then a body per type.
+- `P`: `BYTE objectType, OBJECTIDServer id, WORD appearanceMask`, then a
+  body per mask bit.
+- `U`: `BYTE objectType, OBJECTIDServer id, DWORD updateFlags`, then one
+  block per flag.
+- `D`: `BYTE objectType, OBJECTIDServer id` (6 bytes).
+- `I`: `OBJECTIDServer id, WORD playerFlags`, then a block per flag.
+  Own-PC ids are 0x7FFFFFFF (raw `FF FF FF FF`: the top bit is the
+  list-type flag and is masked, as `legacy_msg` does).
+
+### Bodies decoded in Nim
+
+- `A` creature (5): raw `FLOAT x,y,z`, raw `FLOAT ox,oy,oz`, `WORD`.
+  Live: (72, 8, 5), (0, 1, 0), WORD 1; 8 zero bytes then follow before
+  the next command for the own PC (see open items).
+- `P` creature, mask bit 0x400 (names, written before the other bits):
+  `BOOL locStrings`; 1 → two `CExoLocString` (first, last name), 0 →
+  one `CExoString`. Live: mask 0xFFFF, `04 00 00 00 "Dell"`,
+  `05 00 00 00 "Davis"`.
+- `U` flag 0x1 (position): `FLOAT x,y` as `trunc(v*100)` unsigned 16;
+  `z` as `trunc((z+20)/340*(2^18-1))` unsigned 18. Live: `20 1c 20 03
+  d2 12` + 2 bits = (72.00, 8.00, 5.00).
+- `U` flag 0x2 (orientation): `BOOL vector`; 1 → three `[-2,2]` floats
+  unsigned 16; 0 → facing as `trunc(degrees*10)` unsigned 12. Then
+  `BOOL locked`; 1 → `OBJECTIDServer lockTarget`.
+- `U` flag 0x4 (creature): raw `FLOAT`, `WORD`, `BYTE`, `WORD`.
+- `I` flags 0x1: `SHORT, DWORD, INT, BOOL`. Live: 13, 20, 215, 0.
+
+`WriteGameObjUpdate_UpdateObject` writes flag blocks in its own test
+order, not ascending: 0x1, 0x2, 0x100000, 0x200000, 0x20, 0x400000,
+0x800000, 0x1000000, 0x4 (non-creature), 0x8, 0x10, 0x80000, 0x40, the
+creature-only blocks (their 0x4 among them), 0x100, 0x40000, 0x200,
+0x400, 0x10000, 0x4000, 0x8000, 0x20000, 0x800, 0x1000, 0x2000. Any
+flag or mask bit outside the layouts above makes `parseGameObjUpdate`
+stop with `stopReason`.
+
+### Method: emulate the stock writer
+
+`tools/legacy_spike/objupdate/` runs the real writer functions from
+`nwserver-linux` in Unicorn with dummy objects. Every callee is stubbed
+except `CNWMessage::Write*` calls, which are logged with their
+arguments, so bit widths and quantization constants come from the
+binary. `setup.sh` makes the venv (unicorn, capstone, pyelftools).
+
+- `emu.py <nwserver> <WriterName> type=5 r8=0x3967` — one run.
+- `tables.py <nwserver> U|P|Pb|I|A|D` — per-type / per-flag tables.
+- `dtrace.py` — the instructions one run executes.
+- `capdec.py <nwserver> <cap_N.bin>...` — decodes captured frames by
+  emulating each command's exact (type, flags) and requiring exact
+  consumption.
+
+The harness gives dummy objects their class vtable (the writers compare
+vtable slots), relocates GOT and vtables for its load base, and can
+randomize object memory and per-function return values (`ret=rnd`).
+
+### Open items (block decoding whole captured frames)
+
+- Nested writer helpers (`WriteGuiEffectIconsUpdate`,
+  `Add{Item,Door,Placeable}AppearanceToMessage`, ...) are stubbed, so
+  their fields are missing from traces: let `CNWSMessage::Write*` /
+  `Add*` helpers execute for real.
+- Some wire bytes come from no logged `Write*` call: 8 zero bytes after
+  the own PC's `A` creature record, 1 zero byte after `U` creature flags
+  0x8000 (frame `55 05 21 02 00 80 00 80 00 00 00` + 3 BOOL bits).
+  Unresolved; suspect inlined writer code or a caller-side write.
+- `I` takes a `CNWSPlayerLastUpdateObject*`; null and non-null pick
+  different bodies (the live `I` flags 0x1 frame matches the null path).
+- Captures `Saved/legacy-wp5/cap_0..7.bin` (git-ignored) come from
+  `wp5_capture.nim`; `cap_1` is 0x05/0x02 (15-byte body, undecoded).

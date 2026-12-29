@@ -28,6 +28,7 @@ import worldserver_tests
 import soak_tests
 import legacy_tests
 import legacy_transport_tests
+import legacy_objupdate_tests
 
 proc newTempDir(tag: string): string =
   result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())

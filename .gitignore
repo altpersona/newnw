@@ -18,3 +18,4 @@ Saved/
 
 # soak run output dirs
 reports/soak-*/
+tools/legacy_spike/objupdate/.venv/

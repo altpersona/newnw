@@ -531,6 +531,31 @@ Session log:
   command stream (A/P/U/I/D), then 72 h soak watch/gate, full-EE data
   refresh.
 
+- 2026-12-29 S30 (zai, segment #25) — M3.5 WP5 groundwork; no WP closed.
+  Segments #22/#23 tried to read the 8193.37.17 `WriteGameObjUpdate_*`
+  functions out of disassembly and #23 was killed mid-read. This session
+  emulates the real writers in Unicorn with dummy objects and logs every
+  `CNWMessage::Write*` call (`tools/legacy_spike/objupdate/`,
+  `setup.sh`); a run costs ~5 ms, so per-type/per-flag field tables come
+  out mechanically. Landed: `src/newnw/legacy_objupdate.nim`
+  `parseGameObjUpdate` — framing for A/P/U/D/I (live-verified), bodies
+  for creature create, appearance names (mask 0x400), update flags 0x1
+  position / 0x2 orientation / 0x4 creature block and player update
+  flags 0x1; unknown layouts stop the parse with a reason. +6 tests →
+  279/279. Version 0.31.2; docs `formats/legacy-protocol.md` WP5,
+  `CHANGELOG.md`, `TODO.md`, `DEV_NOTES.md`. Findings: command inventory
+  (`A P U D I W`, `G`+panel, `M`+letter); `U` flag blocks follow the
+  writer's test order (0x1, 0x2, 0x100000, 0x200000, 0x20, ...), not
+  ascending. Not done: whole captured frames still do not decode —
+  nested writer helpers are stubbed by the harness, and some bytes (8
+  after the own PC's `A`, 1 after `U` flags 0x8000) come from no logged
+  `Write` call. Progress stays 33/39 WPs (~85%). Next: M3.5 WP5 — let
+  `CNWSMessage::Write*`/`Add*` helpers run in `emu.py`, chase the
+  unlogged bytes, get `capdec.py` to decode
+  `Saved/legacy-wp5/cap_*.bin` exactly, then widen
+  `parseGameObjUpdate`; after that 72 h soak watch/gate (attempt #4 due
+  2027-01-01 ~05:31 EST), full-EE data refresh.
+
 ## 2. Proposed source layout
 
 ```
