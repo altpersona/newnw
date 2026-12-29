@@ -1,5 +1,21 @@
 # CHANGELOG — newnw
 
+## 0.25.0 — 2026-12-28
+- P0.6 legacy protocol spike against stock nwserver 8193.37.17 (local
+  Docker, no NWNX): mapped the legacy transport in `formats/legacy-protocol.md`
+  (old LibHydrogen XX handshake `BNK1`–`BNK4`, encrypted `0x49`+conn-id
+  envelope with secretbox context `"player"`, 12-byte frame header with
+  raw CRC-32 low-16/seq/ack/flags, CNWMessage major/minor bit-stream
+  container, `BNCS`/`BNCR`/`BNVS`/`BNVR` login, legacy listing API).
+  `tools/legacy_spike/` adds a spike client + pinned LibHydrogen build
+  script (verified handshake, login accepted by stock server, and
+  encrypted frame ACK/DATA exchange; BNCS auth blob still replayed from a
+  reference capture). Verdict: **GO** for a scoped M3.5 minimal bridge;
+  findings and open items in `reports/p0.6-legacy-protocol-spike.md`.
+- M3 gate: 72 h soak launched in tmux session `soak72` on lan-124
+  (`reports/soak-72h/`, ignored; candidates run ~4592 cycles in first
+  46 min, 0 errors/timeouts); LAN co-op + final report still open.
+
 ## 0.24.0 — 2026-12-28
 - Oracle combat dual-run (M2.9 capture): `tests/fixtures/combat_probe/` holds
   the shared combat fixture (compiled NCS `nw_cp_main/attacked/damaged/death`,

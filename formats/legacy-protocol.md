@@ -1,0 +1,243 @@
+# Legacy NWN:EE server protocol — P0.6 spike notes
+
+Reverse-engineered from the stock server/client of build **8193.37.17**
+(server binary sha256-build `26c6e573`, Steam client build r1284; both ship
+the same `nwserver-linux` binary, md5 `0fa8c362e21f38321ec8fb9f6d885949`).
+Local tests used the pinned docker image `nwnxee/unified:build8193.37.17`
+running the stock binary with `NWN_LD_PRELOAD=` (no NWNX) on host networking.
+The server binary is unstripped; symbol names below are from it. The client
+binary is also unstripped.
+
+This document records what the spike verified end-to-end (handshake, login,
+frame envelope) and what remains to map. It describes the stock protocol, not
+newnw's own `formats/net-protocol.md`.
+
+## Layer 0 — UDP packet classification
+
+All UDP payloads fall in three classes:
+
+1. **Non-window messages** starting with a 4-byte ASCII tag (`BNER`, `BNES`,
+   `BNXI`, `BNXR`, `BNCS`, `BNCR`, `BNVS`, `BNVR`, `BNK1`..`BNK4`, `BNLM`,
+   `BNLR`, `BNLM`, `BNDM`, ...), dispatched by
+   `CNetLayerInternal::NonWindowMessages` (big-endian tag compare).
+   Discovery/app-level ones are plaintext; after the KX handshake the
+   `BNC*`/`BNV*` ones are encrypted (see below).
+2. **Plaintext KX packets** `BNK1` (4+32 B), `BNK2` (4+80 B), `BNK3` (4+48 B),
+   `BNK4` (4+4 B) sent via `SendDirectMessage` (bypasses window/encryption).
+3. **Encrypted frames** used for all gameplay traffic: `0x49` + 4-byte
+   connection id + `hydro_secretbox` ciphertext.
+
+Discovery messages (observed in the reference trace, not implemented in the
+spike): the client periodically sends 7-byte `BNES` + 0x00? and receives
+12-byte `BNER`; it also exchanges `BNXI`/`BNXR` (server-info request/response),
+`BNLM`/`BNLR` (link keepalive/ack, 11 bytes each), and `BNDM` (4 bytes).
+
+## Layer 1 — handshake (LibHydrogen "noise XX" variant)
+
+The binary vendors an old **LibHydrogen** (matching upstream commit
+`471b749`, 2019-01-23: `Noise_XXpsk0+psk3_hydro1`, context `"hydro_kx"`,
+PSK = zero/NULL). The API is the old XX variant with packets of
+32 / 80 / 48 bytes (no MAC on packet 1), not the current 48/80/48 bytes.
+
+```
+C -> S  BNK1  = "BNK1" + hydro_kx_xx_1 packet1 (32)
+S -> C  BNK2  = "BNK2" + hydro_kx_xx_2 packet2 (80)
+C -> S  BNK3  = "BNK3" + hydro_kx_xx_3 packet3 (48)
+S -> C  BNK4  = "BNK4" + 4-byte connection id
+```
+
+- The client generates an ephemeral static keypair (`hydro_kx_keygen`);
+  the server uses its configured static keypair; neither static key is
+  verified by the handshake itself (XX is unauthenticated until BNVS).
+- `hydro_kx_xx_3` yields a 32-byte rx + 32-byte tx session keypair.
+  Subsequent client→server packets use `tx`; server→client use `rx`
+  (the server's xx_4 swaps them).
+- `BNK4`'s 4-byte payload is the connection id used in every encrypted
+  packet header.
+
+Verified in `tools/legacy_spike/legacy_spike.py`: BNK1→BNK4 against stock
+`nwserver` build 8193.37.17 succeeds and yields keys accepted by the server.
+
+## Layer 2 — encrypted UDP envelope
+
+```
+byte 0     0x49
+bytes 1-4  connection id (LE bytes as sent in BNK4, raw 4 bytes)
+bytes 5..  hydro_secretbox ciphertext
+```
+
+Old LibHydrogen secretbox: `hydro_secretbox_encrypt(c, m, len, 0, "player",
+session_key)`; 36 bytes overhead (20-byte nonce/IV header + 16-byte MAC).
+Context is the 8-byte zero-padded `"player"` (the binary names it
+`NWCrypto::Masterserver::PLAYER_CONTEXTE` though it is used for player
+traffic). `msg_id` is 0 for all observed packets.
+
+## Layer 3 — frame header (inside decrypted plaintext)
+
+`CExoNet::FRAME_HEADER_LENGTH = 12`, `MAX_MESSAGE_LENGTH = 512`,
+`FRAME_CRC_INCREMENT = 3`. Observed header (`CNetLayerWindow::FrameReceive` /
+`FrameSend`):
+
+```
+0      0x4d magic
+1-2    CRC16: low 16 bits of raw CRC-32 (poly 0xedb88320, init 0, no final
+       xor — NOT zlib crc32()) over bytes[3:], big-endian
+       (CNetLayerInternal::CRCEncodeFrame/CRCVerifyFrame)
+3-4    seq, 16-bit big-endian sender frame number
+5-6    ack, 16-bit big-endian last received frame number (-1 = 0xffff initially)
+7      type/flags:
+         bits 4-5: 0 = DATA, 1 = ACK, 2 = NAK
+         bit 6:    window/compression flag set by sender window (0x40)
+         bits 0-3: 0x2 always; 0x1 single-recipient; 0x4 netlayer-compressed;
+                   0x8 low-priority bit clear (not low priority)
+8-9    chunk count? (observed 0x0001 for every single-frame message)
+10-11  payload length, 16-bit big-endian
+12..   payload (<= 500 bytes for one frame; multi-frame reassembly unverified)
+```
+
+ACK/NAK frames are 12 bytes (no payload; observed `4d .. .. seq ack 10 00 00 00 00`).
+DATA payloads may be compressed: flag byte `0x0f` observed on a 115-byte
+payload that began `c4 00 00 00 78 da ...` (4-byte little-endian 0xc4=196
+followed by a zlib stream) — decompression not yet verified end-to-end.
+
+## Layer 4 — CNWMessage (inside DATA payload)
+
+The frame payload after the 12-byte frame header is one CNWMessage:
+
+```
+0      direction/flags: 0x70 = client->server, 0x50 = server->client
+1      major message type
+2      minor message type
+3-6    uint32 little-endian = total CNWMessage length - 1
+7..    byte-aligned field stream (full-byte/word/dword fields, little-endian)
+last   bit-packed field buffer (fields narrower than 8 bits)
+```
+
+From `CNWMessage::WriteBits/WriteBYTE/WriteINT/...` and
+`CNWMessage::SetReadMessage/GetWriteMessage`:
+
+- Values with width >= 8 bits are appended byte-aligned to the main body.
+- Values narrower than 8 bits are bit-packed MSB-first into a trailing bit
+  buffer; its bytes are appended after the main body. `SetReadMessage`
+  consumes the leading 3 bits as the bit-position/header and reads the rest
+  at offsets/bit positions it records; `GetWriteMessage` writes the pending
+  bit position into the top 3 bits of the first bit-buffer byte. Messages
+  with no narrow fields still carry one trailing bit byte (e.g. chat
+  messages end `0x66`/`0x76`/`0x7b` depending on low padding bits).
+- Type-tag bytes are absent in this build (`WriteType`/`ExpectType` skip them
+  when the engine's type-checking flag is disabled), so the body is just the
+  fields in handler order.
+- C strings are `uint32 length LE + bytes` (no NUL) in the main body.
+- Example (client→server chat "abc12345", CNW len 20):
+  `70 09 01 13 00 00 00 08 00 00 00 61 62 63 31 32 33 34 35 76`
+  (`major=9 minor=1`, field `08 000000` + text, bit byte `76`).
+
+Observed major/minor pairs from the reference trace (server/client):
+
+| dir | major | minor | meaning / observed payload |
+|---|---|---|---|
+| both | 0x09 | 0x01 | chat; C→S = string; S→C = 4-byte speaker id (`feffffff` for server/system) + string |
+| S→C | 0x11 | 0x02 | character list response |
+| S→C | 0x12 | 0x0b | script log (`<c ...>` string) |
+| C→S | 0x35 | 0x01 | UI config entry (string + value) |
+| C→S | 0x36 | 0x01 | UI config entry |
+| both | 0x36 | 0x02 | UI/session setting (observed `0b000000 00000000` in/out) |
+
+`CNWSMessage::SendServerToPlayerChat_Talk` calls
+`SendServerToPlayerMessage(player, major=9, minor=1, ...)` and writes
+`WriteOBJECTIDServer` + `WriteCExoString(text)`. `HandlePlayerToServerChatMessage`
+reads the string (and DM flag handling). Symbol names for every other handler
+are present in the server binary (`HandlePlayerToServer*`, `SendServerToPlayer*`),
+so message-by-message field mapping is mechanical from the unstripped binary
+plus decrypted traces.
+
+## Layer 5 — login/auth sequence (BNCS/BNCR/BNVS/BNVR)
+
+After the KX handshake the client sends an encrypted `BNCS` message. The
+stock server's `HandleBNCSMessage` parses (offsets verified for build
+8193.37.17):
+
+- bytes 0-3 `BNCS`
+- byte 6 connect type (`0x10` = player; `CONNECTTYPE_PLAYER`)
+- bytes 7-10 build number, uint32 LE (`8193` = `01 20 00 00`)
+- bytes 14-17 4-byte client/session id (opaque; echoed? replayed in spike)
+- byte 18 = player-name length, bytes 19.. name
+- next length-prefixed string = 8-char public CD key (e.g. `QR4YQENJ`)
+- remaining bytes contain an empty length-prefixed string, a 73-byte
+  client-auth blob starting `H...`, the client build hash string
+  (`26c6e573`, len 8), and revision/version ints (`0x11` = 17). The spike
+  replayed this section from a reference capture; its generator is the main
+  open item for a fully independent client (likely master-server ticket/
+  client key material).
+
+`SendBNCRMessage` success response:
+```
+"BNCR" + port_LE16 + 0x50 + 3 * (len=0x20 + 32-hex challenge)
+```
+The three challenges are stored in the player info slot (`+0x50/+0x60/+0x70`).
+Failure response (`err != 0`): `"BNCR" + port_LE16 + 0x52 + errcode`.
+
+Client `BNVS`:
+```
+"BNVS" + 0x50 + 0x01 + [40-char field1][32-char field2][32-char field3]
+   each length-prefixed (0x28, 0x20, 0x20)
+```
+Verified formulas (spike accepted by stock server; matches reference trace
+for fields 1 and 3):
+- `field1 = public_cdkey_8 + MD5(private_cdkey + challenge[1])` (lowercase hex)
+- `field2 = MD5(private_cdkey + challenge[2])` — accepted by the server;
+  the reference trace's field2 differed (`bb9d...`), so either the stock
+  server does not enforce it in the local path or the reference client used a
+  different input; needs one more test before relying on it.
+- `field3 = MD5(player_password + challenge[0])`
+
+`SendBNVRMessage` success: `"BNVR" + 'A' (0x41) + 4-byte id + build(uint32 LE)
++ revision(uint32 LE) + postfix(uint32 LE)` = 21 bytes.
+Failure: `"BNVR" + 'R' (0x52) + errcode` = 6 bytes. Error codes mapped from
+`CNetLayer::CONNECT_ERR_*` (e.g. 3 PASSWORD_INCORRECT, 9 CD_KEY_IN_USE,
+0x0c CDKEY_UNAUTHORIZED, 0x10 MASTERSERVER_CD_IN_USE, 0x13 CRYPTO_HANDSHAKE_FAILED).
+In local tests with default `settings.tml` (`masterserver.key-authentication.mode
+= "always"`), a key still leased by a previous session returned 0x10 until
+the master-server listing lease expired (a few minutes).
+
+With `-publicserver 0` the stock server still contacts the legacy master
+server (`api.nwn.beamdog.net` / `nwmaster2.beamdog.net`) for a hidden listing
+and key-auth requests.
+
+## Listing API (legacy master server)
+
+Base: `https://api.nwn.beamdog.net/v1/`. Documented on the index page:
+
+| endpoint | description |
+|---|---|
+| `/v1/servers` | JSON array of all publicly listed servers |
+| `/v1/servers/$kxPublicKey` | query one public server by identity |
+| `/v1/servers/$ip/$port` | query by address |
+| `/v1/me` | what nwmaster knows about your IP (includes hidden servers) |
+
+`/v1/servers` returned 339 entries at spike time: 302 on build 8193 rev 37
+(matches the pinned image), 16 rev 36, 7 rev 34, 7 rev 35, 3 rev 5, 2 build
+8186, 1 rev 33, 1 rev 9 — version drift is real and must be handled in M3.5.
+Entry fields include `session_name`, `module_name/description`, `passworded`,
+`min/max_level`, `current/max_players`, `build`, `rev`, `pvp`, `servervault`,
+`elc`, `ilr`, `one_party`, `player_pause`, `os`, `language`, `game_type`,
+`latency`, `host`, `port`, optional `nwnx`, `nwsync` manifests, optional
+`connecthint` ("relay"), `kx_pk` and `sign_pk` (base64 server keys), plus
+`hidden` for unlisted entries on `/v1/me`.
+
+## Open items for M3.5
+
+- CNWMessage bit-buffer two-stream codec fully implemented/tested (writer and
+  reader for widths 1..32/64, string/resref/JSON/SHA1 helpers).
+- Message-table dispatch: map client→server message builders (login/character
+  list request/select, input/move, chat, dialog reply, UI config) and ignore
+  or decode server→client area snapshots (host/area/object packets) enough
+  to reach in-world play.
+- Frame reassembly: bytes 8-9 multi-chunk semantics, compression
+  (4-byte length + zlib) decompression, sliding-window/ack/retransmit rules.
+- Discovery/enumeration messages (BNES/BNER/BNXI/BNXR/BNLM/BNLR/BNDM) and
+  direct-connect behavior.
+- BNCS 73-byte auth blob / master ticket generation; CD key auth modes
+  (`masterserver.key-authentication.mode`) and BNCR/BNVS field2 semantics.
+- `kx_pk`/`sign_pk` handling, relay/NAT-punch (`connecthint`), direct vs
+  relayed connections.

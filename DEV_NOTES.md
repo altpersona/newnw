@@ -197,59 +197,59 @@ greenfield (V0 exists to kill that risk early).
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
 
-## Handoff (2026-12-28, segment #15)
+## Handoff (2026-12-28, segment #16)
 
-Oracle combat dual-run capture complete (0.24.0) — M2.9 follow-through, plus
-GIT/template creature sheet loading and a damage-native semantics fix.
-Delivered:
-- `tests/fixtures/combat_probe/`: shared fixture sources and binaries —
-  compiled NCS `nw_cp_main` (AssignCommand ActionAttack both ways for 8
-  duelist pairs + kill pair; seeds `nwcp_hp` locals), `nw_cp_attacked`
-  (`NWNCOMBAT attack <att> <self>`), `nw_cp_damaged` (`NWNCOMBAT hit <att>
-  <self> <hpDelta> <GetTotalDamageDealt>`), `nw_cp_death` (GiveXP 150 +
-  before/after), UTC `nw_cp_duelist` (Fighter 5, STR 20, short sword, 5000
-  HP) / `nw_cp_target` (12 HP), UTI `nw_cp_sword` (base item 0), GIT
-  `nw_cp.git` (16 duelists + `nwcp_ka`/`nwcp_kd`). Normal hit 6..11, crit
-  12..22 (disjoint, crits observable from damage alone).
-- `tools/oracle/combat_probe.sh` + `combat_probe_build.py` +
-  `filter_events.py`: extract PRC8_Tester seed in temp, regenerate fixture
-  GFF binaries, build minimal module (only `Mod_OnModLoad=nw_cp_main`; no
-  haks/heartbeats; limbo001 area files), run pinned nwnxee (`ORACLE_SECS`
-  default 100), normalize+filter → `tests/corpus/PRC8_Tester/
-  oracle_combat_probe.jsonl` (baseline: 18 rounds, 291 attacks, 281 hits,
-  1 kill, XP 150, 280 damage samples, 27 identifiable crits, roundDamage
-  mean 146.8). Oracle observations: OnDamaged does not fire on the killing
-  blow (death adds 1 hit, no damage sample); `GetTotalDamageDealt` ==
-  per-hit HP delta.
-- `tests/stats_tests.nim`: `oracleCombatStats` rebuilds oracle `CombatStats`
-  (R = min attack count over endurance tags, partial timeout round dropped;
-  `roundDamage` by attacker attack ordinal); `runCombatProbeWorld` loads the
-  same fixture files with base-game rules, runs `nw_cp_main`, `advance(0)`
-  flushes queued actions, advances R rounds; compares with
-  `tests/corpus/PRC8_Tester/combat_annotations.jsonl` via
-  `compareSummaries`. Asserts rounds/kills/xp exact, script log
-  `GetTotalDamageDealt` == `CombatStats.damageSamples`, strict comparison
-  fails without annotations. 2 new tests; 219/219 full suite.
-- `src/newnw/space.nim`: `applyCreatureSheet` (shared by `loadAreaObjects`
-  and `spawnCreatureTemplateAt`) populates Character abilities/alignment/
-  feats/classes/size (`Rules.sizeCategoryForRace` from appearance.2da) and
-  HP (`HitPoints/CurrentHitPoints`, fallback `HP/CurrentHP`), and equips
-  `Equip_ItemList` `.uti` items by struct-id bit slot; creature GIT
-  positions read `XPosition/YPosition/ZPosition` + X/YOrientation (fallback
-  X/Y/Z Bearing); `loadAreaObjects` takes `rules`.
-- `src/newnw/combat.nim` + `world.nim` + `natives.nim`: `CombatState.
-  lastDamageTaken/lastDamageTotal` (transient, reset per damage call);
-  natives 344/345 now return the triggering damage event (oracle OnDamaged
-  semantics) rather than lifetime totals; combat test updated.
-- Docs synced: `formats/oracle-log.md`, `formats/space.md`,
-  `formats/combat.md`.
+P0.6 legacy protocol spike done: verdict **GO** for a scoped M3.5 bridge
+(0.25.0). M3 gate 72 h soak launched. Delivered:
+- `formats/legacy-protocol.md`: stock NWN:EE 8193.37.17 protocol map —
+  old LibHydrogen XX handshake (`BNK1`–`BNK4`, 32/80/48-byte packets,
+  LibHydrogen commit `471b749`, psk zero), encrypted `0x49`+conn-id
+  envelope (`hydro_secretbox`, context `"player"`, msg_id 0), 12-byte
+  frame header (magic `0x4d`, low 16 bits of raw CRC-32 over bytes[3:]
+  big-endian, 16-bit BE seq/ack, type/flags byte 7, payload length at
+  10–11), CNWMessage major/minor + two-stream byte/bit container, login
+  `BNCS`→`BNCR`→`BNVS`→`BNVR`, legacy listing API (`api.nwn.beamdog.net/v1`).
+- `tools/legacy_spike/legacy_spike.py` + `build_hydrogen.sh`: custom
+  client verifies handshake, accepted login (stock server logged
+  `p06player (QR4YQENJ) Joined as Player 1`), and encrypted frame
+  ACK/DATA exchange. BNVS formulas verified: field1 = public key (8) +
+  MD5(private key + challenge[1]); field3 = MD5(password + challenge[0]);
+  field2 accepted with MD5(private key + challenge[2]) (reference client
+  differed — see report). BNCS auth blob (73-byte `H...` section) is
+  replayed from a reference capture, not generated yet.
+- Reference trace: owned Steam client (matching 37.17 family) under Xvfb
+  against local stock server; UDP capture + gdb-dumped session keys
+  decrypted login → char select/create → enter → move → chat → dialog.
+  Stock server: `nwnxee/unified:build8193.37.17` image with
+  `NWN_LD_PRELOAD=` (no NWNX), host networking, PRC8_Tester.
+- `reports/p0.6-legacy-protocol-spike.md`: message coverage, auth/listing
+  findings (339 servers, 302 on 8193/rev37, rest rev 33–36/5/9 + 8186;
+  default `masterserver.key-authentication.mode = "always"`; hidden
+  servers register even with `-publicserver 0`; error 0x10
+  MASTERSERVER_CD_IN_USE during master lease overlap), verdict + M3.5
+  recommendation.
+- 72 h soak launched on lan-124: tmux session `soak72` running
+  `tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
+  --report-dir reports/soak-72h` (wrapper log `/tmp/soak72-wrapper.log`;
+  started 2026-12-28 21:01 EST; ends ~2026-12-31 21:01 EST). Healthy at
+  46 min: 4592 cycles, 0 errors/timeouts, flat-ish metrics; output dir is
+  gitignored. Do not kill `soak72` before it finishes.
+- Docs synced: `CHANGELOG.md`, `TODO.md` (P0.6 checked, M3 gate note),
+  `ACTION_PLAN.md` (P0 6/6, progress 29/39, session log S2s),
+  `formats/legacy-protocol.md`, `reports/p0.6-legacy-protocol-spike.md`.
 
-Verification: full `nim c -r tests/all.nim` green (219/219); oracle capture
-reproduced via `tools/oracle/combat_probe.sh`; newnw fixture run verified
-through tests.
+Verification: `python3 tools/legacy_spike/legacy_spike.py` end-to-end
+against local stock server (handshake, BNCR, BNVR build 8193 rev 17,
+frame ACK/DATA); full `nim c -r tests/all.nim` not affected (docs/tools
+only; version bump 0.25.0; run still required before release). Temp
+servers/scripts under /tmp/p06 cleaned up; p06-spike docker container
+removed.
 
-Next up: M3 gate wall-clock runs (72 h soak in tmux/systemd + 2-client LAN
-co-op; harness ready, tracked in TODO). Parallel open items unchanged: P0.6
-legacy protocol spike, full-EE data refresh for V0, grow natives on demand
-(#1151, #513, #197; scripts mod_events, hd_o0_heartbeat). Deferred from
-M3.2 unchanged.
+Next up: M3 gate — after soak completes (~72 h) verify clean report + flat
+`rssKb`/`worldObjects`/`areas`, run 2-client LAN co-op, write
+`reports/soak-72h.md`; or start M3.5 WP1 (CNWMessage bit-stream codec +
+login/char-list/enter/move/chat/dialog message builders in Nim from
+`formats/legacy-protocol.md` + unstripped-symbol map). Parallel open
+items unchanged: full-EE data refresh for V0, grow natives on demand
+(#1151, #513, #197; scripts mod_events, hd_o0_heartbeat),
+corpus issues. Deferred from M3.2 unchanged.

@@ -54,12 +54,12 @@ Scored at session close. A phase is complete when its gate check passes.
 
 | Phase | WPs | Done | Gate (see ROADMAP) |
 |---|---:|---:|---|
-| P0 — unblockers | 6 | 5 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict |
+| P0 — unblockers | 6 | 6 | decisions locked; manifest + fixture; PRC8 artifacts; asset census; oracle prototype; bridge spike verdict (**GO**, P0.6 done) |
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
+| M3.5 — bridge | 1+ | 0 | spike verdict **GO** (P0.6); scoped WPs not started |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -384,6 +384,25 @@ Session log:
   progress 28/39 WPs (~72%, M3 gate 72h soak + LAN co-op still pending).**
   Next: M3 gate runs (72 h soak + 2-client LAN co-op) or P0.6 legacy
   protocol spike / full-EE data refresh in parallel.
+- 2026-12-28 S2s (ocgo, segment #16) — P0.6 legacy protocol spike **GO**;
+  M3 gate soak launched. Stock nwserver 8193.37.17 (docker, `NWN_LD_PRELOAD=`)
+  driven locally: mapped `formats/legacy-protocol.md` (old LibHydrogen XX
+  `BNK1`–`BNK4`, `0x49`+conn-id+secretbox `"player"` envelope, 12-byte frame
+  header with raw CRC-32 low-16/seq/ack/flags, CNWMessage major/minor +
+  byte/bit-stream container, `BNCS`→`BNCR`→`BNVS`→`BNVR` login, legacy
+  listing API). `tools/legacy_spike/build_hydrogen.sh` builds pinned
+  LibHydrogen `471b749`; `tools/legacy_spike/legacy_spike.py` verified
+  handshake, accepted login (server log joined), and frame ACK/DATA exchange
+  against stock server; real Steam client trace captured through
+  move/chat/dialog and decrypted with gdb-dumped session keys. Report
+  `reports/p0.6-legacy-protocol-spike.md`: 339 listed servers (302 on
+  build 8193/rev37), auth/listing findings, residual gaps (CNW codec,
+  message builders, BNCS 73-byte auth blob, frame reassembly/compression).
+  Listing API queried; version drift measured. Also launched 72 h soak on
+  lan-124 in tmux `soak72` (`reports/soak-72h/`, ends 2026-12-31 21:01 EST;
+  healthy at 46 min: 4592 cycles, 0 errors/timeouts). Docs `CHANGELOG.md`,
+  `TODO.md`, `ACTION_PLAN.md`, `DEV_NOTES.md`; version 0.25.0. **P0.6 done
+  (P0 6/6); progress 29/39 WPs (~74%); M3 gate wall-clock/co-op pending.**
 
 
 ## 2. Proposed source layout

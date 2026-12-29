@@ -33,6 +33,11 @@ open decisions). Execution plan: ACTION_PLAN.md.
   with annotated tolerances; GIT/template creature sheet + equipment
   loading; `GetTotalDamageDealt`/`GetDamageDealtByType` fixed to per-event
   semantics.
+- 2026-12-28: P0.6 legacy protocol spike — mapped stock 8193.37.17 wire
+  protocol (`formats/legacy-protocol.md`), verified LibHydrogen XX
+  handshake + encrypted login + frame exchange against local stock server
+  (`tools/legacy_spike/`, `reports/p0.6-legacy-protocol-spike.md`, verdict
+  GO for scoped M3.5); legacy listing API queried (339 servers).
 
 ## Open work packages
 - [x] **M2.1 World/time foundation**: world object model, area residency,
@@ -142,6 +147,10 @@ open decisions). Execution plan: ACTION_PLAN.md.
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
   co-op run over LAN; verify clean report + flat `rssKb`/world gauges and
   record results in `reports/soak-72h.md`.
+  **In progress (2026-12-28 21:01 EST):** 72 h soak launched on lan-124 in
+  tmux session `soak72` (wrapper log `/tmp/soak72-wrapper.log`, output
+  `reports/soak-72h/` — ends ~2026-12-31 21:01 EST; 4592 cycles / 0 errors
+  at 46 min). LAN co-op run and final report still to do.
 - [x] **Oracle combat dual-run capture**: combat fixture module from the
   PRC8_Tester seed (GIT-placed controlled sheets via the shared
   `tests/fixtures/combat_probe/` templates/scripts; `tools/oracle/combat_probe.sh`
@@ -153,9 +162,15 @@ open decisions). Execution plan: ACTION_PLAN.md.
   fixture chain stops (DelayCommand #7, Get2DAString #710, campaign locals
   and #599 now wired; next from PRC8_Tester round ticks: #1151, #513, #197;
   scripts mod_events, hd_o0_heartbeat missing).
-- [ ] **P0.6 legacy protocol spike** (fixed session budget, parallel):
-  handshake/login/enter/move/chat/dialog against local stock nwserver; query
-  legacy listing; go/no-go for M3.5.
+- [x] **P0.6 legacy protocol spike** (2026-12-28, session #16): handshake
+  (BNK1–4, old LibHydrogen XX) + encrypted frame transport + login
+  (`BNCS`→`BNCR`→`BNVS`→`BNVR`) verified against local stock nwserver
+  8193.37.17; reference client trace captured through move/chat/dialog;
+  legacy listing API queried (339 servers, build/rev drift measured);
+  protocol map in `formats/legacy-protocol.md`, verdict **GO** and open
+  items in `reports/p0.6-legacy-protocol-spike.md`; spike harness in
+  `tools/legacy_spike/`. Remaining: CNW bit-stream codec, game-message
+  builders, BNCS auth blob, frame reassembly/compression details.
 - [ ] **Full EE data set** for V0 audio/VFX (local GOG archive key/bif
   mismatch; get consistent Steam 8193.37.17 / repaired GOG data — blocks V0).
 - [ ] **Corpus issues to revisit**: 4 projects fail pack (missing
