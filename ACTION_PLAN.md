@@ -399,8 +399,11 @@ Session log:
   build 8193/rev37), auth/listing findings, residual gaps (CNW codec,
   message builders, BNCS 73-byte auth blob, frame reassembly/compression).
   Listing API queried; version drift measured. Also launched 72 h soak on
-  lan-124 in tmux `soak72` (`reports/soak-72h/`, ends 2026-12-31 21:01 EST;
-  healthy at 46 min: 4592 cycles, 0 errors/timeouts). Docs `CHANGELOG.md`,
+  lan-124 in tmux `soak72` (`reports/soak-72h/`) — it ran healthy through
+  46 min (4592 cycles) then failed at 53 min (3195 s, 5534 cycles, `ok=false`:
+  both clients `move: no accepted state reply`; server metrics 0 errors).
+  Suspected contention from running the full test suite concurrently or a
+  soak move-reply timeout; diagnosis/relaunch next. Docs `CHANGELOG.md`,
   `TODO.md`, `ACTION_PLAN.md`, `DEV_NOTES.md`; version 0.25.0. **P0.6 done
   (P0 6/6); progress 29/39 WPs (~74%); M3 gate wall-clock/co-op pending.**
 

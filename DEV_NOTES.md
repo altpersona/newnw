@@ -228,12 +228,17 @@ P0.6 legacy protocol spike done: verdict **GO** for a scoped M3.5 bridge
   servers register even with `-publicserver 0`; error 0x10
   MASTERSERVER_CD_IN_USE during master lease overlap), verdict + M3.5
   recommendation.
-- 72 h soak launched on lan-124: tmux session `soak72` running
+- 72 h soak attempted on lan-124: tmux session `soak72` ran
   `tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
-  --report-dir reports/soak-72h` (wrapper log `/tmp/soak72-wrapper.log`;
-  started 2026-12-28 21:01 EST; ends ~2026-12-31 21:01 EST). Healthy at
-  46 min: 4592 cycles, 0 errors/timeouts, flat-ish metrics; output dir is
-  gitignored. Do not kill `soak72` before it finishes.
+  --report-dir reports/soak-72h`; healthy through 46 min (4592 cycles)
+  but **failed at 53 min / 3195 s / 5534 cycles**: `soak-report.json`
+  `ok=false`, failures `soak0/hero: move: no accepted state reply` and
+  `soak1/hero: move: no accepted state reply`; server metrics showed 0
+  errors / inWorld 2 at last tick. Suspected contention from the full
+  test suite running concurrently (test log written 21:55) or soak
+  move-reply timeout; no soak process/tmux remains to keep alive. Output
+  dir is gitignored; diagnose `src/newnw/soak.nim` timeout/load behavior
+  and relaunch clean before the 72 h gate can pass.
 - Docs synced: `CHANGELOG.md`, `TODO.md` (P0.6 checked, M3 gate note),
   `ACTION_PLAN.md` (P0 6/6, progress 29/39, session log S2s),
   `formats/legacy-protocol.md`, `reports/p0.6-legacy-protocol-spike.md`.
@@ -245,11 +250,13 @@ only; version bump 0.25.0; run still required before release). Temp
 servers/scripts under /tmp/p06 cleaned up; p06-spike docker container
 removed.
 
-Next up: M3 gate — after soak completes (~72 h) verify clean report + flat
-`rssKb`/`worldObjects`/`areas`, run 2-client LAN co-op, write
-`reports/soak-72h.md`; or start M3.5 WP1 (CNWMessage bit-stream codec +
-login/char-list/enter/move/chat/dialog message builders in Nim from
-`formats/legacy-protocol.md` + unstripped-symbol map). Parallel open
-items unchanged: full-EE data refresh for V0, grow natives on demand
-(#1151, #513, #197; scripts mod_events, hd_o0_heartbeat),
+Next up: M3 gate — diagnose the 53-min soak failure (both clients `move:
+no accepted state reply`; check `soak.nim` reply timeout under load and
+avoid concurrent compile/test load), relaunch 72 h soak clean, then verify
+clean report + flat `rssKb`/`worldObjects`/`areas`, run 2-client LAN
+co-op, write `reports/soak-72h.md`; or start M3.5 WP1 (CNWMessage
+bit-stream codec + login/char-list/enter/move/chat/dialog message builders
+in Nim from `formats/legacy-protocol.md` + unstripped-symbol map).
+Parallel open items unchanged: full-EE data refresh for V0, grow natives
+on demand (#1151, #513, #197; scripts mod_events, hd_o0_heartbeat),
 corpus issues. Deferred from M3.2 unchanged.

@@ -147,10 +147,13 @@ open decisions). Execution plan: ACTION_PLAN.md.
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
   co-op run over LAN; verify clean report + flat `rssKb`/world gauges and
   record results in `reports/soak-72h.md`.
-  **In progress (2026-12-28 21:01 EST):** 72 h soak launched on lan-124 in
-  tmux session `soak72` (wrapper log `/tmp/soak72-wrapper.log`, output
-  `reports/soak-72h/` — ends ~2026-12-31 21:01 EST; 4592 cycles / 0 errors
-  at 46 min). LAN co-op run and final report still to do.
+  **Attempt 2026-12-28 21:01 EST (failed at 53 min):** 72 h soak in tmux
+  `soak72` ended at 3195 s / 5534 cycles with `ok=false`, failures
+  `soak0/hero: move: no accepted state reply` and `soak1/hero: move: no
+  accepted state reply` (`reports/soak-72h/soak-report.json`; server
+  metrics showed 0 errors, inWorld 2). Suspected concurrent full test-suite
+  load or soak move-reply timeout; diagnose/relaunch clean, then LAN co-op
+  and `reports/soak-72h.md`.
 - [x] **Oracle combat dual-run capture**: combat fixture module from the
   PRC8_Tester seed (GIT-placed controlled sheets via the shared
   `tests/fixtures/combat_probe/` templates/scripts; `tools/oracle/combat_probe.sh`

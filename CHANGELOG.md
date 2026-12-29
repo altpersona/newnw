@@ -13,8 +13,13 @@
   reference capture). Verdict: **GO** for a scoped M3.5 minimal bridge;
   findings and open items in `reports/p0.6-legacy-protocol-spike.md`.
 - M3 gate: 72 h soak launched in tmux session `soak72` on lan-124
-  (`reports/soak-72h/`, ignored; candidates run ~4592 cycles in first
-  46 min, 0 errors/timeouts); LAN co-op + final report still open.
+  (`reports/soak-72h/`, ignored; healthy through 46 min / 4592 cycles),
+  but terminated at ~53 min (3195 s, 5534 cycles) with failures
+  `soak0/hero: move: no accepted state reply` and `soak1/hero: move: no
+  accepted state reply` (`ok=false`; server metrics still showed 0 errors,
+  inWorld 2 at last tick). Suspected contention from the full test suite
+  running concurrently (test log written 21:55) or a soak move-reply
+  timeout bug; relaunch after diagnosis. LAN co-op + final report open.
 
 ## 0.24.0 — 2026-12-28
 - Oracle combat dual-run (M2.9 capture): `tests/fixtures/combat_probe/` holds
