@@ -329,3 +329,102 @@ builders/parsers are not implemented in WP1 (next WP).
 Remaining open items: BNCS 73-byte auth blob generation, frame
 reassembly/compression, CExoLocString + CharList response parsing,
 server→client dialog and area snapshot handlers.
+
+## WP2 — transport crypto, frames and BNCS auth (2026-12-28, verified)
+
+Implemented in Nim: `src/newnw/legacy_crypto.nim` (vendored LibHydrogen
+commit `471b749` under `vendor/libhydrogen/`), `src/newnw/legacy_frame.nim`,
+`src/newnw/legacy_client.nim`; tests `tests/legacy_transport_tests.nim`;
+live probe `tools/legacy_spike/legacy_probe.nim`.
+
+### KX / envelope
+
+- KX XX handshake as in Layer 1 (BNK1 32, BNK2 80, BNK3 48, BNK4 conn id).
+  Session keypair: rx = first 32 bytes, tx = last 32 bytes; verified live
+  against stock nwserver and in unit tests with a peer XX side.
+- Envelope: `0x49` + conn id + secretbox(msg_id 0, ctx `"player\0\0"`),
+  wrapping BNCS/BNCR/BNVS/BNVR and every gameplay frame.
+
+### BNCS auth / platform identifier (correction)
+
+The earlier "73-byte `H...` client-auth blob" was a misread: byte 0x48 is
+a string length (72), not ASCII 'H'. Real structure from the client's
+`SendBNCSMessage` / `GetPlatformSpecificIdentifier`:
+
+- Platform-specific identifier: `hydro_secretbox_encrypt(m=NULL, mlen=0,
+  msg_id=platformId, ctx="pisd\0\0\0\0", key=32 zero bytes)`, hex-encoded
+  to 72 lowercase chars (20-byte secretbox header is random per call).
+  The key getter returns a `.bss` buffer that is all zeros in stock
+  8193.37.17 (verified in gdb at the real encrypt call).
+  `ValidatePlatformSpec` decrypts the identifier with that zero key after
+  checking `platformId == GetPlatformId()` (Linux = 0x0b); the stock
+  server does not call it in `HandleBNCSMessage`, and self-generated
+  identifiers are accepted live.
+- BNCS layout (129 bytes for an 8-char name/key and empty third string):
+  `BNCS` + source UDP port LE16 + connect type (0x10 player, 0x20 GM,
+  0x40 admin) + build LE32 (8193) + word `3` + byte 0 + client/session id
+  LE32 + `lp(name)` + `lp(public CD key, 8)` + `lp(third string, empty)`
+  + platform id (`0x0b`) + `lp(platform identifier hex)` + revision LE32
+  (37) + `lp(git commit, "26c6e573")` + build postfix LE32 (17).
+  (`lp` = 1-byte length + bytes, no NUL.)
+- BNCR: `BNCR` + port LE16 + `0x50` + three `lp(32-hex challenge)` on
+  success (server has a player password). `0x52` + one error byte is
+  failure. A stock server with an empty player password answered `0x56`
+  with two challenges (alternate success path); the client requires the
+  `0x50`/3-challenge path (configure a player password).
+- BNVS: built as in Layer 5; field formulas confirmed live.
+- BNVR success is 21 bytes: `BNVR` + `'A'` + session id LE32 + build LE32
+  + revision LE32 + postfix LE32 (live: 8193 / 37 / 17). Failure is
+  `BNVR` + `'R'` + one error byte. (The P0.6 note's "0x11 = 17" was the
+  postfix; revision is 37.)
+
+### Frame layer (`CNetLayerWindow`, `Packetize*MessageToPlayer`)
+
+A decrypted gameplay datagram is one frame: 12-byte header + payload, max
+960 bytes total (948 payload; `MAX_MESSAGE_LENGTH` 960, minimum desired
+512). Header fields:
+
+```
+0     0x4d magic
+1-2   CRC: low 16 bits of raw CRC-32 (poly 0xedb88320, init 0, no final
+      xor) over bytes[3:], big-endian
+3-4   seq (sender frame number, BE; starts at 0 per direction)
+5-6   ack (last in-order received seq, BE; 0xffff before any frame)
+7     bits 4-5 type: 0 DATA, 1 ACK, 2 NAK; bit 6 window flag (0x40);
+      low nibble: 0x02 always set, 0x01 single recipient, 0x04 payload
+      compressed, 0x08 normal priority (clear = low priority)
+8-9   fragment count big-endian (1 = single-frame message; first frame of
+      a fragmented message = total fragments)
+10-11 length big-endian (single-frame: payload length; multi-fragment 0;
+      engine small packetizer's extended form uses flag byte bit 7 +
+      bytes 12-13 for >65535 lengths, not emitted for stock frames)
+12..  payload (<= 948 bytes)
+```
+
+- ACK frames are 12 bytes with no payload (`byte7 = 0x10`, bytes 8-11
+  zero); seq is the sender's current send sequence (ACKs do not consume a
+  sequence number) and ack is the last accepted peer data seq. NAK frames
+  are 12 bytes too.
+- Messages > 948 bytes split into 948-byte fragments, one frame each with
+  consecutive seq. Only the first fragment sets flags and fragment count;
+  later fragments carry only bit `0x08` and count 0. The receiver
+  concatenates `fragment count` frames' payloads in order before
+  decompression/delivery.
+- Compressed payloads (flag `0x04`; engine threshold 128 bytes, zlib level
+  7): 4-byte LE uncompressed length followed by a zlib stream (max
+  0x1400000 bytes).
+- Live vectors captured against the stock server after a client-generated
+  login and `requestServerCharacterList` (`70 11 01`): ACK
+  `4d9782000000001000000000` (seq 0, ack 0), DATA
+  `4d2f69000000000a0001000a50110209000000000071` (seq 0, ack 0, flags
+  0x0a, fragment count 1, len 10; CNW `50 11 02` empty char list). The
+  trailing bit byte varies (`0x60`/`0x71`) with engine bit-buffer padding.
+- Live check: `nim c -r --path:src tools/legacy_spike/legacy_probe.nim
+  127.0.0.1 5121 p06player x` → `login ok build=8193 rev=37 postfix=17
+  challenges=3`, char-list message `50110209000000000060`.
+
+Remaining open items: CExoLocString + char-list response parsing,
+select/enter/area-snapshot handlers (multi-frame large responses),
+server→client dialog entry/reply, UI-config and movement/chat live
+handlers, relay/NAT (`connecthint`), `sign_pk`/listing registration,
+key-auth offline modes.

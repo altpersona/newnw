@@ -156,10 +156,24 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `tests/legacy_tests.nim`; 243/243 tests. Deferred: frame
   reassembly/compression, BNCS auth blob, CExoLocString/char-list response,
   server dialog entry/replies.
-- [ ] **M3.5 WP2 Transport frame/crypto + BNCS auth**: port LibHydrogen XX
-  handshake, `0x49`+conn-id secretbox envelope, 12-byte frame header
-  (CRC/seq/ack/reassembly + compression) and BNCS auth blob to Nim; live
-  client against local stock nwserver.
+- [x] **M3.5 WP2 Transport frame/crypto + BNCS auth** (2026-12-28,
+  session #19): vendored LibHydrogen 471b749 (`vendor/libhydrogen/`);
+  `legacy_crypto.nim` (KX XX handshake, `0x49`+conn-id secretbox
+  envelope, `pisd` zero-key platform identifier, BNCS/BNCR/BNVS/BNVR
+  builders/parsers); `legacy_frame.nim` (12-byte header, raw-CRC16 low16,
+  ACK frames, 948-byte fragmentation/reassembly, zlib 4-byte-LE-length
+  compression); `legacy_client.nim` (UDP handshake/login/framed
+  send+pump with ACK); `tests/legacy_transport_tests.nim` (10 tests;
+  253/253). Live probe `tools/legacy_spike/legacy_probe.nim` verified
+  against stock 8193.37.17 docker: login ok build=8193 rev=37
+  postfix=17, char-list response frame received/decoded. Deferred:
+  char-list response CExoLocString parsing, select/enter/area snapshot
+  (multi-frame responses), dialog/UI-config/input live handlers.
+- [ ] **M3.5 WP3 In-world message handlers**: parse char-list response
+  (CExoLocString + entry layout), implement select/enter module/area
+  load acks and decode multi-frame area snapshots, movement/chat/dialog
+  live exchanges against stock nwserver; extend `legacy_probe` to reach
+  in-world play; add version-drift guard on BNVR build/rev.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

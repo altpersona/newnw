@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 1+ | 1 | WP1 codec + messages done; transport frame/crypto + live client next |
+| M3.5 — bridge | 1+ | 2 | WP1 codec/messages + WP2 transport/login verified live; in-world handlers next |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -436,6 +436,24 @@ Session log:
   systemd unit `newnw-soak72` (`reports/soak-72h/`, due 2026-12-31 22:34
   EST). Next: M3.5 WP2 frame/crypto transport port + BNCS auth, or
   continue soak-watch.
+- 2026-12-28 S2v (ocgo, segment #19) — M3.5 WP2 transport crypto/frames
+  + BNCS auth: vendored LibHydrogen 471b749 (`vendor/libhydrogen/`),
+  `legacy_crypto.nim` (KX XX, `0x49` envelope, `pisd` zero-key platform
+  identifier, BNCS/BNCR/BNVS/BNVR), `legacy_frame.nim` (12-byte header,
+  raw CRC-16, ACK frames, 948-byte fragmentation/reassembly, zlib with
+  4-byte LE prefix), `legacy_client.nim` (UDP handshake/login/framed
+  send+pump); 10 new tests (`tests/legacy_transport_tests.nim`) →
+  253/253. Corrected P0.6's 73-byte "H..." auth-blob misread: 0x48 is a
+  string length; identifier is secretbox(empty, msg_id=platformId,
+  ctx="pisd", zero key) hex; revision is 37, postfix 17. Live-verified
+  via `tools/legacy_spike/legacy_probe.nim` against stock docker
+  nwserver 8193.37.17 (login ok build=8193 rev=37 postfix=17;
+  char-list response frame received, CNW `50 11 02` decoded) and
+  captured frame vectors in `formats/legacy-protocol.md` WP2 section.
+  Version 0.28.0; docs `formats/legacy-protocol.md`, `CHANGELOG.md`,
+  `TODO.md`, `DEV_NOTES.md`. Progress 31/39 WPs (~79%). Next: M3.5 WP3
+  in-world handlers (char-list locstring parse, select/enter/area
+  snapshot multi-frame decode, move/chat/dialog live), or soak-watch.
 
 
 ## 2. Proposed source layout

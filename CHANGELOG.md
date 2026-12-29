@@ -1,5 +1,22 @@
 # CHANGELOG — newnw
 
+## 0.28.0 — 2026-12-28
+- M3.5 WP2 legacy transport crypto/frames + BNCS auth: vendored pinned
+  LibHydrogen `471b749` (`vendor/libhydrogen/`) compiled into newnw;
+  `src/newnw/legacy_crypto.nim` implements the XX handshake, `0x49` +
+  conn-id secretbox envelope, the `pisd` zero-key platform identifier
+  (correcting the old "H..." blob misread), and BNCS/BNCR/BNVS/BNVR
+  builders/parsers; `src/newnw/legacy_frame.nim` implements the 12-byte
+  frame header, raw-CRC16, ACK/NAK frames, 948-byte fragmentation and
+  reassembly, and zlib compression (4-byte LE length prefix); +
+  `src/newnw/legacy_client.nim` drives a live stock nwserver (handshake,
+  login, framed char-list request/ACK). `tools/legacy_spike/legacy_probe.nim`
+  passes live against `nwnxee/unified:build8193.37.17` (login ok build
+  8193 rev 37 postfix 17; char-list response received). New
+  `tests/legacy_transport_tests.nim` (10 tests); 253/253 tests pass.
+  Deferred: char-list locstring parsing, select/enter/area snapshots
+  (multi-frame response decode), dialog/UI-config/input live handlers.
+
 ## 0.27.0 — 2026-12-28
 - M3.5 WP1 legacy protocol codec + message builders: implemented the
   stock 8193.37.17 CNWMessage two-stream codec in `src/newnw/legacy_cnw.nim`

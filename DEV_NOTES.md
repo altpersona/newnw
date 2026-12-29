@@ -350,3 +350,64 @@ decoded. Deferred from WP1: CExoLocString wire helper + S→C char-list
 response parsing, server→client dialog entry/replies, JSON UBJSON helper.
 Parallel open items unchanged: full-EE data refresh for V0, grow natives on
 demand (#1151, #513, #197; mod_events, hd_o0_heartbeat), corpus issues.
+
+## Handoff (2026-12-28, segment #19)
+
+M3.5 WP2 done (0.28.0): legacy transport crypto, frame layer and BNCS auth
+ported to Nim and live-verified against stock nwserver 8193.37.17.
+Delivered:
+- `vendor/libhydrogen/`: pinned LibHydrogen commit `471b749` (ISC,
+  `hydrogen.c/.h`, `impl/`) + `hydrogen_shim.nim` (Nim `importc` bindings,
+  compiled into newnw; `-lz` bound directly via `<zlib.h>` for frames).
+- `src/newnw/legacy_crypto.nim`: KX XX handshake (BNK1/2/3 payloads,
+  session rx=first 32 / tx=last 32), `0x49`+conn-id secretbox envelope
+  (ctx `"player"`, msg_id 0), `pisd` platform identifier
+  (`secretbox(empty, msg_id=platformId, ctx="pisd", zero key)` hex 72),
+  BNCS 129-byte layout builder, BNCR/BNVS/BNVR builders/parsers.
+  Correction: the old "73-byte H... auth blob" was a length-byte misread
+  (0x48 = 72-char length); revision=37, postfix=17. `ValidatePlatformSpec`
+  uses the same zero key; stock server doesn't call it in HandleBNCS.
+- `src/newnw/legacy_frame.nim`: 12-byte header (0x4d magic, raw-CRC32
+  low16 BE over bytes[3:], seq/ack BE, type bits 4-5 0 DATA/1 ACK/2 NAK,
+  flags 0x02|0x01 single|0x04 compressed|0x08 normal priority,
+  fragment count BE 8-9, length BE 10-11), ACK frames (12 B, no seq
+  consumption), 948-byte fragmentation/reassembly, zlib payloads
+  (4-byte LE uncompressed length + deflate, threshold 128, level 7,
+  max 0x1400000), receive-order/duplicate filtering.
+- `src/newnw/legacy_client.nim`: UDP LegacyClient — open/bind, BNK1..4
+  handshake, login (BNCS→BNCR→BNVS→BNVR via cdkey.ini first valid
+  YourKey), framed sendMessage + pumpFrames with auto-ACK, and
+  `probeStockServer` (login + `requestServerCharacterList` `70 11 01`).
+- `tools/legacy_spike/legacy_probe.nim`: live probe; compiled with
+  `nim c --path:src -o:/tmp/legacy_probe tools/legacy_spike/legacy_probe.nim`.
+- `tests/legacy_transport_tests.nim` (10 tests): KX peer match +
+  envelope tamper/wrong-conn, platform identifier verify, BNCS layout
+  offsets, BNCR 0x50/0x56/0x52, BNVS formulas, BNVR parse, frame vectors
+  (captured ACK `4d9782000000001000000000` and DATA
+  `4d2f69000000000a0001000a50110209000000000071` re-encode
+  byte-exact), CRC/corrupt reject, zlib roundtrip, 3-fragment
+  reassembly, compressed frame delivery, ACK non-consumption. Full suite
+  253/253 OK.
+- Live verification: docker stock server `legacy-wp2`
+  (`nwnxee/unified:build8193.37.17`, host net, port 5121, PRC8_Tester,
+  `NWN_PLAYERPASSWORD=x`): `/tmp/legacy_probe 127.0.0.1 5121 p06player x`
+  → `login ok build=8193 rev=37 postfix=17 challenges=3`,
+  `char-list messages received: 1`, `msg[0] len=10
+  hex=50110209000000000060`. Note: server with empty player password
+  answers BNCR marker 0x56 with 2 challenges; probe requires 0x50/3.
+- Docs: `formats/legacy-protocol.md` WP2 section (identifier correction,
+  full header/frame/compression semantics, live vectors); `CHANGELOG.md`
+  0.28.0; `TODO.md` WP2 checked + WP3 added; `ACTION_PLAN.md` tracker
+  31/39 + S2v; version bumped in `newnw.nimble` + `src/newnw.nim`.
+- Cleanup: docker container `legacy-wp2` removed; `/tmp/legacykey`,
+  `/tmp/lh-probe`, `/tmp/nwserver-bin`, `/tmp/legacy_probe` scratch
+  removed (keep `bin/newnw` rebuilt only if needed—not rebuilt this
+  segment; tests/all compiled fresh).
+
+Next up: M3.5 WP3 in-world message handlers — parse char-list response
+(CExoLocString + entry layout), send select/enter module/area acks, decode
+multi-frame area snapshots (large messages use fragmentCount>1 frames),
+extend `legacy_probe` through move/chat/dialog live; add BNVR build/rev
+drift guard. Parallel open items unchanged: soak attempt #3 (systemd
+`newnw-soak72`, due 2026-12-31), full-EE data refresh for V0, grow natives
+on demand, corpus issues.
