@@ -1,5 +1,36 @@
 # CHANGELOG — newnw
 
+## 0.23.0 — 2026-12-28
+- M3.3 soak harness + metrics/logs baseline:
+  `src/newnw/metrics.nim` defines `ServerMetrics` counters and JSONL
+  serializers (`metricsJson` snapshot incl. `rssKb`, `eventLine`). `GameServer`
+  (`worldserver.nim`) counts packets in/out/malformed, sessions opened,
+  auth ok/fail, enters, resumes, byes, disconnects, char creates, world
+  messages (move/chat/DM), errors, send errors, world ticks/sim ms, PC
+  saves/fails, and emits structured events (`auth_ok`, `auth_fail`,
+  `char_create`, `enter`, `enter_failed`, `leave`, `bye`, `pc_save`,
+  `malformed`, `send_error`, `recv_error`, `log`) via `onEvent`.
+  `newnw server` gains `--metrics-file <path>`, `--metrics-interval <sec>`
+  (default 60; startup + periodic + SIGINT/SIGTERM flush), `--log-file
+  <path>` (JSONL events) and `--log-json` (JSONL stderr); clean shutdown on
+  SIGINT/SIGTERM. Fixed a latent outbox cursor bug in `flushOutbox` (`let o =
+  outbox[i]` dangled after `delete`) via `move` before delete.
+  `src/newnw/soak.nim` adds the transport-agnostic soak client/driver: co-op
+  phase (all clients in world, cross-client chat delivery + moves) and
+  per-client connect/list/create/enter/move/chat/bye cycles with periodic
+  abrupt-drop reconnect-resume cycles and area-snapshot checks; in-process
+  router for tests, real UDP transport for CLI. `newnw soak --url ...
+  --client account:password[:slot]` repeatable, `--cycles`/`--duration-s`
+  (total budget split across clients), `--moves`, `--chats`,
+  `--reconnect-every`, `--gap-ms`, `--timeout-ms`, `--no-create`,
+  `--progress`; prints a `soak_report` JSON (exit 0/1/2).
+  `tools/soak/run_soak.sh` provisions two soak accounts in a fresh state DB,
+  runs server + client with metrics/log/progress files, and stops the server
+  cleanly. Docs: `formats/net-protocol.md`, `formats/cli.md`. Baseline
+  report `reports/soak-baseline.md` (30 s local loopback, PRC8_Tester, 71
+  cycles, 0 errors/timeouts, flat RSS). Tests `tests/soak_tests.nim` (5);
+  217/217 total. Deferred: 72 h wall-clock run + LAN co-op gate run.
+
 ## 0.22.0 — 2026-12-28
 - M3.2 login/char select-create + world replication over the M3.1 protocol:
   `src/newnw/worldserver.nim` (`GameServer`) binds in-world sessions to a

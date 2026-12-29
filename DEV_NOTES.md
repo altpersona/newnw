@@ -196,55 +196,63 @@ greenfield (V0 exists to kill that risk early).
 - **Legal line**: assets are owned copies; personal/server play fine; no
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
-## Handoff (2026-12-28, segment #13)
 
-M3.2 complete (0.22.0): login/char select-create + world replication.
+## Handoff (2026-12-28, segment #14)
+
+M3.3 complete (0.23.0): soak harness + metrics/logs baseline. (M3.2 world
+replication is complete in 0.22.0 — see git history / CHANGELOG.)
 Delivered:
-- `src/newnw/worldserver.nim` — `GameServer` wrapping `ServerCore` + `World`
-  + vaults: `handleDatagram` (core pass-through plus world kinds),
-  PC attach/import/detach/save, `tick`, `advance`, chunked `area` snapshots
-  and `state` deltas, chat + script-log forwarding, DM commands,
-  char create, `pollWorldOnce` UDP loop with outbox flush.
-- `src/newnw/save.nim` — `newnw-character` v1 vault doc:
-  `saveCharacter(w, pcId)` / `importCharacter(w, data, fallbackArea)`
-  round-trip sheet, combat, applied effects, inventory/items/item-properties,
-  gold, locals (incl. object/location/effect/property remap), referenced
-  locations and quest log; item/effect/location handles remapped on import,
-  walkmesh-snapped placement, saved-area resref match else module entry.
-- `src/newnw/protocol.nim` — packet kinds 14–22 (`move`, `state`, `chat`,
-  `chatMsg`, `dm`, `dmResult`, `area`, `createChar`, `charCreated`);
-  `server.nim` rejects them as unexpected on the core-only path.
-- `src/newnw/world.nim` — `moveRequest*` (walkmesh A* movement intent),
-  `spawnCreatureTemplateAt*` (explicit area/position `.utc` spawn, shared
-  with summon template spawn).
-- `src/newnw/natives.nim` — `EngineCtx.pcPublicKeys` + native 369
-  `GetPCPublicCDKey(oPC, bForDMCheck)` (flag ignored; returns presented
-  public part or empty).
-- CLI `newnw server` — `--root`, repeatable `--hak`, `--module-file`,
-  `--user-dir`, `--speed`; builds resman stack and loads module/rules when
-  content is present, world-backed UDP loop otherwise auth-only.
-- Headless deploy: `Dockerfile` (named `nwn-vendor` build context for
-  `../nwn/vendor`), `docker-compose.yml`, `docker/entrypoint.sh`. Built
-  image verified with `docker build`; container `account create/list` and
-  auth-only server startup (`listening ... areas=0`) smoke-tested.
-- Docs/specs: `formats/net-protocol.md` (kinds, world attach/replication/
-  intents, errors, CLI/Docker), `formats/accounts.md` (vault doc format,
-  GetPCPublicCDKey), `formats/cli.md` (server flags).
-- Tests: `tests/worldserver_tests.nim` (12 tests: char create + enter +
-  snapshot + CD key, snapshot chunk cap, movement + deltas, chat/script
-  forwarding, DM commands, char-create validation, bye save/re-enter,
-  idle-disconnect resume same object, auth resume binding, UDP loopback
-  world handshake, vault doc round-trip incl. item/effect/local/quest
-  remap, invalid docs).
+- `src/newnw/metrics.nim` — `ServerMetrics` counters + JSONL serializers:
+  `metricsJson` snapshot (`type=metrics`, ts, uptimeMs, `rssKb`, gauges
+  sessions/inWorld/worldObjects/areas, counters packetsIn/Out, malformed,
+  sessionsOpened, authOk/Fail, enters, resumes, byes, disconnects,
+  createChars, worldMsgs, moveReqs, chatMsgs, dmCmds, errors, sendErrors,
+  worldTicks, worldSimMs, pcSaves, pcSaveFails) and `eventLine` JSONL
+  event records.
+- `src/newnw/worldserver.nim` — `GameServer.metrics` + `onEvent` hook:
+  counters at session/auth/enter/bye/disconnect/save/world-msg/error/sim
+  sites; `metricsSnapshot`; structured events `auth_ok`, `auth_fail`,
+  `char_create`, `enter`, `enter_failed`, `leave`, `bye`, `pc_save`,
+  `malformed`, `send_error`, `recv_error`. Fixed `flushOutbox` cursor bug
+  (`let o = outbox[i]` dangled after `delete`) using `move` before delete.
+- `src/newnw/soak.nim` — transport-agnostic soak client/driver: in-process
+  router + real UDP wire; co-op phase (all clients in area, cross-client
+  chat delivery verified, moves) then per-client cycles (auth/list/create/
+  select/move/chat/bye) with periodic abrupt-drop reconnect-resume
+  (`reconnectEvery`) asserting same PC, and area snapshot checks; JSON
+  report + progress lines.
+- CLI `newnw server` — `--metrics-file <path>`, `--metrics-interval <sec>`
+  (default 60; startup + periodic + SIGINT/SIGTERM final flush),
+  `--log-file <path>` (JSONL events), `--log-json` (JSONL stderr); clean
+  signal shutdown. CLI `newnw soak` — `--url`, repeatable `--client
+  account:password[:slot]`, `--slot`, `--cycles`, `--duration-s` (total
+  wall budget split across clients), `--moves`, `--chats`,
+  `--reconnect-every`, `--gap-ms`, `--timeout-ms`, `--no-create`,
+  `--progress`; prints `soak_report` JSON, exit 0/1/2.
+- `tools/soak/run_soak.sh` — local wrapper: fresh state DB with two soak
+  accounts, server with metrics/log files, wait for listen banner, run
+  soak, SIGTERM server, report paths. `reports/soak-baseline.md` — 30 s
+  local loopback baseline on PRC8_Tester (2 clients, 71 cycles, 73
+  sessions, 13 resumes, 0 errors/timeouts, 60 PC saves, RSS flat 396.6 MB
+  after warmup, worldObjects 382 / areas 21).
+- Docs: `formats/net-protocol.md` (metrics/logs/soak section),
+  `formats/cli.md` (server flags + soak + wrapper). Tests
+  `tests/soak_tests.nim` (5: metrics counters/events, auth-fail counters,
+  eventLine JSONL, in-process 2-client co-op/reconnect soak, UDP socket
+  soak with pump).
 
-Verification: full `nim c -r tests/all.nim` green (212/212);
-`docker build --build-context nwn-vendor=../nwn/vendor -t newnw-server:test .`
-succeeded; container CLI + server startup smoke-tested.
+Verification: full `nim c -r tests/all.nim` green (217/217); built
+`bin/newnw`; `tools/soak/run_soak.sh --duration-s 30 --reconnect-every 5`
+against PRC8_Tester passed (exit 0) with metrics/logs/report inspected,
+including SIGTERM final metrics snapshot.
 
-Next up: M3.3 soak harness + metrics/logs baseline (72 h headless soak,
-2 clients co-op/reconnect gate). Parallel open items unchanged: P0.6 legacy
-protocol spike, full-EE data refresh, oracle combat dual-run capture.
-Deferred from M3.2: client inventory/equipment/dialogue/use/trigger intents,
-module OnClientEnter/PC spawn hooks, visual event/dialogue replication,
-generic payload fragmentation, transport crypto/rate limiting,
-`GetPCPlayerName`/`GetPCIPAddress`, periodic live-session PC saves.
+Next up: M3 gate wall-clock runs — launch the 72 h soak
+(`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
+--report-dir reports/soak-72h`, tmux/systemd) and a 2-client co-op run over
+LAN; record results in `reports/soak-72h.md` (TODO M3 gate run item).
+Parallel open items unchanged: P0.6 legacy protocol spike, full-EE data
+refresh for V0, oracle combat dual-run capture. Deferred from M3.2:
+client inventory/equipment/dialogue/use/trigger intents, module
+OnClientEnter/PC spawn hooks, visual event/dialogue replication, generic
+payload fragmentation, transport crypto/rate limiting, `GetPCPlayerName`/
+`GetPCIPAddress`, periodic live-session PC saves.

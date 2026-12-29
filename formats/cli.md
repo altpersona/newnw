@@ -88,3 +88,36 @@ content DB). Specs: `formats/accounts.md`, `formats/net-protocol.md`.
   count. Headless container deploy via root `Dockerfile` + `docker-compose.yml`
   (see `formats/net-protocol.md`); verified 2026-12-28 by `docker build` and
   smoke-running auth-only server + `account` CLI inside the image.
+
+## M3.3 server metrics/logs and soak driver
+
+`newnw server` gains `--metrics-file <path>` (append JSONL metrics snapshots),
+`--metrics-interval <sec>` (default 60, 0 disables; startup + periodic + on
+SIGINT/SIGTERM), `--log-file <path>` (append JSONL event log) and
+`--log-json` (stderr log lines as JSONL). Record fields and events are
+specified in `formats/net-protocol.md`.
+
+```
+newnw soak --url <host:port> --client <account>:<password>[:slot] [--client ...]
+           [--slot <name>] [--cycles N] [--duration-s <sec>] [--moves N]
+           [--chats N] [--reconnect-every N] [--gap-ms N] [--timeout-ms N]
+           [--no-create] [--progress]
+```
+
+`soak` runs the headless soak client (co-op phase + repeated
+connect/enter/move/chat/bye cycles with periodic reconnect-resume), prints a
+`soak_report` JSON document to stdout and exits 0 on success, 1 on failure,
+2 on usage error. `--slot` is the default vault slot for clients without an
+explicit third `--client` field; `--no-create` refuses to create a missing
+character; `--progress` writes JSONL progress lines to stderr.
+
+Local wrapper (builds the state DB/accounts, starts and stops the server):
+
+```
+tools/soak/run_soak.sh --duration-s 60 [--cycles N] [--module-file PATH]
+                       [--root DIR] [--port PORT] [--report-dir DIR]
+```
+
+Exit 0 when the soak report is ok. Outputs under the report directory:
+`metrics.jsonl`, `server.jsonl`, `server.out`, `server.err`,
+`soak-progress.jsonl`, `soak-report.json` (plus `state.sqlite`).

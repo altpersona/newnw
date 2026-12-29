@@ -123,12 +123,19 @@ open decisions). Execution plan: ACTION_PLAN.md.
   event/dialogue replication, generic payload fragmentation, transport
   crypto/rate limiting, `GetPCPlayerName`/`GetPCIPAddress`, periodic live PC
   saves.
-- [ ] **M3.3 Soak harness + metrics/logs baseline**: headless fixture
-  module soak driver (repeated connect/enter/move/chat/bye cycles with
-  reconnects), structured server log/metrics output (sessions, packets,
-  errors, world sim ms, PC saves), 72 h soak run with leak/error checks
-  and baseline report — gate: 2 clients co-op over LAN, reconnect keeps
-  state, 72 h clean headless soak.
+- [x] **M3.3 Soak harness + metrics/logs baseline**: headless soak driver
+  `newnw soak` (co-op phase + repeated connect/enter/move/chat/bye cycles,
+  abrupt-drop reconnect-resume, area snapshot checks), structured server
+  metrics JSONL + event logs (`--metrics-file`, `--metrics-interval`,
+  `--log-file`, `--log-json`, SIGINT/SIGTERM flush, `rssKb` gauge), wrapper
+  `tools/soak/run_soak.sh`, baseline report `reports/soak-baseline.md`
+  (30 s local loopback, PRC8_Tester, 71 cycles, 0 errors/timeouts, flat
+  RSS), `tests/soak_tests.nim` (5); 217/217 tests.
+- [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
+  (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
+  --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
+  co-op run over LAN; verify clean report + flat `rssKb`/world gauges and
+  record results in `reports/soak-72h.md`.
 - [ ] **Oracle combat dual-run capture**: build a combat-capable oracle
   fixture module (CreateObject/spawn with controlled sheets) and compare
   round counts, damage distributions and XP totals against `CombatStats`

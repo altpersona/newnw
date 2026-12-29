@@ -25,6 +25,7 @@ import cdkey_tests
 import accounts_tests
 import server_tests
 import worldserver_tests
+import soak_tests
 
 proc newTempDir(tag: string): string =
   result = getTempDir() / ("newnw_test_" & tag & "_" & $getCurrentProcessId())

@@ -265,3 +265,57 @@ container runs the CLI instead (`docker compose run --rm server account
 create ...`). Build verified: `docker build --build-context
 nwn-vendor=../nwn/vendor -t newnw-server:test .`; run smoke-tested inside the
 image (auth-only server listen line + account CLI).
+
+## Metrics, structured logs and soak harness (M3.3)
+
+`GameServer.metrics` counts server activity; `metrics.snapshot` serializes a
+JSONL record. `newnw server` writes one snapshot at startup, every
+`--metrics-interval` seconds (default 60, `0` disables), and on clean
+shutdown (`SIGINT`/`SIGTERM`). `--metrics-file <path>` appends the JSONL
+records to a file; the same line goes to the server log sink.
+
+Fields: `type=metrics`, `ts`, `uptimeMs`, `rssKb` (current resident set on
+Linux, 0 elsewhere), gauges `sessions`, `inWorld`, `worldObjects`, `areas`,
+counters `packetsIn`, `packetsOut`, `malformed`, `sessionsOpened`, `authOk`,
+`authFail`, `enters`, `resumes`, `byes`, `disconnects`, `createChars`,
+`worldMsgs`, `moveReqs`, `chatMsgs`, `dmCmds`, `errors` (error replies and
+DM errors), `sendErrors`, `worldTicks`, `worldSimMs`, `pcSaves`,
+`pcSaveFails`. Counters are cumulative since server start; gauges are
+sampled at snapshot time.
+
+Structured server events are JSONL records
+`{"ts":<ms>,"event":<name>,...fields}`. Events: `auth_ok`, `auth_fail`,
+`char_create`, `enter` (with `resumed`), `enter_failed`, `leave` (with
+`deliberate`), `bye`, `pc_save` (failure detail), `malformed`, `send_error`,
+`recv_error`, plus `log` for loop messages. `--log-file <path>` appends
+event records; `--log-json` makes the stderr log JSONL instead of text.
+The listen banner (`newnw server listening on udp://...`) stays on stdout.
+
+`newnw soak` is the headless client driver: it runs a co-op phase with all
+clients in world together (cross-client chat delivery check + simultaneous
+moves), then per-client cycles of connect (`hello`/`auth`/`listChars`/
+`charCreate` when missing/`selectChar`) -> move/chat actions -> `bye`. Every
+`--reconnect-every N` cycles a client drops without `bye` and the next
+connect must resume the same PC inside the resume window; each cycle checks
+the area snapshot arrived. It emits a JSON report
+(`type=soak_report`, `ok`, `elapsedMs`, `stats`, `failures`) to stdout and
+exits 0/1; `--progress` writes one `soak_progress` JSONL line per finished
+cycle to stderr. `--cycles N` sets cycles per client; otherwise
+`--duration-s S` sets the total wall-clock budget (split evenly across
+clients, which step sequentially after the co-op phase). `--client
+account:password[:slot]` is repeatable (two or more for co-op). Passwords on
+the command line are test-only; use throwaway soak accounts.
+
+`tools/soak/run_soak.sh` wraps a local run: creates two soak accounts in a
+fresh state DB under the report dir, starts `newnw server` with
+`--metrics-file`/`--log-file`/`--log-json`, waits for the listen banner, runs
+`newnw soak`, sends SIGTERM, and prints the report/metrics paths. Example for
+the 72 h soak (in `tmux`/`screen` or a systemd unit):
+
+```
+tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50 \
+  --report-dir reports/soak-72h
+```
+
+Baseline (30 s local loopback, PRC8_Tester module, 2 clients) is recorded in
+`reports/soak-baseline.md`.

@@ -6,8 +6,8 @@
 import std/[algorithm, json, net, options, posix, sequtils, strutils, tables,
             times]
 
-import newnw/[accounts, combat, natives, protocol, rules, save, server, space,
-              world]
+import newnw/[accounts, combat, metrics, natives, protocol, rules, save,
+              server, space, world]
 
 const
   MaxChatLength* = 256
@@ -49,6 +49,8 @@ type
     logsCursor*: int
     simSpeed*: float32
     lastRealMs*: int64
+    metrics*: ServerMetrics
+    onEvent*: proc (event: string; fields: JsonNode)
 
 proc newGameServer*(store: AccountStore; world: World;
                     config = defaultServerConfig();
@@ -63,7 +65,22 @@ proc newGameServer*(store: AccountStore; world: World;
     outbox: @[],
     logsCursor: if world != nil: world.host.ctx.logs.len else: 0,
     simSpeed: 1.0'f32,
-    lastRealMs: 0)
+    lastRealMs: 0,
+    metrics: newServerMetrics(),
+    onEvent: nil)
+
+proc emitEvent(gs: GameServer; event: string; fields: JsonNode = nil) =
+  if gs.onEvent != nil: gs.onEvent(event, fields)
+
+proc metricsSnapshot*(gs: GameServer): JsonNode =
+  ## Structured metrics record for the live server state (counters + gauges).
+  var objs = 0
+  var areas = 0
+  if gs.world != nil:
+    objs = gs.world.host.ctx.objects.len
+    areas = gs.world.host.ctx.areas.len
+  metricsJson(gs.metrics, wallNowMs(), gs.core.sessions.len, gs.bindings.len,
+              objs, areas)
 
 proc jstr(p: JsonNode; key: string; default = ""): string =
   if p.kind == JObject and p.hasKey(key) and p[key].kind == JString:
@@ -262,7 +279,10 @@ proc advance*(gs: var GameServer; elapsedMs: int64) =
   ## output, refreshes area deltas/snapshots and prunes expired resumable PCs.
   if not gs.world.isNil and elapsedMs > 0:
     let simDelta = int64(float64(elapsedMs) * float64(gs.simSpeed))
-    if simDelta > 0: gs.world.advance(simDelta)
+    if simDelta > 0:
+      gs.world.advance(simDelta)
+      gs.metrics.worldSimMs += uint64(simDelta)
+      inc gs.metrics.worldTicks
   gs.pumpLogs()
   if gs.world.isNil: return
   let ctx = gs.world.host.ctx
@@ -336,14 +356,22 @@ proc savePcToVault(gs: GameServer; b: Binding; pcId: uint32): bool =
   try:
     let payload = saveCharacter(gs.world, pcId)
     gs.core.store.vaultPut(b.accountId, b.slot, payload)
+    inc gs.metrics.pcSaves
     true
-  except CatchableError:
+  except CatchableError as e:
+    inc gs.metrics.pcSaveFails
+    gs.emitEvent("pc_save", %*{"ok": false, "pcId": js(pcId),
+      "slot": js(b.slot), "error": js(e.msg)})
     false
 
 proc detachSession(gs: var GameServer; sid: uint32; deliberate: bool) =
   if not gs.bindings.hasKey(sid): return
   let b = gs.bindings[sid]
   gs.bindings.del sid
+  gs.emitEvent("leave", %*{"sid": js(sid), "pcId": js(b.pcId),
+    "account": js(b.accountName), "slot": js(b.slot),
+    "area": js(b.areaId), "deliberate": js(deliberate)})
+  if not deliberate: inc gs.metrics.disconnects
   if gs.world.isNil: return
   let ctx = gs.world.host.ctx
   if not ctx.objects.hasKey(b.pcId): return
@@ -553,6 +581,8 @@ proc handleCreateChar(gs: var GameServer; sess: Session;
     return @[errReply(pkt.sessionId, pkt.seq, "save_failed", e.msg)]
   discard ctx.destroyObject(pcId)
   gs.core.store.vaultPut(sess.accountId, slot, payload)
+  gs.emitEvent("char_create", %*{"account": js(sess.accountName),
+    "slot": js(slot), "name": js(name)})
   @[encodePacket(pkCharCreated, pkt.sessionId, pkt.seq,
     %*{"ok": true, "slot": slot, "name": name, "class": js(cls),
        "race": js(race), "level": js(ch.totalLevel), "hp": js(ch.maxHp)},
@@ -576,11 +606,18 @@ proc handleWorldPacket(gs: var GameServer; pkt: Packet;
     return gs.handleCreateChar(sess, pkt)
   if sess.state != ssInWorld or not gs.bindings.hasKey(pkt.sessionId):
     return @[errReply(pkt.sessionId, pkt.seq, "bad_state", "not in world")]
+  inc gs.metrics.worldMsgs
   result =
     case pkt.kind
-    of pkMove: gs.handleMove(pkt)
-    of pkChat: gs.handleChat(pkt)
-    of pkDm: gs.handleDm(pkt)
+    of pkMove:
+      inc gs.metrics.moveReqs
+      gs.handleMove(pkt)
+    of pkChat:
+      inc gs.metrics.chatMsgs
+      gs.handleChat(pkt)
+    of pkDm:
+      inc gs.metrics.dmCmds
+      gs.handleDm(pkt)
     else: @[errReply(pkt.sessionId, pkt.seq, "unexpected_type")]
   gs.pumpLogs()
 
@@ -603,6 +640,8 @@ proc processCoreReplies(gs: var GameServer; replies: seq[string]):
         sess.selectedSlot = ""
         gs.core.sessions[r.sessionId] = sess
         let code = if at.detail == "no_such_char": "no_such_char" else: "bad_save"
+        gs.emitEvent("enter_failed", %*{"sid": js(r.sessionId),
+          "slot": js(slot), "code": js(code), "detail": js(at.detail)})
         result.add encodePacket(pkError, r.sessionId, r.seq,
           %*{"code": code, "message": at.detail}, FlagReply)
         continue
@@ -610,14 +649,30 @@ proc processCoreReplies(gs: var GameServer; replies: seq[string]):
       payload["pc"] = pcInfoJson(gs.world.host.ctx, gs.bindings[r.sessionId].pcId)
       result.add encodePacket(pkEnter, r.sessionId, r.seq, payload, FlagReply)
       let b = gs.bindings[r.sessionId]
+      gs.emitEvent("enter", %*{"sid": js(r.sessionId),
+        "pcId": js(b.pcId), "account": js(b.accountName),
+        "slot": js(b.slot), "area": js(b.areaId), "resumed": js(false)})
       for part in gs.areaSnapshotPayloads(b.areaId):
         result.add encodePacket(pkArea, r.sessionId, r.seq, part, FlagReply)
       gs.syncArea(b.areaId, skipSid = r.sessionId)
     elif r.kind == pkAuthResult:
       result.add raw
-      if r.payload.hasKey("ok") and r.payload["ok"].kind == JBool and
-         r.payload["ok"].getBool and gs.core.sessions.hasKey(r.sessionId):
+      let ok = r.payload.hasKey("ok") and r.payload["ok"].kind == JBool and
+               r.payload["ok"].getBool
+      let resumedVal = r.payload.hasKey("resumed") and
+                       r.payload["resumed"].kind == JBool and
+                       r.payload["resumed"].getBool
+      if not ok:
+        let acc = if gs.core.sessions.hasKey(r.sessionId):
+                    gs.core.sessions[r.sessionId].requestedAccount else: ""
+        gs.emitEvent("auth_fail", %*{"sid": js(r.sessionId),
+          "account": js(acc),
+          "reason": js(jstr(r.payload, "reason"))})
+      elif gs.core.sessions.hasKey(r.sessionId):
         let sess = gs.core.sessions[r.sessionId]
+        gs.emitEvent("auth_ok", %*{"sid": js(r.sessionId),
+          "account": js(sess.accountName), "role": js(sess.role),
+          "resumed": js(resumedVal)})
         if sess.state == ssInWorld and sess.selectedSlot.len > 0 and
            not gs.bindings.hasKey(r.sessionId):
           let oldSid = sess.resumedFrom
@@ -641,6 +696,10 @@ proc processCoreReplies(gs: var GameServer; replies: seq[string]):
             let ctx = gs.world.host.ctx
             if ctx.objects.hasKey(b.pcId):
               gs.bindings[r.sessionId].areaId = ctx.objects[b.pcId].areaId
+              gs.emitEvent("enter", %*{"sid": js(r.sessionId),
+                "pcId": js(b.pcId), "account": js(b.accountName),
+                "slot": js(b.slot), "area": js(b.areaId),
+                "resumed": js(true)})
               let payload = %*{"pc": pcInfoJson(gs.world.host.ctx, b.pcId), "resumed": true,
                 "simMs": js(gs.world.simMs), "round": js(gs.world.round),
                 "time": js($gs.world.clock.parts)}
@@ -651,16 +710,13 @@ proc processCoreReplies(gs: var GameServer; replies: seq[string]):
                                         FlagReply)
     elif r.kind == pkByeAck:
       result.add raw
+      gs.emitEvent("bye", %*{"sid": js(r.sessionId)})
       gs.detachSession(r.sessionId, deliberate = true)
     else:
       result.add raw
 
-proc handleDatagram*(gs: var GameServer; data, remote: string): seq[string] =
-  ## Processes one client datagram. Returns replies to the sending endpoint;
-  ## broadcasts (other sessions, world state/chat) queue in `gs.outbox`.
-  let pktOpt = decodePacket(data)
-  if pktOpt.isNone: return @[]
-  let pkt = pktOpt.get
+proc handleDatagramInner(gs: var GameServer; pkt: Packet; raw, remote: string):
+    seq[string] =
   if pkt.kind == pkAuth:
     if pkt.payload.hasKey("keys") and pkt.payload["keys"].kind == JArray and
        pkt.payload["keys"].len > 0 and
@@ -668,9 +724,57 @@ proc handleDatagram*(gs: var GameServer; data, remote: string): seq[string] =
       gs.pendingKeys[pkt.sessionId] = pkt.payload["keys"][0].getStr
   if pkt.kind in {pkMove, pkChat, pkDm, pkCreateChar}:
     return gs.handleWorldPacket(pkt, remote)
-  let replies = gs.core.handleDatagram(data, remote)
+  let replies = gs.core.handleDatagram(raw, remote)
   result = gs.processCoreReplies(replies)
   gs.pumpLogs()
+
+proc handleDatagram*(gs: var GameServer; data, remote: string): seq[string] =
+  ## Processes one client datagram. Returns replies to the sending endpoint;
+  ## broadcasts (other sessions, world state/chat) queue in `gs.outbox`.
+  ## Updates `gs.metrics` and emits structured events.
+  inc gs.metrics.packetsIn
+  let pktOpt = decodePacket(data)
+  if pktOpt.isNone:
+    inc gs.metrics.malformed
+    gs.emitEvent("malformed", %*{"bytes": js(data.len)})
+    return @[]
+  let pkt = pktOpt.get
+  let outboxBefore = gs.outbox.len
+  result = gs.handleDatagramInner(pkt, data, remote)
+  if gs.outbox.len > outboxBefore:
+    gs.metrics.packetsOut += uint64(gs.outbox.len - outboxBefore)
+  gs.metrics.packetsOut += uint64(result.len)
+  for raw in result:
+    let rOpt = decodePacket(raw)
+    if rOpt.isNone: continue
+    let r = rOpt.get
+    case r.kind
+    of pkChallenge:
+      inc gs.metrics.sessionsOpened
+    of pkError:
+      inc gs.metrics.errors
+    of pkAuthResult:
+      let ok = r.payload.hasKey("ok") and r.payload["ok"].kind == JBool and
+               r.payload["ok"].getBool
+      if ok:
+        inc gs.metrics.authOk
+        if r.payload.hasKey("resumed") and r.payload["resumed"].kind == JBool and
+           r.payload["resumed"].getBool:
+          inc gs.metrics.resumes
+      else:
+        inc gs.metrics.authFail
+    of pkEnter:
+      inc gs.metrics.enters
+    of pkByeAck:
+      inc gs.metrics.byes
+    of pkCharCreated:
+      inc gs.metrics.createChars
+    of pkDmResult:
+      if r.payload.hasKey("ok") and r.payload["ok"].kind == JBool and
+         not r.payload["ok"].getBool:
+        inc gs.metrics.errors
+    else:
+      discard
 
 # ---- UDP loop driver ----
 
@@ -678,7 +782,9 @@ proc flushOutbox(gs: var GameServer; sock: Socket;
                  log: proc (msg: string) = nil) =
   var i = 0
   while i < gs.outbox.len:
-    let o = gs.outbox[i]
+    # move out before deleting: `let o = outbox[i]` is a cursor into the seq
+    # and would dangle after delete
+    var o = move(gs.outbox[i])
     gs.outbox.delete(i)
     let cut = o.remote.rfind(':')
     if cut <= 0: continue
@@ -690,6 +796,9 @@ proc flushOutbox(gs: var GameServer; sock: Socket;
       let ip = parseIpAddress(host)
       sock.sendTo(ip, Port(portNum), o.data)
     except CatchableError as e:
+      inc gs.metrics.sendErrors
+      gs.emitEvent("send_error", %*{"remote": js(o.remote),
+        "error": js(e.msg)})
       if log != nil: log("send error: " & e.msg)
 
 proc pollWorldOnce*(sock: Socket; gs: var GameServer; timeoutMs: int;
@@ -710,9 +819,14 @@ proc pollWorldOnce*(sock: Socket; gs: var GameServer; timeoutMs: int;
         for r in gs.handleDatagram(data, remote):
           try: sock.sendTo(ip, port, r)
           except CatchableError as e:
+            inc gs.metrics.sendErrors
+            gs.emitEvent("send_error", %*{"remote": js(remote),
+              "error": js(e.msg)})
             if log != nil: log("send error: " & e.msg)
         result = true
     except CatchableError as e:
+      inc gs.metrics.errors
+      gs.emitEvent("recv_error", %*{"error": js(e.msg)})
       if log != nil: log("recv error: " & e.msg)
   let now = int64(epochTime() * 1000.0)
   if gs.lastRealMs == 0:

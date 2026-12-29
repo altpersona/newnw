@@ -15,3 +15,6 @@ __pycache__/
 
 # scheduled session state
 Saved/
+
+# soak run output dirs
+reports/soak-*/

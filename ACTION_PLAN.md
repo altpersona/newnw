@@ -58,7 +58,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
-| M3 — server + MP | 3 | 2 | 2 clients co-op; reconnect; 72h soak |
+| M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
 | M3.5 — bridge | 1+ | 0 | spike verdict (go/no-go), then scoped WPs |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
@@ -330,6 +330,28 @@ Session log:
   crypto/rate limiting, `GetPCPlayerName`/`GetPCIPAddress`, periodic live PC
   saves, M3.3 soak. Next: M3.3 72h soak harness + metrics/logs baseline (or
   P0.6 legacy protocol spike in parallel).
+- 2026-12-28 S2q (ocgo, segment #14) — M3.3 soak harness + metrics/logs
+  baseline: `metrics.nim` (`ServerMetrics`, `metricsJson` with `rssKb`,
+  `eventLine`); `GameServer` counters for packets/malformed/sessions/auth/
+  enters/resumes/byes/disconnects/creates/world msgs/errors/send errors/
+  world ticks+sim ms/PC saves and structured events (`auth_ok`, `auth_fail`,
+  `char_create`, `enter`, `enter_failed`, `leave`, `bye`, `pc_save`,
+  `malformed`, `send_error`, `recv_error`). `newnw server` flags
+  `--metrics-file`, `--metrics-interval` (startup/periodic/SIGINT+SIGTERM
+  flush), `--log-file`, `--log-json`; graceful signal shutdown; fixed
+  `flushOutbox` cursor-after-delete bug with `move`. `soak.nim` client
+  driver (in-process router + UDP wire): co-op phase (cross-client chat,
+  simultaneous moves) then per-client connect/enter/move/chat/bye cycles
+  with abrupt-drop resume every N and area-snapshot checks; CLI `newnw soak`
+  (repeatable `--client`, `--cycles`/`--duration-s` split across clients,
+  `--progress`, `soak_report` JSON, exit 0/1/2); wrapper
+  `tools/soak/run_soak.sh`. Baseline 30 s local loopback on PRC8_Tester:
+  71 cycles, 73 sessions, 13 resumes, 0 errors/timeouts, 60 PC saves, RSS
+  flat 396.6 MB after warmup → `reports/soak-baseline.md`. Docs
+  `formats/net-protocol.md`, `formats/cli.md`; tests `soak_tests.nim`
+  (5); 217/217 tests. **M3.3 done (3/3 M3); progress 28/39 WPs (~72%).**
+  M3 gate remaining: 72 h wall-clock soak launch + 2-client LAN co-op run
+  (harness ready, tracked in TODO). Deferred unchanged from M3.2.
 
 ## 2. Proposed source layout
 

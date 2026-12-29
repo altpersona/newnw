@@ -1,16 +1,16 @@
 ## newnw CLI entry point.
 
-import std/[net, options, os, strutils]
+import std/[json, net, options, os, posix, strutils]
 
 import newnw/layers
 import newnw/resman_cmd
 import newnw/[contentdb, importer, dbcli]
 import newnw/[oracle, runner]
 import newnw/[fixture, world, save, stats, rules]
-import newnw/[accounts, cdkey, server, worldserver]
+import newnw/[accounts, cdkey, metrics, server, soak, worldserver]
 
 const AppName = "newnw"
-const AppVersion = "0.22.0"
+const AppVersion = "0.23.0"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)
@@ -58,7 +58,12 @@ Usage:
   newnw cdkey unban <public-key> [--db <path>]
   newnw server [--db <path>] [--bind <addr>] [--port <port>] [--module <name>]
                [--root data/base] [--hak <path>]... [--module-file <path>]
-               [--user-dir <dir>] [--speed <float>]
+               [--user-dir <dir>] [--speed <float>] [--metrics-file <path>]
+               [--metrics-interval <sec>] [--log-file <path>] [--log-json]
+  newnw soak --url <host:port> --client <account>:<password>[:slot]
+             [--client ...] [--slot <name>] [--cycles N] [--duration-s <sec>]
+             [--moves N] [--chats N] [--reconnect-every N] [--gap-ms N]
+             [--timeout-ms N] [--no-create] [--progress]
 
   account create/passwd read the password from one stdin line.
 """
@@ -689,6 +694,11 @@ proc runCdkey(args: seq[string]): int =
     return 2
   0
 
+var serverStop {.volatile.} = false
+
+proc handleStopSignal(sig: cint) {.noconv.} =
+  serverStop = true
+
 proc runServer(args: seq[string]): int =
   var dbPath = DefaultStateDb
   var bindAddr = "127.0.0.1"
@@ -699,6 +709,10 @@ proc runServer(args: seq[string]): int =
   var moduleFile = ""
   var haks: seq[string] = @[]
   var speed = 1.0'f32
+  var metricsFile = ""
+  var metricsInterval = 60.0
+  var logFile = ""
+  var logJson = false
   var i = 0
   while i < args.len:
     case args[i]
@@ -744,6 +758,24 @@ proc runServer(args: seq[string]): int =
       except ValueError:
         stderr.writeLine("bad speed: " & args[i])
         return 2
+    of "--metrics-file":
+      if i + 1 >= args.len: return 2
+      inc i
+      metricsFile = args[i]
+    of "--metrics-interval":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: metricsInterval = parseFloat(args[i])
+      except ValueError:
+        stderr.writeLine("bad metrics interval: " & args[i])
+        return 2
+      if metricsInterval < 0: metricsInterval = 0
+    of "--log-file":
+      if i + 1 >= args.len: return 2
+      inc i
+      logFile = args[i]
+    of "--log-json":
+      logJson = true
     else:
       stderr.writeLine("unknown option: " & args[i])
       return 2
@@ -784,9 +816,215 @@ proc runServer(args: seq[string]): int =
   let (host, boundPort) = sock.getLocalAddr()
   echo "newnw server listening on udp://", host, ":", boundPort, " module=",
     (if moduleName.len > 0: moduleName else: "(none)"), " areas=", world.host.ctx.areas.len
-  let log = proc (msg: string) = stderr.writeLine("newnw server: ", msg)
-  while true:
+  var logF: File
+  var haveLogFile = false
+  if logFile.len > 0:
+    let parent = logFile.parentDir
+    if parent.len > 0 and not dirExists(parent): createDir(parent)
+    try:
+      logF = open(logFile, fmAppend)
+      haveLogFile = true
+    except CatchableError as e:
+      stderr.writeLine("cannot open log file: ", e.msg)
+      return 1
+  var metricsFileReady = false
+  if metricsFile.len > 0:
+    let parent = metricsFile.parentDir
+    if parent.len > 0 and not dirExists(parent): createDir(parent)
+    try:
+      var probe = open(metricsFile, fmAppend)
+      probe.close()
+      metricsFileReady = true
+    except CatchableError as e:
+      stderr.writeLine("cannot open metrics file: ", e.msg)
+      return 1
+  let writeLogLine = proc (line: string) =
+    if haveLogFile:
+      try:
+        logF.writeLine(line)
+        logF.flushFile()
+      except CatchableError: discard
+  gs.onEvent = proc (event: string; fields: JsonNode) =
+    let line = eventLine(event, fields)
+    writeLogLine(line)
+    if logJson:
+      stderr.writeLine(line)
+    else:
+      var detail = ""
+      if fields != nil and fields.kind == JObject:
+        detail = " " & $fields
+      stderr.writeLine("newnw server: " & event & detail)
+  let log = proc (msg: string) =
+    if logJson:
+      let line = eventLine("log", %*{"message": msg})
+      writeLogLine(line)
+      stderr.writeLine(line)
+    else:
+      stderr.writeLine("newnw server: ", msg)
+  template emitMetrics() =
+    let snap = gs.metricsSnapshot()
+    let line = $snap
+    if metricsFileReady:
+      try:
+        var f = open(metricsFile, fmAppend)
+        f.writeLine(line)
+        f.flushFile()
+        f.close()
+      except CatchableError as e:
+        stderr.writeLine("metrics write error: ", e.msg)
+    writeLogLine(line)
+    if logJson: stderr.writeLine(line)
+  serverStop = false
+  discard posix.signal(SIGINT, handleStopSignal)
+  discard posix.signal(SIGTERM, handleStopSignal)
+  var lastMetricsMs = wallNowMs()
+  emitMetrics()
+  while not serverStop:
     discard pollWorldOnce(sock, gs, 20, log)
+    if metricsInterval > 0 and
+       wallNowMs() - lastMetricsMs >= int64(metricsInterval * 1000.0):
+      lastMetricsMs = wallNowMs()
+      emitMetrics()
+  emitMetrics()
+  if haveLogFile:
+    try: logF.close()
+    except CatchableError: discard
+  sock.close()
+  0
+
+proc runSoakCmd(args: seq[string]): int =
+  var url = ""
+  var rawClients: seq[tuple[account, password, slot: string]] = @[]
+  var slot = "hero"
+  var cycles = 0
+  var durationS = 0.0
+  var moves = 2
+  var chats = 2
+  var reconnectEvery = 0
+  var gapMs = 50
+  var timeoutMs = 3000
+  var createSlot = true
+  var progressFlag = false
+  var i = 0
+  while i < args.len:
+    case args[i]
+    of "--url":
+      if i + 1 >= args.len: return 2
+      inc i
+      url = args[i]
+    of "--client":
+      if i + 1 >= args.len: return 2
+      inc i
+      let spec = args[i]
+      let c1 = spec.find(':')
+      if c1 <= 0:
+        stderr.writeLine("--client expects account:password[:slot]")
+        return 2
+      let account = spec[0 ..< c1]
+      let rest = spec[c1 + 1 .. ^1]
+      let c2 = rest.rfind(':')
+      if c2 >= 0:
+        rawClients.add (account, rest[0 ..< c2], rest[c2 + 1 .. ^1])
+      else:
+        rawClients.add (account, rest, "")
+    of "--slot":
+      if i + 1 >= args.len: return 2
+      inc i
+      slot = args[i]
+    of "--cycles":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: cycles = parseInt(args[i])
+      except ValueError:
+        stderr.writeLine("bad cycles: " & args[i])
+        return 2
+    of "--duration-s":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: durationS = parseFloat(args[i])
+      except ValueError:
+        stderr.writeLine("bad duration: " & args[i])
+        return 2
+    of "--moves":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: moves = parseInt(args[i])
+      except ValueError:
+        stderr.writeLine("bad moves: " & args[i])
+        return 2
+    of "--chats":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: chats = parseInt(args[i])
+      except ValueError:
+        stderr.writeLine("bad chats: " & args[i])
+        return 2
+    of "--reconnect-every":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: reconnectEvery = parseInt(args[i])
+      except ValueError:
+        stderr.writeLine("bad reconnect-every: " & args[i])
+        return 2
+    of "--gap-ms":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: gapMs = parseInt(args[i])
+      except ValueError:
+        stderr.writeLine("bad gap-ms: " & args[i])
+        return 2
+    of "--timeout-ms":
+      if i + 1 >= args.len: return 2
+      inc i
+      try: timeoutMs = parseInt(args[i])
+      except ValueError:
+        stderr.writeLine("bad timeout-ms: " & args[i])
+        return 2
+    of "--no-create":
+      createSlot = false
+    of "--progress":
+      progressFlag = true
+    else:
+      stderr.writeLine("unknown option: " & args[i])
+      return 2
+    inc i
+  if url.len == 0 or rawClients.len == 0:
+    stderr.writeLine("soak needs --url and at least one --client")
+    return 2
+  let cut = url.rfind(':')
+  if cut <= 0:
+    stderr.writeLine("bad --url (expect host:port): " & url)
+    return 2
+  let host = url[0 ..< cut]
+  var portNum = 0
+  try: portNum = parseInt(url[cut + 1 .. ^1])
+  except ValueError:
+    stderr.writeLine("bad port in --url: " & url)
+    return 2
+  var clients: seq[ClientSpec] = @[]
+  for rc in rawClients:
+    clients.add ClientSpec(account: rc.account, password: rc.password,
+      slot: if rc.slot.len > 0: rc.slot else: slot)
+  if cycles == 0 and durationS <= 0: cycles = 1
+  let opts = SoakOptions(clients: clients, cycles: cycles,
+    durationMs: int64(durationS * 1000.0), movesPerCycle: max(0, moves),
+    chatsPerCycle: max(0, chats), reconnectEvery: max(0, reconnectEvery),
+    gapMs: max(0, gapMs), timeoutMs: max(100, timeoutMs), createSlot: createSlot)
+  var wires: seq[Wire] = @[]
+  try:
+    for k in 0 ..< clients.len:
+      wires.add newUdpWire(host, Port(portNum))
+  except CatchableError as e:
+    stderr.writeLine("soak connect setup failed: ", e.msg)
+    for w in wires:
+      if w.close != nil: w.close()
+    return 1
+  var progress: proc (line: string) = nil
+  if progressFlag:
+    progress = proc (line: string) = stderr.writeLine(line)
+  let report = runSoak(opts, wires, progress)
+  echo $reportJson(report)
+  if report.ok: 0 else: 1
 
 proc main(): int =
   let args = commandLineParams()
@@ -824,6 +1062,8 @@ proc main(): int =
     return runCdkey(args[1 .. ^1])
   if args[0] == "server":
     return runServer(args[1 .. ^1])
+  if args[0] == "soak":
+    return runSoakCmd(args[1 .. ^1])
   stderr.writeLine("unknown command; try --help")
   return 2
 
