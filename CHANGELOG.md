@@ -1,5 +1,27 @@
 # CHANGELOG — newnw
 
+## 0.30.0 — 2026-12-29
+- Grow natives on demand (PRC8_Tester load/round chain now runs 30 rounds
+  with zero errors): `GetGameDifficulty` (513, default 2),
+  `NWNXGetIsAvailable` (1151 -> 0), `FeetToMeters` (218), `AdjustAlignment`
+  (201, `rules.nim`), `DestroyObject` (241, deferred to end of event-loop
+  pass / sim-clock delay, `World.pendingDestroy`, protects module/area),
+  `SetActionMode`/`GetActionMode` (736/735, `WorldObject.actionModes`),
+  `GetMaster` (319), `GetAssociate` (364), `GetAssociateType` (748),
+  `CreateObject` (243 via `space.createObjectFromTemplate`: creature/item/
+  trigger/door/waypoint/placeable, fires creature OnSpawn), `CopyObject`
+  (600: objects/items into owner inventory/new tag/optional locals),
+  `GetNearestCreature`/`GetNearestCreatureToLocation` (38/226),
+  `StoreCampaignObject`/`RetrieveCampaignObject` (602/603 JSON object
+  records under campaign vtype 5, optional locals). `ExecuteScript` on a
+  missing script is now a silent no-op; `fixture.nim` caches effective
+  2DA sheet ids and cells (the `effective_twoda_sheets` view was ~0.13 s
+  per lookup). 8 new tests; 270/270 pass; local fixture chain asserted
+  error-free for 2 rounds in `world_tests.nim`. Deferred: reputation/
+  perception criteria for GetNearestCreature (needs a faction model),
+  CreateObject store/encounter/AOE/VFX types, CopyObject effects/contained
+  items, campaign-object effects/action queues.
+
 ## 0.29.0 — 2026-12-29
 - M3.5 WP3 in-world message handlers: added CExoLocString wire helpers to
   `src/newnw/legacy_cnw.nim`; `parseCharListResponse`,

@@ -467,6 +467,28 @@ Session log:
   32/39 WPs (~82%). Next: 72 h soak watch/gate (`newnw-soak72`, due
   2026-12-31 22:34 EST), or V0 full-EE asset/data refresh.
 
+- 2026-12-29 S2x (ocgo, segment #21) — Grow natives on demand; PRC8_Tester
+  module-load/round chain now runs 30 rounds with zero errors. Wired
+  `GetGameDifficulty` (513, default 2), `NWNXGetIsAvailable` (1151 -> 0),
+  `FeetToMeters` (218), `AdjustAlignment` (201), `DestroyObject` (241:
+  deferred to end of pass / delay, `World.pendingDestroy`, protects
+  module/area), `SetActionMode`/`GetActionMode` (736/735 bitmask),
+  `GetMaster` (319), `GetAssociate` (364), `GetAssociateType` (748),
+  `CreateObject` (243 via `space.createObjectFromTemplate`: creature/item/
+  trigger/door/waypoint/placeable, creature OnSpawn), `CopyObject` (600),
+  `GetNearestCreature`/`GetNearestCreatureToLocation` (38/226),
+  `StoreCampaignObject`/`RetrieveCampaignObject` (602/603 JSON records
+  vtype 5 + locals). `ExecuteScript` missing script is silent no-op;
+  `fixture.nim` caches effective 2DA sheet ids/cells (view lookup was
+  0.13 s/query). 8 new tests → 270/270; `world_tests` fixture asserts zero
+  errors/stop. Version 0.30.0; docs `formats/{characters,combat,interact,
+  world,space}.md`, `CHANGELOG.md`, `TODO.md`, `DEV_NOTES.md`. Progress
+  32/39 WPs (~82%). Next: M3.5 WP4 legacy in-world decode (Area_ClientArea
+  tile/object payload, GameObjUpdate command stream, tile/lighting/UI
+  config handlers), or 72 h soak watch/gate (`newnw-soak72`, due
+  2026-12-31 22:34 EST), full-EE data refresh; deferred natives:
+  faction/reputation model for GetNearestCreature criteria.
+
 ## 2. Proposed source layout
 
 ```

@@ -116,6 +116,12 @@ non-creatures answer invalid values.
 | 493 | `GetReflexSavingThrow` | total Reflex save | 0 |
 | 699 | `GetBaseAttackBonus` | BAB summed from class tables | 0 |
 | 937 | `SetCurrentHitPoints` | clamp to 0..maxHp (0 = dead) | no-op |
+| 201 | `AdjustAlignment` | shift good/evil or law/chaos (ALL/NEUTRAL/LAWFUL/CHAOTIC/GOOD/EVIL), clamp 0..100 | no-op |
+
+`AdjustAlignment` values: alignment[0] good/evil, alignment[1] law/chaos,
+100 = good/lawful. `ALIGNMENT_NEUTRAL` pulls both axes toward 50 without
+crossing; `ALIGNMENT_ALL` adds the signed shift to both. Party-wide shift
+(`bAllPartyMembers`) is not applied (no party model).
 
 `World` installs these natives when constructed with a `Rules` instance;
 the fixture runner builds rules from its resman stack

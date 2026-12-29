@@ -710,6 +710,7 @@ suite "interaction save/load (M2.8)":
     check ctx.chars[hero].xp == 75
     discard call(w, 456, vmObject(hero), vmInt(1))
     discard call(w, 365, vmObject(hero), vmObject(pet))
+    discard call(w, 736, vmObject(pet), vmInt(1), vmInt(1))  # action mode bit
     discard call(w, 746, vmInt(4))
     w.modOnPlrRest = "m_rest"
     w.modOnPlrDeath = "m_dead"
@@ -724,8 +725,226 @@ suite "interaction save/load (M2.8)":
     check c2.objects[hero2].plot
     check c2.objects[pet2].masterId == hero2
     check c2.objects[pet2].associateType == AssocHenchman
+    check c2.objects[pet2].actionModes == 2
     check w2.maxHenchmen == 4
     check w2.modOnPlrRest == "m_rest"
     check w2.modOnPlrDeath == "m_dead"
     let doc2 = saveWorld(w2)
     check doc2 == doc1
+
+suite "world object natives (on-demand growth)":
+  proc objWorld(): World =
+    var files = initTable[string, string]()
+    files["module.ifo"] = gffBytes(moduleIfo(@["area01"]))
+    files["area01.are"] = gffBytes(areRoot("AreaA", "Area A"))
+    let w = newWorld(scriptResolverWith(files))
+    check loadModule(w, resolverWith(files))
+    w
+
+  proc lifecycleWorld(): World =
+    var files = initTable[string, string]()
+    files["module.ifo"] = gffBytes(moduleIfo(@["area01"]))
+    files["area01.are"] = gffBytes(areRoot("AreaA", "Area A"))
+    let wolf = newGffRoot("UTC ")
+    wolf.putValue("Tag", GffCExoString, GffCExoString("WOLF"))
+    wolf.putValue("LocName", GffCExoLocString, textLoc("Wolf"))
+    wolf.putValue("Race", GffDword, GffDword(6))
+    wolf.putValue("HP", GffShort, GffShort(12))
+    wolf.putValue("CurrentHP", GffShort, GffShort(12))
+    wolf.putValue("ScriptSpawn", GffResRef, GffResRef("spawned"))
+    files["wolf_t.utc"] = gffBytes(wolf)
+    let crate = newGffRoot("UTP ")
+    crate.putValue("Tag", GffCExoString, GffCExoString("CRATE"))
+    crate.putValue("LocName", GffCExoLocString, textLoc("Crate"))
+    crate.putValue("Appearance", GffDword, GffDword(5))
+    files["crate_t.utp"] = gffBytes(crate)
+    let gem = newGffRoot("UTI ")
+    gem.putValue("TemplateResRef", GffResRef, GffResRef("gem_t"))
+    gem.putValue("Tag", GffCExoString, GffCExoString("GEM"))
+    gem.putValue("LocalizedName", GffCExoLocString, textLoc("Gem"))
+    gem.putValue("BaseItem", GffDword, GffDword(24))
+    gem.putValue("StackSize", GffWord, GffWord(1))
+    files["gem_t.uti"] = gffBytes(gem)
+    files["spawned.ncs"] = printBody("spawned")
+    let w = newWorld(scriptResolverWith(files))
+    check loadModule(w, resolverWith(files))
+    w
+
+  test "GetMaster, GetAssociate and GetAssociateType":
+    let w = objWorld()
+    let ctx = w.host.ctx
+    let area = ctx.areas[0]
+    let master = addHero(w, area, "master")
+    let h1 = addCreature(w, area, "h1", 2.0'f32, 0.0'f32)
+    let h2 = addCreature(w, area, "h2", 3.0'f32, 0.0'f32)
+    discard call(w, 365, vmObject(master), vmObject(h1))
+    discard call(w, 365, vmObject(master), vmObject(h2))
+    check call(w, 319, vmObject(h1)).objVal == master
+    check call(w, 319, vmObject(master)).objVal == ObjInvalidRaw2
+    ctx.events.selfId = h1
+    check call(w, 319, vmObject(ObjSelfRaw)).objVal == master
+    check call(w, 748, vmObject(h1)).intVal == 1
+    check call(w, 748, vmObject(master)).intVal == 0
+    check call(w, 364, vmInt(1), vmObject(master), vmInt(1)).objVal == h1
+    check call(w, 364, vmInt(1), vmObject(master), vmInt(2)).objVal == h2
+    check call(w, 364, vmInt(1), vmObject(master), vmInt(3)).objVal ==
+      ObjInvalidRaw2
+    check call(w, 364, vmInt(4), vmObject(master), vmInt(1)).objVal ==
+      ObjInvalidRaw2
+    discard call(w, 366, vmObject(master), vmObject(h1))
+    check call(w, 319, vmObject(h1)).objVal == ObjInvalidRaw2
+    check call(w, 748, vmObject(h1)).intVal == 0
+    check call(w, 364, vmInt(1), vmObject(master), vmInt(1)).objVal == h2
+
+  test "SetActionMode and GetActionMode bitmask":
+    let w = objWorld()
+    let ctx = w.host.ctx
+    let area = ctx.areas[0]
+    let hero = addHero(w, area, "hero")
+    check call(w, 735, vmObject(hero), vmInt(1)).intVal == 0
+    discard call(w, 736, vmObject(hero), vmInt(1), vmInt(1))
+    check call(w, 735, vmObject(hero), vmInt(1)).intVal == 1
+    check call(w, 735, vmObject(hero), vmInt(0)).intVal == 0
+    discard call(w, 736, vmObject(hero), vmInt(3), vmInt(1))
+    check ctx.objects[hero].actionModes == 0b1010
+    discard call(w, 736, vmObject(hero), vmInt(1), vmInt(0))
+    check call(w, 735, vmObject(hero), vmInt(1)).intVal == 0
+    check call(w, 735, vmObject(hero), vmInt(3)).intVal == 1
+    discard call(w, 736, vmObject(hero), vmInt(-1), vmInt(1))
+    discard call(w, 736, vmObject(hero), vmInt(99), vmInt(1))
+    check call(w, 735, vmObject(hero), vmInt(99)).intVal == 0
+    check ctx.objects[hero].actionModes == 0b1000
+
+  test "DestroyObject defers to end of pass, honors delay, protects areas":
+    let w = objWorld()
+    let ctx = w.host.ctx
+    let area = ctx.areas[0]
+    let npc = addCreature(w, area, "npc")
+    discard call(w, 241, vmObject(npc), vmFloat(0.0'f32))
+    check ctx.objects.hasKey(npc)        # valid during the same script
+    w.advance(0)
+    check not ctx.objects.hasKey(npc)
+    let npc2 = addCreature(w, area, "npc2")
+    discard call(w, 241, vmObject(npc2), vmFloat(0.5'f32))
+    w.advance(400)
+    check ctx.objects.hasKey(npc2)
+    w.advance(200)
+    check not ctx.objects.hasKey(npc2)
+    discard call(w, 241, vmObject(area), vmFloat(0.0'f32))
+    w.advance(0)
+    check ctx.objects.hasKey(area)
+    discard call(w, 241, vmObject(ObjInvalidRaw2), vmFloat(0.0'f32))
+
+  test "CreateObject, CopyObject and GetNearestCreature":
+    let w = lifecycleWorld()
+    let ctx = w.host.ctx
+    let area = ctx.areas[0]
+    let loc = call(w, 215, vmVector(10.0'f32, 20.0'f32, 0.0'f32),
+                   vmObject(area), vmFloat(0.5'f32))
+    let wolf = call(w, 243, vmInt(1), vmString("wolf_t"), loc, vmInt(0),
+                    vmString("CACHE"))
+    let wid = wolf.objVal
+    check wid != 0'u32
+    check ctx.objects[wid].kind == okCreature
+    check ctx.objects[wid].tag == "CACHE"
+    check ctx.objects[wid].resref == "wolf_t"
+    check ctx.objects[wid].posX == 10.0'f32
+    check ctx.objects[wid].posY == 20.0'f32
+    check ctx.chars[wid].maxHp == 12
+    check ctx.logs == @["spawned"]      # CreateObject runs OnSpawn
+    let crate = call(w, 243, vmInt(64), vmString("crate_t"), loc, vmInt(0),
+                     vmString("BOX"))
+    check ctx.objects[crate.objVal].kind == okPlaceable
+    check ctx.objects[crate.objVal].tag == "BOX"
+    check ctx.objects[crate.objVal].appearance == 5
+    let gem = call(w, 243, vmInt(2), vmString("gem_t"), loc, vmInt(0),
+                   vmString("GEM1"))
+    check ctx.objects[gem.objVal].kind == okItem
+    check ctx.items[gem.objVal].baseItem == 24
+    check call(w, 243, vmInt(128), vmString("x"), loc, vmInt(0),
+               vmString("")).objVal == ObjInvalidRaw2
+    check call(w, 243, vmInt(1), vmString("nope"), loc, vmInt(0),
+               vmString("")).objVal == ObjInvalidRaw2
+
+    # CopyObject: creature copy with tag and optional local state.
+    discard call(w, 55, wolf, vmString("k"), vmInt(7))
+    let copy = call(w, 600, wolf, loc, vmObject(ObjInvalidRaw2),
+                    vmString("COPY"), vmInt(1))
+    check copy.objVal != 0'u32 and copy.objVal != wid
+    check ctx.objects[copy.objVal].tag == "COPY"
+    check ctx.chars[copy.objVal].maxHp == 12
+    check ctx.locals[copy.objVal]["k"].intVal == 7
+    let copy2 = call(w, 600, wolf, loc, vmObject(ObjInvalidRaw2),
+                     vmString(""), vmInt(0))
+    check ctx.objects[copy2.objVal].tag == "CACHE"
+    check not ctx.locals.hasKey(copy2.objVal)
+    # CopyObject: item into an owner's inventory.
+    let hero = addHero(w, area, "hero")
+    ctx.chars[hero].race = 1
+    let itemCopy = call(w, 600, gem, loc, vmObject(hero), vmString("GEM2"),
+                        vmInt(0))
+    check itemCopy.objVal != 0'u32
+    check ctx.items[itemCopy.objVal].possessor == hero
+    check ctx.inventory[hero] == @[itemCopy.objVal]
+    check ctx.items[itemCopy.objVal].baseItem == 24
+    check ctx.objects[itemCopy.objVal].tag == "GEM2"
+
+    # GetNearestCreature: criteria pairs, distance order and nth.
+    ctx.objects[wid].posX = 0.0'f32
+    ctx.objects[wid].posY = 0.0'f32
+    ctx.objects[copy.objVal].posX = 3.0'f32
+    ctx.objects[copy.objVal].posY = 4.0'f32
+    check call(w, 38, vmInt(0), vmInt(6), vmObject(wid), vmInt(1),
+               vmInt(4), vmInt(1), vmInt(-1), vmInt(-1)).objVal == wid
+    check call(w, 38, vmInt(0), vmInt(6), vmObject(wid), vmInt(2),
+               vmInt(4), vmInt(1), vmInt(-1), vmInt(-1)).objVal == copy.objVal
+    check call(w, 38, vmInt(1), vmInt(1), vmObject(wid), vmInt(1),
+               vmInt(-1), vmInt(-1), vmInt(-1), vmInt(-1)).objVal == hero
+    check call(w, 38, vmInt(4), vmInt(0), vmObject(wid), vmInt(1),
+               vmInt(-1), vmInt(-1), vmInt(-1), vmInt(-1)).objVal ==
+      ObjInvalidRaw2
+    check call(w, 38, vmInt(3), vmInt(1), vmObject(wid), vmInt(1),
+               vmInt(-1), vmInt(-1), vmInt(-1), vmInt(-1)).objVal ==
+      ObjInvalidRaw2
+    check call(w, 38, vmInt(0), vmInt(6), vmObject(wid), vmInt(0),
+               vmInt(-1), vmInt(-1), vmInt(-1), vmInt(-1)).objVal ==
+      ObjInvalidRaw2
+    let nearLoc = call(w, 215, vmVector(3.0'f32, 4.0'f32, 0.0'f32),
+                       vmObject(area), vmFloat(0.0'f32))
+    check call(w, 226, vmInt(0), vmInt(6), nearLoc, vmInt(1),
+               vmInt(-1), vmInt(-1), vmInt(-1), vmInt(-1)).objVal == copy.objVal
+
+  test "StoreCampaignObject and RetrieveCampaignObject round-trip":
+    let w = lifecycleWorld()
+    let ctx = w.host.ctx
+    let area = ctx.areas[0]
+    let loc = call(w, 215, vmVector(10.0'f32, 20.0'f32, 0.0'f32),
+                   vmObject(area), vmFloat(0.5'f32))
+    let wolf = call(w, 243, vmInt(1), vmString("wolf_t"), loc, vmInt(0),
+                    vmString("CACHE"))
+    let wid = wolf.objVal
+    discard call(w, 55, wolf, vmString("k"), vmInt(7))
+    check call(w, 602, vmString("camp"), vmString("cache"), wolf,
+               vmObject(ObjInvalidRaw2), vmInt(1)).intVal == 1
+    let loc2 = call(w, 215, vmVector(1.0'f32, 2.0'f32, 0.0'f32),
+                    vmObject(area), vmFloat(0.0'f32))
+    let back = call(w, 603, vmString("camp"), vmString("cache"), loc2,
+                    vmObject(ObjInvalidRaw2), vmObject(ObjInvalidRaw2),
+                    vmInt(1))
+    check back.objVal != 0'u32 and back.objVal != wid
+    check ctx.objects[back.objVal].tag == "CACHE"
+    check ctx.objects[back.objVal].posX == 1.0'f32
+    check ctx.objects[back.objVal].posY == 2.0'f32
+    check ctx.chars[back.objVal].maxHp == 12
+    check call(w, 51, back, vmString("k")).intVal == 7
+    let back2 = call(w, 603, vmString("camp"), vmString("cache"), loc2,
+                     vmObject(ObjInvalidRaw2), vmObject(ObjInvalidRaw2),
+                     vmInt(0))
+    check back2.objVal != 0'u32
+    check call(w, 51, back2, vmString("k")).intVal == 0
+    check call(w, 603, vmString("camp"), vmString("nope"), loc2,
+               vmObject(ObjInvalidRaw2), vmObject(ObjInvalidRaw2),
+               vmInt(0)).objVal == ObjInvalidRaw2
+    check call(w, 602, vmString("camp"), vmString("bad"),
+               vmObject(ObjInvalidRaw2), vmObject(ObjInvalidRaw2),
+               vmInt(0)).intVal == 0

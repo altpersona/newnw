@@ -93,7 +93,8 @@ proc execScript*(host: ScriptHost, name: string, targetRaw: uint32) =
     return
   let bytesOpt = host.resolver(name)
   if bytesOpt.isNone:
-    host.errors.add("script not found: " & name)
+    # ExecuteScript on a missing script is a silent no-op in the engine
+    # (module authors call optional hook scripts that may not exist).
     return
   let target = if targetRaw == 0: host.ctx.events.selfId
                else: resolveObj(host.ctx, targetRaw)

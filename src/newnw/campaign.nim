@@ -182,6 +182,22 @@ proc campaignPutRow*(s: CampaignStore, r: CampaignRow) =
   of 6: s.campaignSetJson(r.database, r.name, r.strVal)
   else: discard
 
+# Campaign objects (StoreCampaignObject / RetrieveCampaignObject): stored as
+# a JSON object record under vtype 5 in the same variable namespace.
+proc campaignSetObject*(s: CampaignStore, database, name, blob: string) =
+  s.db.exec(sql"""
+    INSERT INTO campaign_variables (database_tag, name, vtype, str_val)
+    VALUES (?, ?, 5, ?)
+    ON CONFLICT(database_tag, name) DO UPDATE SET
+      vtype = 5, int_val = 0, float_val = 0, str_val = excluded.str_val,
+      loc_area = 0, loc_x = 0, loc_y = 0, loc_z = 0, loc_facing = 0""",
+    database, name, blob)
+
+proc campaignGetObject*(s: CampaignStore, database, name: string): string =
+  s.db.getValue(sql"""
+    SELECT str_val FROM campaign_variables
+    WHERE database_tag = ? AND name = ? AND vtype = 5""", database, name)
+
 proc installCampaignNatives*(vm: Vm, ctx: EngineCtx,
                              getStore: proc (): CampaignStore) =
   ## Campaign variable natives: Set/GetCampaignInt(590/596),

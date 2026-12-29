@@ -882,3 +882,125 @@ proc resolveTransitions*(ctx: EngineCtx) =
           target = tid
           break
     o.transitionTarget = target
+
+proc createObjectFromTemplate*(ctx: EngineCtx, rules: Rules, kind: ObjKind,
+    resref: string, areaId: uint32, x, y, z, facing: float32,
+    getResource: proc (resref, ext: string): Option[string],
+    newTag = ""): uint32 =
+  ## CreateObject support: builds one object from its template (no GIT
+  ## instance) at an explicit area position. Supported kinds: creature,
+  ## item, placeable, door, trigger, waypoint. Returns 0 when the kind is
+  ## unsupported, the template is missing, or the area is invalid.
+  if resref.len == 0 or getResource.isNil: return 0
+  if areaId == 0 or not ctx.objects.hasKey(areaId) or
+     ctx.objects[areaId].kind != okArea: return 0
+  let rr = resref.toLowerAscii
+  if kind == okItem:
+    let data = getResource(rr, "uti")
+    if data.isNone: return 0
+    let id = createItemFromUti(ctx, data.get(), newTag)
+    if id == 0: return 0
+    if not moveToArea(ctx, id, areaId):
+      discard destroyObject(ctx, id)
+      return 0
+    var o = ctx.objects[id]
+    o.posX = x
+    o.posY = y
+    o.posZ = z
+    o.facing = facing
+    ctx.objects[id] = o
+    return id
+  let ext = case kind
+    of okCreature: "utc"
+    of okPlaceable: "utp"
+    of okDoor: "utd"
+    of okTrigger: "utt"
+    of okWaypoint: "utw"
+    else: return 0
+  let data = getResource(rr, ext)
+  if data.isNone: return 0
+  var tmpl: GffStruct
+  try:
+    let root = readGffRoot(newStringStream(data.get()), lazyLoad = false)
+    if root.isNil: return 0
+    tmpl = root
+  except CatchableError:
+    return 0
+  let lk = Lookup(inst: nil, tmpl: tmpl)
+  var tag = lkStr(lk, "Tag")
+  if newTag.len > 0: tag = newTag
+  if tag.len == 0: tag = rr
+  var name = case kind
+    of okCreature:
+      var n = lkLoc(lk, "LocName")
+      if n.len == 0: n = lkLoc(lk, "FirstName")
+      n
+    of okWaypoint, okTrigger: lkLoc(lk, "LocalizedName")
+    else: lkLoc(lk, "LocName")
+  if name.len == 0: name = tag
+  let id = ctx.addObject(kind, tag, name, rr, areaId = areaId)
+  var o = ctx.objects[id]
+  o.posX = x
+  o.posY = y
+  o.posZ = z
+  o.facing = facing
+  case kind
+  of okCreature:
+    o.onHeartbeat = lkStr(lk, "ScriptHeartbeat")
+    o.onAttacked = lkStr(lk, "ScriptAttacked")
+    o.onDamaged = lkStr(lk, "ScriptDamaged")
+    o.onDeath = lkStr(lk, "ScriptDeath")
+    o.onConversation = lkStr(lk, "Conversation")
+    o.onSpawn = lkStr(lk, "ScriptSpawn")
+    o.onUserDefined = lkStr(lk, "ScriptUserDefine")
+    ctx.objects[id] = o
+    applyCreatureSheet(ctx, rules, id, nil, tmpl, getResource)
+    return id
+  of okPlaceable:
+    o.locked = lkBool(lk, "Locked")
+    o.keyRequired = lkBool(lk, "KeyRequired")
+    o.keyTag = lkStr(lk, "KeyName")
+    o.useable = lkBool(lk, "Useable", true)
+    o.placeableType = lkInt(lk, "Type")
+    o.appearance = lkInt(lk, "Appearance")
+    o.onUsed = lkStr(lk, "OnUsed")
+    o.onClick = lkStr(lk, "OnClick")
+    o.onOpen = lkStr(lk, "OnOpen")
+    o.onClosed = lkStr(lk, "OnClosed")
+    o.onDamaged = lkStr(lk, "OnDamaged")
+    o.onDeath = lkStr(lk, "OnDeath")
+    o.onHeartbeat = lkStr(lk, "OnHeartbeat")
+    o.onUserDefined = lkStr(lk, "OnUserDefined")
+  of okDoor:
+    o.doorOpen = lkInt(lk, "OpenState") != 0
+    o.locked = lkBool(lk, "Locked")
+    o.keyRequired = lkBool(lk, "KeyRequired")
+    o.keyTag = lkStr(lk, "KeyName")
+    o.transitionTo = lkStr(lk, "LinkedTo")
+    o.transitionFlags = lkInt(lk, "LinkedToFlags")
+    o.onOpen = lkStr(lk, "OnOpen")
+    o.onClosed = lkStr(lk, "OnClosed")
+    o.onFailToOpen = lkStr(lk, "OnFailToOpen")
+    o.onClick = lkStr(lk, "OnClick")
+    o.onDamaged = lkStr(lk, "OnDamaged")
+    o.onDeath = lkStr(lk, "OnDeath")
+    o.onHeartbeat = lkStr(lk, "OnHeartbeat")
+    o.onUserDefined = lkStr(lk, "OnUserDefined")
+  of okTrigger:
+    o.triggerType = lkInt(lk, "Type")
+    o.transitionTo = lkStr(lk, "LinkedTo")
+    o.transitionFlags = lkInt(lk, "LinkedToFlags")
+    o.onEnter = lkStr(lk, "ScriptOnEnter")
+    o.onExit = lkStr(lk, "ScriptOnExit")
+    o.onHeartbeat = lkStr(lk, "ScriptHeartbeat")
+    o.onClick = lkStr(lk, "OnClick")
+    o.onUserDefined = lkStr(lk, "ScriptUserDefine")
+    var poly: seq[array[2, float32]] = @[]
+    if tmpl.hasField("Geometry", GffList):
+      for ps in tmpl["Geometry", GffList]:
+        poly.add [floatOf(ps, "PointX").v, floatOf(ps, "PointY").v]
+    o.triggerPoly = poly
+  of okWaypoint: discard
+  else: discard
+  ctx.objects[id] = o
+  id

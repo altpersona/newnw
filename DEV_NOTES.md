@@ -1,6 +1,6 @@
 # DEV_NOTES — newnw
 
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-29_
 
 ## What this is
 A ground-up replacement runtime for Neverwinter Nights (2002 / Aurora Engine):
@@ -469,3 +469,60 @@ parallel: soak attempt #3 (`newnw-soak72` systemd user unit, due
 corpus issues. Scratch cleanup: `/tmp/nwnvault`, `/tmp/legacy_raw*`,
 `/tmp/msgs*`, `/tmp/legacy_probe`; docker test container `legacy-wp3`
 removed.
+
+## Handoff (2026-12-29, segment #21)
+
+Grow natives on demand (0.30.0): PRC8_Tester module-load/round chain now
+runs 30 rounds with zero errors (local fixture, `--rounds 30`). Delivered:
+- `src/newnw/natives.nim`: `WorldObject.actionModes`; `EngineCtx.gameDifficulty`
+  (default 2); `GetGameDifficulty` (513), `NWNXGetIsAvailable` (1151 -> 0),
+  `FeetToMeters` (218).
+- `src/newnw/rules.nim`: `AdjustAlignment` (201; ALL/NEUTRAL/LAWFUL/CHAOTIC/
+  GOOD/EVIL directions, clamp 0..100, party shift not modeled).
+- `src/newnw/campaign.nim`: `campaignSetObject`/`campaignGetObject` (vtype 5
+  in `campaign_variables`, same variable namespace).
+- `src/newnw/space.nim`: `createObjectFromTemplate` (creature/item/trigger/
+  door/waypoint/placeable; template only, no GIT instance); `CreateObject`
+  wiring lives in `world.nim`.
+- `src/newnw/world.nim`: `CreateObject` (243, creature OnSpawn fired),
+  `CopyObject` (600: objects, items into owner inventory, new tag, optional
+  locals only; no effects/contained items), `DestroyObject` (241: deferred to
+  end of event-loop pass for delay <= 0, sim-clock delay otherwise;
+  `World.pendingDestroy`; module/area protected), `GetNearestCreature` (38)
+  and `GetNearestCreatureToLocation` (226) with RACIAL_TYPE/PLAYER_CHAR/
+  CLASS/IS_ALIVE/HAS_SPELL_EFFECT criteria (REPUTATION/PERCEPTION never
+  match — no faction/reputation model), `GetMaster` (319), `GetAssociate`
+  (364), `GetAssociateType` (748), `SetActionMode`/`GetActionMode` (736/735,
+  bitmask on `WorldObject.actionModes`), `StoreCampaignObject` (602) /
+  `RetrieveCampaignObject` (603: JSON record kind/resref/tag/name + optional
+  locals; rebuild from template, item owner inventory, bLoadObjectState
+  gates locals; effects/action queues not stored).
+- `src/newnw/host.nim`: `ExecuteScript` on a missing script is a silent no-op
+  (engine behavior; removes `mod_events` / `hd_o0_heartbeat` errors).
+- `src/newnw/fixture.nim`: `lookup2da` caches effective sheet ids per sheet
+  and cell values (effective_twoda_sheets view costs ~0.13 s/query).
+- `src/newnw/save.nim`: `actionModes` round-trips on objects.
+- Docs: `formats/{characters,combat,interact,world,space}.md` updated for
+  the new natives and deferred items; `CHANGELOG.md` 0.30.0; `TODO.md` item
+  checked with deferred list; version bumped in `newnw.nimble` +
+  `src/newnw.nim`.
+- Tests: +8 (natives_tests 1, interact_tests 5 in new suite "world object
+  natives (on-demand growth)", rules_tests 1, bridge_tests 1);
+  `tests/world_tests.nim` PRC8 fixture test now also asserts zero
+  errors/stop. Full `nim c -r tests/all.nim` passes 270/270 (runtime ~2m40s;
+  the PRC8 fixture lookup loop dominates).
+- Verified commands: `nim c --hints:off -o:bin/newnw src/newnw.nim`;
+  `bin/newnw fixture run --assertions tests/corpus/PRC8_Tester/assertions.json
+  --rounds 30` (exit 0, stderr empty, load/RunLookupLoop/store-cache log
+  lines only); full tests.
+- Soak attempt #3 (`newnw-soak72`) still active at handoff: ~18480 cycles,
+  0 errors/timeouts (due 2026-12-31 22:34 EST).
+
+Next up (not done): M3.5 WP4 legacy in-world decode — full Area_ClientArea
+tile/object payload, GameObjUpdate command-stream parser, tile/lighting/
+UI-config handlers (0x35/0x36), EE client <-> newnw server direction,
+relay/sign_pk. Deferred natives: faction/reputation + perception model for
+GetNearestCreature criteria, CreateObject store/encounter/AOE/VFX types,
+CopyObject effects/contained items, campaign-object effects/action queues.
+Parallel: soak attempt #3 watch/gate, full-EE data refresh for V0, corpus
+issues, LAN co-op gate run.

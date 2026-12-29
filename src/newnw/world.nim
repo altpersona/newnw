@@ -4,7 +4,7 @@
 ## Sim time is ms since module start and never goes backwards; the calendar
 ## is derived from it at the module's minutes-per-hour rate.
 
-import std/[algorithm, math, options, sequtils, streams, strutils, tables]
+import std/[algorithm, json, math, options, sequtils, streams, strutils, tables]
 
 import neverwinter/[resman, resref, gff]
 import newnw/[nwvm, natives, host, rules, combat, effects, items, campaign,
@@ -61,6 +61,7 @@ type
     simMs*: int64                # ms since module start
     round*: int64                # simMs div RoundMs
     delayed*: seq[TimedEvent]    # DelayCommand events, schedule order
+    pendingDestroy*: seq[tuple[dueMs: int64, id: uint32]]  # DestroyObject delays
     hbIds*: seq[uint32]          # objects with a heartbeat script, id order
     nextHbMs*: int64
     maxBurst*: int               # script runs allowed at one sim timestamp
@@ -357,6 +358,15 @@ proc pass(w: World) =
     nextHb = min(nextHb, ctx.objects[id].nextHeartbeatMs)
     inc i
   w.nextHbMs = nextHb
+  # Deferred DestroyObject (delay 0 lands at the end of the current pass).
+  if w.pendingDestroy.len > 0:
+    var keepDestroy: seq[tuple[dueMs: int64, id: uint32]] = @[]
+    for pd in w.pendingDestroy:
+      if pd.dueMs <= w.simMs:
+        if ctx.objects.hasKey(pd.id): discard ctx.destroyObject(pd.id)
+      else:
+        keepDestroy.add pd
+    w.pendingDestroy = keepDestroy
   w.haltedAt = -1
   if dropped:
     w.haltedAt = w.simMs
@@ -377,6 +387,8 @@ proc advance*(w: World, deltaMs: int64) =
     if nextRest < t: t = nextRest
     for e in w.delayed:
       if e.dueMs < t: t = e.dueMs     # earliest scheduled event
+    for pd in w.pendingDestroy:
+      if pd.dueMs < t: t = pd.dueMs
     for id, st in w.host.ctx.combat:
       if st.inCombat and st.nextAttackMs < t: t = st.nextAttackMs
     let nextEffect = effectNextEventMs(w.host.ctx)
@@ -393,6 +405,8 @@ proc advance*(w: World, deltaMs: int64) =
                   nextRestDue(w) <= w.simMs
     for e in w.delayed:
       if e.dueMs <= w.simMs: pending = true
+    for pd in w.pendingDestroy:
+      if pd.dueMs <= w.simMs: pending = true
     for id, st in w.host.ctx.combat:
       if st.inCombat and st.nextAttackMs <= w.simMs: pending = true
     if t >= target and not pending: break
@@ -460,6 +474,17 @@ proc installWorldNatives*(w: World) =
   vm.defineNative(408'u16, "GetIsDusk", @[], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       vmInt(if w.clock.isDusk: 1 else: 0))
+
+  # DestroyObject(241): scheduled; delay 0 destroys at the end of the current
+  # event-loop pass (the object stays valid for the rest of the script).
+  vm.defineNative(241'u16, "DestroyObject", @[nkObject, nkFloat], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[0].objVal)
+      if ctx.objects.hasKey(id) and
+         ctx.objects[id].kind notin [okModule, okArea]:
+        let delayMs = int64(max(0.0'f32, args[1].floatVal) * 1000.0'f32)
+        w.pendingDestroy.add (w.simMs + delayMs, id)
+      vmInt(0))
 
 # ---- module load ----
 
@@ -1229,6 +1254,170 @@ proc nearestObject(w: World, filter: int32, origin: Location,
   let idx = int(nth) - 1
   if idx >= 0 and idx < cands.len: cands[idx].id else: ObjInvalidRaw2
 
+proc cloneItemObject(w: World, srcId: uint32, tag: string): uint32 =
+  ## Duplicates an item object's sheet and attached properties.
+  let ctx = w.host.ctx
+  let src = ctx.objects[srcId]
+  let sheet = ctx.items.getOrDefault(srcId)
+  let id = newItem(ctx, sheet.baseItem, src.resref, tag, src.name,
+                   sheet.stackSize, sheet.identified)
+  var ns = ctx.items[id]
+  ns.charges = sheet.charges
+  ns.droppable = sheet.droppable
+  ns.pickpocketable = sheet.pickpocketable
+  ns.cursed = sheet.cursed
+  ns.cost = sheet.cost
+  ns.appearance = sheet.appearance
+  ctx.items[id] = ns
+  for ph in sheet.properties:
+    if not ctx.itemProps.hasKey(ph): continue
+    let p = ctx.itemProps[ph]
+    let nh = createProperty(ctx, p.propType, p.subtype, p.costTable,
+                            p.costTableValue, p.param1, p.param1Value)
+    var durMs = p.durationMs
+    if p.durationType == IpTemporary and p.expireMs != high(int64):
+      durMs = max(0'i64, p.expireMs - w.simMs)
+    discard addItemProperty(ctx, id, nh, p.durationType, durMs, w.simMs)
+  id
+
+proc copyObjectAs(w: World, srcId: uint32, loc: Location, ownerId: uint32,
+                  newTag: string, copyLocal: bool): uint32 =
+  ## CopyObject: duplicates an object. Items with an owner go into that
+  ## owner's inventory; everything else is placed at `loc`. Local variables
+  ## are copied only when `copyLocal` is true (effects/action queues are not).
+  let ctx = w.host.ctx
+  if not ctx.objects.hasKey(srcId): return 0
+  let src = ctx.objects[srcId]
+  let tag = if newTag.len > 0: newTag else: src.tag
+  if src.kind == okItem and ownerId != 0 and ctx.objects.hasKey(ownerId) and
+     ctx.objects[ownerId].kind in [okCreature, okPlaceable, okItem]:
+    let id = cloneItemObject(w, srcId, tag)
+    if id == 0 or not addItemToInventory(ctx, id, ownerId):
+      discard destroyObject(ctx, id)
+      return 0
+    if copyLocal and ctx.locals.hasKey(srcId):
+      ctx.locals[id] = ctx.locals[srcId]
+    return id
+  if loc.areaId == 0 or not ctx.objects.hasKey(loc.areaId) or
+     ctx.objects[loc.areaId].kind != okArea: return 0
+  if src.kind == okItem:
+    let id = cloneItemObject(w, srcId, tag)
+    if id == 0: return 0
+    if not moveToArea(ctx, id, loc.areaId):
+      discard destroyObject(ctx, id)
+      return 0
+    var o = ctx.objects[id]
+    o.posX = loc.x
+    o.posY = loc.y
+    o.posZ = loc.z
+    o.facing = loc.facing
+    ctx.objects[id] = o
+    if copyLocal and ctx.locals.hasKey(srcId):
+      ctx.locals[id] = ctx.locals[srcId]
+    return id
+  let id = ctx.addObject(src.kind, tag, src.name, src.resref,
+                         areaId = loc.areaId)
+  var o = ctx.objects[id]
+  o.commandable = src.commandable
+  o.onHeartbeat = src.onHeartbeat
+  o.onAttacked = src.onAttacked
+  o.onDamaged = src.onDamaged
+  o.onDeath = src.onDeath
+  o.onUserDefined = src.onUserDefined
+  o.onOpen = src.onOpen
+  o.onClosed = src.onClosed
+  o.onUsed = src.onUsed
+  o.onFailToOpen = src.onFailToOpen
+  o.onEnter = src.onEnter
+  o.onExit = src.onExit
+  o.onConversation = src.onConversation
+  o.onSpawn = src.onSpawn
+  o.onClick = src.onClick
+  o.eventScripts = src.eventScripts
+  o.doorOpen = src.doorOpen
+  o.locked = src.locked
+  o.keyRequired = src.keyRequired
+  o.keyTag = src.keyTag
+  o.useable = src.useable
+  o.transitionFlags = src.transitionFlags
+  o.transitionTo = src.transitionTo
+  o.triggerType = src.triggerType
+  o.triggerPoly = src.triggerPoly
+  o.placeableType = src.placeableType
+  o.appearance = src.appearance
+  o.plot = src.plot
+  o.masterId = src.masterId
+  o.associateType = src.associateType
+  o.actionModes = src.actionModes
+  o.posX = loc.x
+  o.posY = loc.y
+  o.posZ = loc.z
+  o.facing = loc.facing
+  ctx.objects[id] = o
+  if src.kind == okCreature and ctx.chars.hasKey(srcId):
+    ctx.chars[id] = ctx.chars[srcId]
+  if copyLocal and ctx.locals.hasKey(srcId):
+    ctx.locals[id] = ctx.locals[srcId]
+  id
+
+proc creatureMatchesCriteria(ctx: EngineCtx, cid: uint32, ctype, cval: int32):
+    bool =
+  ## GetNearestCreature criteria (CREATURE_TYPE_*). REPUTATION(3) and
+  ## PERCEPTION(7) are not modeled yet and never match.
+  if cid == 0 or not ctx.objects.hasKey(cid): return false
+  if ctx.objects[cid].kind != okCreature: return false
+  case ctype
+  of 0:  # CREATURE_TYPE_RACIAL_TYPE
+    result = ctx.chars.hasKey(cid) and ctx.chars[cid].race == cval
+  of 1:  # CREATURE_TYPE_PLAYER_CHAR (PLAYER_CHAR_IS_PC = TRUE)
+    result = ctx.objects[cid].isPC == (cval != 0)
+  of 2:  # CREATURE_TYPE_CLASS
+    result = false
+    if ctx.chars.hasKey(cid):
+      for cl in ctx.chars[cid].classes:
+        if cl.classId == cval and cl.level > 0:
+          return true
+  of 4:  # CREATURE_TYPE_IS_ALIVE
+    result = (not creatureDead(ctx, cid)) == (cval != 0)
+  of 5, 6:  # HAS / DOES NOT HAVE SPELL EFFECT
+    var has = false
+    if ctx.appliedEffects.hasKey(cid):
+      for h in ctx.appliedEffects[cid]:
+        if ctx.effects.hasKey(h) and ctx.effects[h].applied and
+           ctx.effects[h].spellId == cval:
+          has = true
+          break
+    result = if ctype == 6: not has else: has
+  else:
+    result = false
+
+proc nearestCreature(w: World, origin: Location,
+                     crit: array[3, array[2, int32]],
+                     nth: int32): uint32 =
+  let ctx = w.host.ctx
+  if nth < 1 or origin.areaId == 0 or
+     not ctx.objects.hasKey(origin.areaId): return ObjInvalidRaw2
+  var cands: seq[tuple[d2: float32, id: uint32]] = @[]
+  for id in ctx.residents.getOrDefault(origin.areaId, @[]):
+    if not ctx.objects.hasKey(id) or ctx.objects[id].kind != okCreature:
+      continue
+    var ok = true
+    for c in crit:
+      if c[0] < 0: continue
+      if not creatureMatchesCriteria(ctx, id, c[0], c[1]):
+        ok = false
+        break
+    if not ok: continue
+    let o = ctx.objects[id]
+    let dx = o.posX - origin.x
+    let dy = o.posY - origin.y
+    let dz = o.posZ - origin.z
+    cands.add (dx * dx + dy * dy + dz * dz, id)
+  cands.sort(proc (a, b: tuple[d2: float32, id: uint32]): int =
+    if a.d2 != b.d2: cmp(a.d2, b.d2) else: cmp(a.id, b.id))
+  let idx = int(nth) - 1
+  if idx >= 0 and idx < cands.len: cands[idx].id else: ObjInvalidRaw2
+
 proc installSpaceNatives*(w: World) =
   ## Space natives (M2.7): movement actions, facing, jumps, doors,
   ## placeables, triggers/waypoint queries, transitions and area queries.
@@ -1528,12 +1717,177 @@ proc installSpaceNatives*(w: World) =
         if idx >= 0 and idx < cands.len: foundId = cands[idx].id
       vmObject(foundId))
 
+  # CreateObject(243): builds one object from its template at a location.
+  # Supported OBJECT_TYPE_* values: CREATURE(1), ITEM(2), TRIGGER(4),
+  # DOOR(8), WAYPOINT(32), PLACEABLE(64). Other types report invalid.
+  vm.defineNative(243'u16, "CreateObject",
+    @[nkInt, nkString, nkLocation, nkInt, nkString], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let kind = case args[0].intVal
+        of 1: okCreature
+        of 2: okItem
+        of 4: okTrigger
+        of 8: okDoor
+        of 32: okWaypoint
+        of 64: okPlaceable
+        else: okInvalid
+      if kind == okInvalid or w.resources.isNil:
+        return vmObject(ObjInvalidRaw2)
+      let loc = locOf(ctx, args[2].locVal)
+      let id = createObjectFromTemplate(ctx, w.rules, kind,
+        args[1].strVal, loc.areaId, loc.x, loc.y, loc.z, loc.facing,
+        w.resources, args[4].strVal)
+      if id == 0: return vmObject(ObjInvalidRaw2)
+      if kind == okCreature and ctx.objects[id].onSpawn.len > 0:
+        w.runHookFrom(id, ctx.objects[id].onSpawn, evCreatureSpawn, 0'u32)
+      vmObject(id))
+
+  # CopyObject(600): duplicate an object, optionally into an item owner's
+  # inventory or with a new tag.
+  vm.defineNative(600'u16, "CopyObject",
+    @[nkObject, nkLocation, nkObject, nkString, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let srcId = resolveObj(ctx, args[0].objVal)
+      if not ctx.objects.hasKey(srcId): return vmObject(ObjInvalidRaw2)
+      let loc = locOf(ctx, args[1].locVal)
+      let ownerId = resolveObj(ctx, args[2].objVal)
+      let id = copyObjectAs(w, srcId, loc, ownerId, args[3].strVal,
+                            args[4].intVal != 0)
+      if id == 0: vmObject(ObjInvalidRaw2) else: vmObject(id))
+
+  # GetNearestCreature(38), GetNearestCreatureToLocation(226): criteria
+  # pairs CREATURE_TYPE_*/value, sorted by distance, deterministic id tie.
+  vm.defineNative(38'u16, "GetNearestCreature",
+    @[nkInt, nkInt, nkObject, nkInt, nkInt, nkInt, nkInt, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let target = resolveObj(ctx, args[2].objVal)
+      if not ctx.objects.hasKey(target): return vmObject(ObjInvalidRaw2)
+      let origin = objLocOf(ctx, target)
+      let crit = [[args[0].intVal, args[1].intVal],
+                  [args[4].intVal, args[5].intVal],
+                  [args[6].intVal, args[7].intVal]]
+      vmObject(nearestCreature(w, origin, crit, args[3].intVal)))
+  vm.defineNative(226'u16, "GetNearestCreatureToLocation",
+    @[nkInt, nkInt, nkLocation, nkInt, nkInt, nkInt, nkInt, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let origin = locOf(ctx, args[2].locVal)
+      let crit = [[args[0].intVal, args[1].intVal],
+                  [args[4].intVal, args[5].intVal],
+                  [args[6].intVal, args[7].intVal]]
+      vmObject(nearestCreature(w, origin, crit, args[3].intVal)))
+
 proc installBridgeNatives*(w: World) =
   ## Script bridge natives (M2.6): user-defined events, opaque event-script
   ## slots, running-event query and the campaign DB surface.
   let vm = w.host.vm
   let ctx = w.host.ctx
   installCampaignNatives(vm, ctx, proc (): CampaignStore = w.campaign)
+
+  # Campaign objects (StoreCampaignObject 602 / RetrieveCampaignObject 603):
+  # JSON object records (kind, template resref, tag, name, optional locals)
+  # stored under a campaign variable name; retrieval rebuilds from template.
+  proc encLocal(v: VmValue): JsonNode =
+    case v.kind
+    of vkInt: %int64(v.intVal)
+    of vkFloat: %float64(v.floatVal)
+    of vkString: %v.strVal
+    of vkLocation:
+      let l = ctx.locations.getOrDefault(v.locVal)
+      %* {"loc": [int64(l.areaId), float64(l.x), float64(l.y),
+                  float64(l.z), float64(l.facing)]}
+    of vkVector:
+      %* {"vec": [float64(v.vecVal[0]), float64(v.vecVal[1]),
+                  float64(v.vecVal[2])]}
+    else: newJNull()
+  proc decLocal(n: JsonNode): VmValue =
+    if n.kind == JInt: return vmInt(int32(n.getBiggestInt))
+    if n.kind == JFloat: return vmFloat(float32(n.getFloat))
+    if n.kind == JString: return vmString(n.getStr)
+    if n.kind == JObject:
+      if n.hasKey("loc") and n["loc"].kind == JArray and n["loc"].len == 5:
+        let a = n["loc"]
+        let l = Location(areaId: uint32(a[0].getBiggestInt),
+          x: float32(a[1].getFloat), y: float32(a[2].getFloat),
+          z: float32(a[3].getFloat), facing: float32(a[4].getFloat))
+        return vmLocation(newLocationHandle(ctx, l))
+      if n.hasKey("vec") and n["vec"].kind == JArray and n["vec"].len == 3:
+        let a = n["vec"]
+        return vmVector(float32(a[0].getFloat), float32(a[1].getFloat),
+                        float32(a[2].getFloat))
+    vmInt(0)
+  proc objKindFromName(s: string): ObjKind =
+    for k in ObjKind:
+      if $k == s: return k
+    okInvalid
+  vm.defineNative(602'u16, "StoreCampaignObject",
+    @[nkString, nkString, nkObject, nkObject, nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = resolveObj(ctx, args[2].objVal)
+      if not ctx.objects.hasKey(id): return vmInt(0)
+      let o = ctx.objects[id]
+      var rec = %* {"kind": $o.kind, "resref": o.resref, "tag": o.tag,
+                    "name": o.name}
+      if args[4].intVal != 0 and ctx.locals.hasKey(id):
+        var ls = newJObject()
+        for k, v in ctx.locals[id]: ls[k] = encLocal(v)
+        rec["locals"] = ls
+      w.campaign.campaignSetObject(args[0].strVal, args[1].strVal, $rec)
+      vmInt(1))
+  vm.defineNative(603'u16, "RetrieveCampaignObject",
+    @[nkString, nkString, nkLocation, nkObject, nkObject, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let blob = w.campaign.campaignGetObject(args[0].strVal,
+                                               args[1].strVal)
+      if blob.len == 0: return vmObject(ObjInvalidRaw2)
+      var rec: JsonNode
+      try:
+        rec = parseJson(blob)
+      except CatchableError:
+        return vmObject(ObjInvalidRaw2)
+      if rec.kind != JObject: return vmObject(ObjInvalidRaw2)
+      let kind = objKindFromName(rec.getOrDefault("kind").getStr(""))
+      let resref = rec.getOrDefault("resref").getStr("")
+      let tag = rec.getOrDefault("tag").getStr("")
+      let name = rec.getOrDefault("name").getStr("")
+      if kind == okInvalid or w.resources.isNil:
+        return vmObject(ObjInvalidRaw2)
+      let loc = locOf(ctx, args[2].locVal)
+      let owner = resolveObj(ctx, args[3].objVal)
+      var id = 0'u32
+      if kind == okItem:
+        let data = w.resources(resref.toLowerAscii, "uti")
+        if data.isNone: return vmObject(ObjInvalidRaw2)
+        id = createItemFromUti(ctx, data.get(), tag)
+        if id == 0: return vmObject(ObjInvalidRaw2)
+        var placed = false
+        if owner != 0:
+          placed = addItemToInventory(ctx, id, owner)
+        if not placed:
+          if loc.areaId != 0 and moveToArea(ctx, id, loc.areaId):
+            var o = ctx.objects[id]
+            o.posX = loc.x
+            o.posY = loc.y
+            o.posZ = loc.z
+            o.facing = loc.facing
+            ctx.objects[id] = o
+            placed = true
+        if not placed:
+          discard destroyObject(ctx, id)
+          return vmObject(ObjInvalidRaw2)
+      else:
+        id = createObjectFromTemplate(ctx, w.rules, kind, resref, loc.areaId,
+                                      loc.x, loc.y, loc.z, loc.facing,
+                                      w.resources, tag)
+        if id == 0: return vmObject(ObjInvalidRaw2)
+        if kind == okCreature and ctx.objects[id].onSpawn.len > 0:
+          w.runHookFrom(id, ctx.objects[id].onSpawn, evCreatureSpawn, 0'u32)
+      if name.len > 0: ctx.objects[id].name = name
+      if args[5].intVal != 0 and rec.hasKey("locals") and
+         rec["locals"].kind == JObject:
+        var t = initTable[string, VmValue]()
+        for k, v in rec["locals"].pairs: t[k] = decLocal(v)
+        ctx.locals[id] = t
+      vmObject(id))
 
   # User-defined events: EventUserDefined(132), GetUserDefinedEventNumber
   # (247), SignalEvent(131), GetCurrentlyRunningEvent(938).
@@ -1868,6 +2222,32 @@ proc installCombatNatives*(w: World) =
         st.selectableWhenDead = args[2].intVal != 0
         ctx.combat[id] = st
       vmInt(0))
+
+  # Action modes: SetActionMode(736), GetActionMode(735). Modes are
+  # ACTION_MODE_* ids stored as a bitmask on the object.
+  vm.defineNative(736'u16, "SetActionMode",
+    @[nkObject, nkInt, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      let mode = args[1].intVal
+      if id != 0 and mode >= 0 and mode < 31:
+        var o = ctx.objects[id]
+        if args[2].intVal != 0:
+          o.actionModes = o.actionModes or (1'i32 shl mode)
+        else:
+          o.actionModes = o.actionModes and not (1'i32 shl mode)
+        ctx.objects[id] = o
+      vmInt(0))
+  vm.defineNative(735'u16, "GetActionMode",
+    @[nkObject, nkInt], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      let mode = args[1].intVal
+      if id != 0 and mode >= 0 and mode < 31 and
+         (ctx.objects[id].actionModes and (1'i32 shl mode)) != 0:
+        vmInt(1)
+      else:
+        vmInt(0))
 
 # ---- interaction: dialogue, journal, rest, death/respawn, associates (M2.8) ----
 
@@ -2452,6 +2832,41 @@ proc installInteractionNatives*(w: World) =
     proc (vm: Vm, args: seq[VmValue]): VmValue =
       w.maxHenchmen = max(0'i32, args[0].intVal)
       vmInt(0))
+  # GetMaster(319): master of an associate; OBJECT_SELF when defaulted.
+  vm.defineNative(319'u16, "GetMaster", @[nkObject], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0:
+        let master = ctx.objects[id].masterId
+        if master != 0 and ctx.objects.hasKey(master):
+          return vmObject(master)
+      vmObject(ObjInvalidRaw2))
+  # GetAssociate(364): nth associate of a type for a master.
+  vm.defineNative(364'u16, "GetAssociate",
+    @[nkInt, nkObject, nkInt], nrObject,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let kind = args[0].intVal
+      let master = resolveObj(ctx, args[1].objVal)
+      let nth = args[2].intVal
+      if master != 0 and nth >= 1:
+        var seen = 0'i32
+        var ids = toSeq(ctx.objects.keys)
+        ids.sort()
+        for id in ids:
+          let o = ctx.objects[id]
+          if o.kind == okCreature and o.masterId == master and
+             o.associateType == kind:
+            inc seen
+            if seen == nth: return vmObject(id)
+      vmObject(ObjInvalidRaw2))
+  # GetAssociateType(748): ASSOCIATE_TYPE_* of an object (0 = none).
+  vm.defineNative(748'u16, "GetAssociateType", @[nkObject], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = liveId(ctx, args[0].objVal)
+      if id != 0 and ctx.objects[id].masterId != 0:
+        vmInt(ctx.objects[id].associateType)
+      else:
+        vmInt(0))
 
   # Companions/familiars/summons: SummonAnimalCompanion(334),
   # SummonFamiliar(335), RemoveSummonedAssociate(503),

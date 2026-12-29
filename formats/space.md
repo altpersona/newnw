@@ -179,12 +179,28 @@ module loader does not fire creature `OnSpawn` hooks at load (deferred).
 | 326 / 330 / 826 | `GetClickingObject` / `GetLastUsedBy` / `GetPlaceableLastClickedBy` |
 | 716 / 725 / 726 / 829 | `GetIsAreaInterior` / `GetIsAreaNatural` / `GetIsAreaAboveGround` / `GetAreaSize` |
 | 227 / 228 / 229 | `GetNearestObject` / `GetNearestObjectToLocation` / `GetNearestObjectByTag` |
+| 38 / 226 | `GetNearestCreature` / `GetNearestCreatureToLocation` |
+| 243 / 600 | `CreateObject` / `CopyObject` |
 
 Existing event arg natives (`GetEnteringObject`, `GetExitingObject`,
 `GetLastOpenedBy`, `GetLastClosedBy`) read the event's other object, so trigger
 and door hooks report the acting creature. Nearest-object queries search the
 origin's area, exclude the reference object, sort by squared distance then
 object id, and treat `nNth` as 1-based.
+
+`CreateObject` (243) builds one object from its template at a location:
+CREATURE(1) `.utc` (sheet + `OnSpawn` script fired), ITEM(2) `.uti`,
+TRIGGER(4) `.utt`, DOOR(8) `.utd`, WAYPOINT(32) `.utw`, PLACEABLE(64) `.utp`;
+other `OBJECT_TYPE_*` values (store/encounter/AOE/VFX) return
+`OBJECT_INVALID`. `CopyObject` (600) duplicates the live object, optionally
+into a valid item owner's inventory or with a new tag; local variables copy
+only when `bCopyLocalState` is set (effects/action queues are not copied).
+
+`GetNearestCreature` (38) / `GetNearestCreatureToLocation` (226) evaluate up
+to three `(CREATURE_TYPE_*, value)` pairs over creatures in the origin's
+area sorted by distance then object id: racial type (0), player char (1),
+class (2), is-alive (4), has/does-not-have spell effect (5/6). REPUTATION(3)
+and PERCEPTION(7) are not modeled yet and never match.
 
 ## Persistence and deferred items
 
@@ -195,4 +211,7 @@ object id, and treat `nNth` as 1-based.
 - Deferred: binary BMC walkmesh reading; PWK/DWK obstacle volumes in area
   pathfinding; `ActionRandomWalk`; door bash/knock/lockpick and timed door
   open/close animations; trigger Z bounds; static GIC objects; creature
-  `OnSpawn` firing at module load; full `.utc` character data.
+  `OnSpawn` firing at module load; full `.utc` character data; CreateObject
+  STORE/ENCOUNTER/AREA_OF_EFFECT/VFX types; CopyObject effect/inventory
+  contents; GetNearestCreature REPUTATION/PERCEPTION criteria (needs a
+  faction/reputation model).

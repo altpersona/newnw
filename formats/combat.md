@@ -153,7 +153,13 @@ returns the character's total class levels as a float (0.0 otherwise).
 | 274 | `GetIsImmune` | 511 | `GetWeaponRanged` (0 stub) |
 | 316 | `GetAttackTarget` | 522 | `GetCurrentAction` |
 | 320 | `GetIsInCombat` | 689 | `GetIsSkillSuccessful` |
-| 323 | `SetIsDestroyable` | 755 | `SetBaseAttackBonus` |
+| 323 | `SetIsDestroyable` | 735 / 736 | `GetActionMode` / `SetActionMode` |
+| 494 | `GetChallengeRating` | 755 | `SetBaseAttackBonus` |
+
+`SetActionMode` (736) / `GetActionMode` (735) read/write a bitmask of
+`ACTION_MODE_*` ids (0..30) on `WorldObject.actionModes`; status non-zero
+sets the bit, 0 clears it. Modes are stored state only (no stealth/feint
+combat effect yet).
 
 `GetAC`: creature -> computed AC; item/door/placeable -> 0; anything else
 (area/module/waypoint/invalid) -> -1. `GetIsWeaponEffective`: 0 when the

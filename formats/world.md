@@ -117,12 +117,30 @@ facing` (M2.7 spatial model in `formats/space.md`). Natives: `GetLocation`
 - Existing event plumbing: module load/heartbeat, combat hooks
   (`onAttacked`/`onDamaged`/`onDeath`), area residency helpers.
 
+### Engine queries and object destruction
+
+- `GetGameDifficulty()` (513) returns `EngineCtx.gameDifficulty`, default 2
+  (`GAME_DIFFICULTY_NORMAL`). `NWNXGetIsAvailable()` (1151) returns 0
+  (no NWNX plugin surface).
+- `FeetToMeters(f)` (218) multiplies by 0.3048.
+- `DestroyObject(o, fDelay)` (241) is deferred: delay <= 0 removes the object
+  at the end of the current event-loop pass (still valid for the rest of the
+  script); larger delays schedule on the sim clock (`World.pendingDestroy`).
+  Modules and areas are never destroyed. `ExecuteScript` on a missing script
+  is a silent no-op (engine behavior; optional hook scripts may be absent).
+
 ### Campaign variables and save/load
 
 Campaign variables are SQLite-backed (`campaign.nim`, lazy in-memory store
 on `World.campaign` or a file via `newWorld(..., campaignPath = path)`) and
-native IDs 589-601/1002-1003 map to the schema. The full save document, BIC
-import mapping, and persistence boundaries are specified in
+native IDs 589-601/1002-1003 map to the schema. Campaign objects
+(`StoreCampaignObject` 602 / `RetrieveCampaignObject` 603) are stored as
+JSON records (kind, template resref, tag, name, optional locals) under
+vtype 5 in the same variable namespace; retrieval rebuilds the object from
+its template at the given location, puts items into a valid owner's
+inventory, and applies locals only when `bLoadObjectState` is true. Effects
+and action queues are not stored with campaign objects. The full save
+document, BIC import mapping, and persistence boundaries are specified in
 `formats/save.md` (`save.nim`: `saveWorld` / `loadWorld` / `importBic`;
 `tests/save_tests.nim`, `tests/bridge_tests.nim`).
 

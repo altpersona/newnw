@@ -113,3 +113,18 @@ suite "native surface v1":
     discard a.cS("abc"); discard a.act(232, 1); discard a.act(4, 1)  # 0
     discard run(w.ctx, w.vm, a)
     check w.ctx.logs == @["123", "45", "0"]
+
+  test "GetGameDifficulty, NWNXGetIsAvailable and FeetToMeters":
+    let w = newWorld()
+    var a: Asm
+    discard a.act(513, 0); discard a.act(4, 1)                       # 2 (Normal)
+    discard a.act(1151, 0); discard a.act(4, 1)                      # 0 (no NWNX)
+    discard a.cI(4); discard a.cI(0); discard a.cF(10.0'f32)
+    discard a.act(218, 1); discard a.act(2, 3)  # PrintFloat(FeetToMeters(10), 0, 4)
+    discard run(w.ctx, w.vm, a)
+    check w.ctx.logs == @["2", "0", "3.0480"]
+    w.ctx.gameDifficulty = 4
+    var b: Asm
+    discard b.act(513, 0); discard b.act(4, 1)
+    discard run(w.ctx, w.vm, b)
+    check w.ctx.logs[^1] == "4"

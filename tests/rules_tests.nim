@@ -479,6 +479,33 @@ suite "character rules (synthetic data)":
     check call(w, 107, vmObject(ObjInvalidRaw2)).intVal == RaceInvalid
     check call(w, 341, vmInt(1), vmObject(ObjInvalidRaw2)).intVal == ClassInvalid
 
+  test "AdjustAlignment directions, neutral pull and clamps":
+    let r = synthRules()
+    let w = newWorld(proc (name: string): Option[string] = none(string),
+                     rules = r)
+    let ctx = w.host.ctx
+    let cid = ctx.addObject(okCreature, "pc", "PC", "pc")
+    ctx.chars[cid] = Character(alignment: [50'i32, 50'i32],
+      baseSkills: initTable[int32, int32](),
+      effectSkills: initTable[int32, int32](),
+      itemSkills: initTable[int32, int32]())
+    discard call(w, 201, vmObject(cid), vmInt(4), vmInt(20), vmInt(0))
+    check ctx.chars[cid].alignment == [70'i32, 50'i32]
+    discard call(w, 201, vmObject(cid), vmInt(5), vmInt(15), vmInt(0))
+    check ctx.chars[cid].alignment == [55'i32, 50'i32]
+    discard call(w, 201, vmObject(cid), vmInt(2), vmInt(60), vmInt(0))
+    check ctx.chars[cid].alignment[1] == 100
+    discard call(w, 201, vmObject(cid), vmInt(3), vmInt(30), vmInt(0))
+    check ctx.chars[cid].alignment[1] == 70
+    discard call(w, 201, vmObject(cid), vmInt(1), vmInt(10), vmInt(0))
+    check ctx.chars[cid].alignment == [50'i32, 60'i32]
+    discard call(w, 201, vmObject(cid), vmInt(0), vmInt(5), vmInt(0))
+    check ctx.chars[cid].alignment == [55'i32, 65'i32]
+    discard call(w, 201, vmObject(cid), vmInt(0), vmInt(-100), vmInt(0))
+    check ctx.chars[cid].alignment == [0'i32, 0'i32]
+    discard call(w, 201, vmObject(ObjInvalidRaw2), vmInt(4), vmInt(20),
+                 vmInt(0))
+
   test "character natives are wired into the VM (bytecode call chain)":
     let r = synthRules()
     let w = newWorld(proc (name: string): Option[string] = none(string),

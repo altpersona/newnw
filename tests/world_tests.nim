@@ -575,5 +575,7 @@ suite "module load":
           check ctx.getObj(ctx.moduleId).name.len > 0
           check run.world.simMs == 2 * RoundMs and run.world.round == 2
           check run.world.haltedAt == -1
+          check run.errors.len == 0
+          check run.stoppedAt.len == 0
           for ev in assertions.coveredEvents:
             check ev in run.events

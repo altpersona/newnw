@@ -250,3 +250,19 @@ suite "campaign variables":
     closeCampaignDb(s)
     for suffix in ["", "-wal", "-shm"]:
       if fileExists(path & suffix): removeFile(path & suffix)
+
+  test "campaign object blobs share the variable namespace (vtype 5)":
+    let s = openCampaignDb("")
+    defer: closeCampaignDb(s)
+    s.campaignSetObject("db", "cache", "{\"kind\":\"okCreature\"}")
+    check s.campaignGetObject("db", "cache") == "{\"kind\":\"okCreature\"}"
+    check s.campaignGetObject("db", "missing") == ""
+    check s.campaignGetString("db", "cache") == ""   # typed getters miss
+    s.campaignSetInt("db", "cache", 3)
+    check s.campaignGetObject("db", "cache") == ""   # overwritten by int
+    check s.campaignGetInt("db", "cache") == 3
+    s.campaignSetObject("db", "cache", "{\"kind\":\"okItem\"}")
+    check s.campaignGetObject("db", "cache") == "{\"kind\":\"okItem\"}"
+    check s.campaignGetInt("db", "cache") == 0
+    s.campaignDestroyDb("db")
+    check s.campaignGetObject("db", "cache") == ""

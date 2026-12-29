@@ -690,6 +690,37 @@ proc installCharacterNatives*(vm: Vm, ctx: EngineCtx, rules: Rules) =
       vmInt(if v > 50: AlignmentGood
             elif v < 50: AlignmentEvil
             else: AlignmentNeutral))
+  # AdjustAlignment(201): ALIGNMENT_ALL(0), NEUTRAL(1), LAWFUL(2),
+  # CHAOTIC(3), GOOD(4), EVIL(5); values 0..100, 100 = good/lawful.
+  # Party-wide shift (bAllPartyMembers) is not applied: no party model.
+  vm.defineNative(201'u16, "AdjustAlignment",
+    @[nkObject, nkInt, nkInt, nkInt], nrVoid,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      let id = charKey(ctx, args[0].objVal)
+      if id != 0:
+        var c = ctx.chars[id]
+        let shift = args[2].intVal
+        template toward(v: int32, delta: int32): int32 =
+          clamp(v + delta, 0'i32, 100'i32)
+        template toNeutral(v: int32, delta: int32): int32 =
+          let d = abs(delta)
+          if v < 50: min(50'i32, v + d)
+          elif v > 50: max(50'i32, v - d)
+          else: v
+        case args[1].intVal
+        of 0:
+          c.alignment[0] = toward(c.alignment[0], shift)
+          c.alignment[1] = toward(c.alignment[1], shift)
+        of 1:
+          c.alignment[0] = toNeutral(c.alignment[0], shift)
+          c.alignment[1] = toNeutral(c.alignment[1], shift)
+        of 2: c.alignment[1] = toward(c.alignment[1], shift)
+        of 3: c.alignment[1] = toward(c.alignment[1], -shift)
+        of 4: c.alignment[0] = toward(c.alignment[0], shift)
+        of 5: c.alignment[0] = toward(c.alignment[0], -shift)
+        else: discard
+        ctx.chars[id] = c
+      vmInt(0))
   vm.defineNative(139'u16, "GetAbilityScore",
     @[nkObject, nkInt, nkInt], nrInt,
     proc (vm: Vm, args: seq[VmValue]): VmValue =

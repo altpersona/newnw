@@ -215,10 +215,27 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `CombatStats` compared with `combat_annotations.jsonl` (18 rounds exact,
   kills 1 / XP 150 exact, damage/round-damage distributions within sampling
   tolerance; `GetTotalDamageDealt` per-event fix).
-- [ ] **Grow natives on demand** from `reports/builtin-frequency.csv` and
-  fixture chain stops (DelayCommand #7, Get2DAString #710, campaign locals
-  and #599 now wired; next from PRC8_Tester round ticks: #1151, #513, #197;
-  scripts mod_events, hd_o0_heartbeat missing).
+- [x] **Grow natives on demand** (2026-12-29, session #21): PRC8_Tester
+  module-load/round chain now runs 30 rounds with zero errors. Wired
+  `NWNXGetIsAvailable` (1151 -> 0), `GetGameDifficulty` (513, default 2),
+  `CreateObject` (243: creature/item/trigger/door/waypoint/placeable, fires
+  creature OnSpawn), `CopyObject` (600: objects, items into owner
+  inventory, optional locals), `RetrieveCampaignObject` /
+  `StoreCampaignObject` (603/602 JSON records + locals, vtype 5),
+  `SetActionMode` / `GetActionMode` (736/735 bitmask on
+  `WorldObject.actionModes`), `GetMaster` (319), `GetAssociate` (364),
+  `GetAssociateType` (748), `DestroyObject` (241 deferred to end of pass /
+  sim delay), `AdjustAlignment` (201),
+  `GetNearestCreature` / `GetNearestCreatureToLocation` (38/226,
+  RACIAL_TYPE/PLAYER_CHAR/CLASS/IS_ALIVE/HAS_SPELL_EFFECT),
+  `FeetToMeters` (218); `ExecuteScript` on a missing script is now a silent
+  no-op (`mod_events`/`hd_o0_heartbeat` no longer error). Fixture lookup2da
+  caches effective sheet ids + cells (0.13 s/query view -> cached) and
+  `tests/world_tests.nim` asserts the 2-round fixture chain is error-free.
+  +8 tests, 270/270. Deferred: GetNearestCreature REPUTATION/PERCEPTION
+  (needs faction/reputation model), CreateObject STORE/ENCOUNTER/AOE/VFX,
+  CopyObject effects/contained items, campaign-object effects/action queues.
+  Next stops from deeper oracle/soak runs.
 - [x] **P0.6 legacy protocol spike** (2026-12-28, session #16): handshake
   (BNK1–4, old LibHydrogen XX) + encrypted frame transport + login
   (`BNCS`→`BNCR`→`BNVS`→`BNVR`) verified against local stock nwserver

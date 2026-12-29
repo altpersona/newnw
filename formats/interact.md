@@ -172,6 +172,12 @@ list of `{Name (plot id), Priority, XP, EntryList}` where each entry is
   `max(followDistance, 1.0)` m. Missing targets are dropped.
 - `SetPlotFlag(oObject, n)` (456) / `GetPlotFlag(oObject)` (455) set/read
   `WorldObject.plot`.
+- `GetMaster(oAssociate)` (319) returns the associate's `masterId` when that
+  master still exists, else `OBJECT_INVALID`; defaults to `OBJECT_SELF`.
+  `GetAssociateType(oCreature)` (748) returns `associateType` when the
+  creature has a master, else `ASSOCIATE_TYPE_NONE` (0).
+  `GetAssociate(nType, oMaster, nTh)` (364) returns the nth (1-based)
+  creature with that `associateType` and master in object-id order.
 
 ## Persistence
 

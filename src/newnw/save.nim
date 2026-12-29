@@ -170,6 +170,7 @@ proc jObject(o: WorldObject): JsonNode =
     "placeableType": js(o.placeableType), "appearance": js(o.appearance),
     "plot": js(o.plot), "masterId": js(o.masterId),
     "associateType": js(o.associateType),
+    "actionModes": js(o.actionModes),
     "posX": js(o.posX), "posY": js(o.posY), "posZ": js(o.posZ),
     "facing": js(o.facing), "nextHeartbeatMs": js(o.nextHeartbeatMs)}
   var es = newJObject()
@@ -206,6 +207,7 @@ proc fromObject(n: JsonNode): WorldObject =
     appearance: getI32(n, "appearance"),
     plot: getB(n, "plot"), masterId: getU32(n, "masterId"),
     associateType: getI32(n, "associateType"),
+    actionModes: getI32(n, "actionModes"),
     posX: getF(n, "posX"), posY: getF(n, "posY"), posZ: getF(n, "posZ"),
     facing: getF(n, "facing"),
     nextHeartbeatMs: getI(n, "nextHeartbeatMs", high(int64)),

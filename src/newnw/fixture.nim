@@ -2,7 +2,7 @@
 ## layer stack (base + PRC8 haks + module), runs its entry script chain through
 ## the script host, and exposes captured events for oracle diffing.
 
-import std/[os, options, strutils, json]
+import std/[os, options, strutils, json, tables]
 import db_connector/db_sqlite
 
 import neverwinter/[resman, resref]
@@ -71,13 +71,36 @@ proc runModuleFixture*(root: string, haks: seq[string], moduleFile,
   if twoDaDb.len > 0 and fileExists(twoDaDb):
     db = openContentDb(twoDaDb)
     haveDb = true
+    # The effective_twoda_sheets view recomputes the full effective-resource
+    # window per query (~0.1 s), too slow for script 2DA lookups. Resolve
+    # each sheet's effective sheet_id once and cache cells.
+    var sheetIds = initTable[string, int64]()
+    var cellCache = initTable[string, string]()
     host.lookup2da = proc (sheet, col: string, row: int): string =
-      db.getValue(sql"""
-        SELECT c.value FROM effective_twoda_sheets ets
-        JOIN twoda_cells c ON c.sheet_id = ets.sheet_id
-        WHERE ets.session_id = 'default' AND ets.name = ?
-          AND lower(c.col) = lower(?) AND c.row_idx = ?""",
-        sheet.toLowerAscii, col, row)
+      let sn = sheet.toLowerAscii
+      var sid: int64
+      if sheetIds.hasKey(sn):
+        sid = sheetIds[sn]
+      else:
+        sid = -1
+        for r in db.getAllRows(sql"""
+            SELECT s.id FROM session_layers sl
+            JOIN content_layers cl ON cl.id = sl.layer_id AND cl.enabled = 1
+            JOIN twoda_sheets s ON s.layer_id = sl.layer_id
+            WHERE sl.session_id = 'default' AND sl.enabled = 1
+              AND s.name = ?
+            ORDER BY cl.priority DESC, s.layer_id DESC LIMIT 1""", sn):
+          sid = parseBiggestInt(r[0])
+        sheetIds[sn] = sid
+      if sid < 0: return ""
+      let ck = sn & "\x1f" & col.toLowerAscii & "\x1f" & $row
+      if cellCache.hasKey(ck): return cellCache[ck]
+      let val = db.getValue(sql"""
+        SELECT value FROM twoda_cells
+        WHERE sheet_id = ? AND row_idx = ? AND lower(col) = lower(?)""",
+        sid, row, col)
+      cellCache[ck] = val
+      val
   try:
     discard loadModule(world, resourceResolver(stack.rm))
     discard host.runEntry(entryScript, host.ctx.moduleId)

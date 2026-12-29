@@ -80,6 +80,7 @@ type
     plot*: bool              # SetPlotFlag/GetPlotFlag (M2.8)
     masterId*: uint32        # associate master (M2.8)
     associateType*: int32    # Assoc* kind (0 = none, M2.8)
+    actionModes*: int32      # ACTION_MODE_* bitmask (Set/GetActionMode)
     queue*: seq[VmValue]     # assigned actions, front first
     nextHeartbeatMs*: int64  # sim time of the next heartbeat
 
@@ -323,6 +324,7 @@ type
     lastLocation*: uint32
     startLocation*: Location   # module entry location (M2.7)
     pcPublicKeys*: Table[uint32, string]  # PC id -> CD-key public part (M3.2)
+    gameDifficulty*: int32     # GAME_DIFFICULTY_* (GetGameDifficulty)
 
 proc newEngineCtx*(): EngineCtx =
   result = EngineCtx(nextId: ObjIdBase,
@@ -350,7 +352,8 @@ proc newEngineCtx*(): EngineCtx =
                      stores: initTable[uint32, ItemStore](),
                      locations: initTable[uint32, Location](),
                      nextLocId: 1'u32,
-                     pcPublicKeys: initTable[uint32, string]())
+                     pcPublicKeys: initTable[uint32, string](),
+                     gameDifficulty: 2)   # GAME_DIFFICULTY_NORMAL
 
 proc newLocationHandle*(ctx: EngineCtx, l: Location): uint32 =
   ## Allocates a script-visible location handle in `EngineCtx.locations`.
@@ -821,6 +824,19 @@ proc installV1Natives*(vm: Vm, ctx: EngineCtx) =
           if ctx.objects.hasKey(id) and ctx.objects[id].kind != okModule:
             if seen == int(args[1].intVal): return vmObject(id)
             inc seen)
+
+  # Global engine queries: GetGameDifficulty(513), NWNXGetIsAvailable(1151).
+  # Difficulty defaults to NORMAL; NWNX plugins never load under newnw.
+  vm.defineNative(513'u16, "GetGameDifficulty", @[], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmInt(ctx.gameDifficulty))
+  vm.defineNative(1151'u16, "NWNXGetIsAvailable", @[], nrInt,
+    proc (vm: Vm, args: seq[VmValue]): VmValue = vmInt(0))
+
+  # Distance conversions: FeetToMeters(218).
+  vm.defineNative(218'u16, "FeetToMeters", @[nkFloat], nrFloat,
+    proc (vm: Vm, args: seq[VmValue]): VmValue =
+      vmFloat(args[0].floatVal * 0.3048'f32))
 
   # Conversions: IntToString(92), StringToInt(232).
   vm.defineNative(92'u16, "IntToString", @[nkInt], nrString,
