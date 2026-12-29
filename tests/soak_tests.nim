@@ -1,4 +1,4 @@
-import std/[base64, json, net, options, sequtils, strutils, tables, unittest]
+import std/[base64, json, net, options, posix, sequtils, strutils, tables, unittest]
 
 import newnw/[accounts, metrics, natives, protocol, rules, server, soak,
               world, worldserver]
@@ -289,3 +289,41 @@ suite "M3.3 soak harness":
     check parseJson(progressLines[0])["event"].getStr == "soak_progress"
     check gs.metrics.authOk == 8'u64
     check gs.metrics.resumes == 2'u64
+
+  test "UDP request skips unsolicited state deltas until correlated reply":
+    # Regression for the 53-min M3 soak failure: the server pushes
+    # area-delta pkState packets (no `accepted`) while a PC moves, and one
+    # arriving ahead of the move reply must not satisfy the request.
+    let peer = openUdpServer("127.0.0.1", Port(0))
+    defer: peer.close()
+    let (host, port) = peer.getLocalAddr()
+    let sid = 42'u32
+    let pcId = 777'u32
+    let delta = encodePacket(pkState, sid, 0'u32, %*{"updates": newJArray()})
+    let reply = encodePacket(pkState, sid, 1'u32, %*{"accepted": pcId})
+    var responded = false
+    let pump = proc () =
+      if responded: return
+      var fds = TPollfd(fd: cint(peer.getFd), events: POLLIN, revents: 0)
+      if posix.poll(addr fds, 1.Tnfds, 0) > 0:
+        var buf = newString(2048)
+        var rip: IpAddress
+        var rport: Port
+        let n = peer.recvFrom(buf, buf.len, rip, rport)
+        if n > 0:
+          responded = true
+          peer.sendTo(rip, rport, delta)
+          peer.sendTo(rip, rport, reply)
+    let wire = newUdpWire($host, port, pump)
+    defer: wire.close()
+    let accept: AcceptProc = proc (p: Packet): bool =
+      p.kind == pkState and p.payload.hasKey("accepted") and
+        uint32(p.payload["accepted"].getBiggestInt()) == pcId
+    let res = wire.request(
+      encodePacket(pkMove, sid, 1'u32, %*{"x": 1.0, "y": 1.0}),
+      {pkState, pkError}, 1000, accept)
+    check not res.timedOut
+    var sawAccepted = false
+    for p in res.packets:
+      if accept(p): sawAccepted = true
+    check sawAccepted

@@ -1,5 +1,18 @@
 # CHANGELOG — newnw
 
+## 0.26.0 — 2026-12-28
+- M3 soak client correlation fix: diagnosed the 53-min 72h-soak failure as
+  a client race, not test-suite contention. `advance()` queues unsolicited
+  area-delta `pkState` packets (no `accepted`) for in-world sessions, and
+  `udpRequest` returned on the first packet whose kind was in `want`, so a
+  delta arriving ahead of a move reply was mistaken for it. `Wire.request`
+  now takes an `AcceptProc` matcher; move/chat exchanges keep reading past
+  background deltas until the correlated reply (or timeout). Regression
+  test in `tests/soak_tests.nim`; 220/220 tests.
+- 72 h M3 gate soak relaunched clean in tmux `soak72` on lan-124
+  (2026-12-28 22:08 EST, `reports/soak-72h/`); failed attempt #1 output
+  kept in `reports/soak-72h-attempt1/`.
+
 ## 0.25.0 — 2026-12-28
 - P0.6 legacy protocol spike against stock nwserver 8193.37.17 (local
   Docker, no NWNX): mapped the legacy transport in `formats/legacy-protocol.md`

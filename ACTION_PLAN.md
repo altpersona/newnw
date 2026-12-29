@@ -406,6 +406,17 @@ Session log:
   soak move-reply timeout; diagnosis/relaunch next. Docs `CHANGELOG.md`,
   `TODO.md`, `ACTION_PLAN.md`, `DEV_NOTES.md`; version 0.25.0. **P0.6 done
   (P0 6/6); progress 29/39 WPs (~74%); M3 gate wall-clock/co-op pending.**
+- 2026-12-28 S2t (ocgo, segment #17) — M3 soak failure diagnosis + fix:
+  root cause was a client race, not test contention — `advance()` pushes
+  unsolicited area-delta `pkState` packets (no `accepted`) while a PC moves,
+  and `udpRequest` stopped on the first packet of a wanted kind, so a delta
+  read ahead of a move reply triggered `move: no accepted state reply`
+  (~1-in-5k cycles). Added `AcceptProc` to `Wire.request`/`udpRequest`;
+  move and chat exchanges correlate on `accepted == pcId` / echoed text and
+  drain background deltas until the reply or timeout. Regression test
+  `tests/soak_tests.nim`; 220/220 tests. Relaunched the 72 h soak clean in
+  tmux `soak72` at 22:08 EST (`reports/soak-72h/`; attempt #1 kept in
+  `reports/soak-72h-attempt1/`). Version 0.26.0; docs synced.
 
 
 ## 2. Proposed source layout

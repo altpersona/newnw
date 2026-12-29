@@ -150,10 +150,15 @@ open decisions). Execution plan: ACTION_PLAN.md.
   **Attempt 2026-12-28 21:01 EST (failed at 53 min):** 72 h soak in tmux
   `soak72` ended at 3195 s / 5534 cycles with `ok=false`, failures
   `soak0/hero: move: no accepted state reply` and `soak1/hero: move: no
-  accepted state reply` (`reports/soak-72h/soak-report.json`; server
-  metrics showed 0 errors, inWorld 2). Suspected concurrent full test-suite
-  load or soak move-reply timeout; diagnose/relaunch clean, then LAN co-op
-  and `reports/soak-72h.md`.
+  accepted state reply` (output kept in `reports/soak-72h-attempt1/`).
+  **Diagnosed 2026-12-28 (S2t):** client race — `advance()` queues
+  unsolicited area-delta `pkState` packets while a PC moves and the soak
+  UDP client returned on the first decoded packet of a wanted kind;
+  fixed with a reply-correlation matcher (`AcceptProc`), regression test
+  added. **Attempt 2 launched 2026-12-28 22:08 EST** in tmux `soak72`
+  (`reports/soak-72h/`, version 0.26.0); verify clean report + flat
+  gauges when it completes (due 2026-12-31 ~22:08 EST), then LAN co-op and
+  `reports/soak-72h.md`.
 - [x] **Oracle combat dual-run capture**: combat fixture module from the
   PRC8_Tester seed (GIT-placed controlled sheets via the shared
   `tests/fixtures/combat_probe/` templates/scripts; `tools/oracle/combat_probe.sh`

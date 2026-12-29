@@ -39,8 +39,10 @@ type
     packets*: seq[Packet]
     timedOut*: bool
 
+  AcceptProc* = proc (p: Packet): bool {.closure.}
+
   RequestProc* = proc (data: string; want: set[PacketKind];
-                       timeoutMs: int): ExchangeResult {.closure.}
+                       timeoutMs: int; accept: AcceptProc): ExchangeResult {.closure.}
 
   Wire* = object
     request*: RequestProc
@@ -106,7 +108,7 @@ proc newInProcRouter*(gs: GameServer): InProcRouter =
 
 proc newInProcWire*(router: InProcRouter; remote: string): Wire =
   let request: RequestProc = proc (data: string; want: set[PacketKind];
-                                   timeoutMs: int): ExchangeResult =
+                                   timeoutMs: int; accept: AcceptProc): ExchangeResult =
     discard want
     discard timeoutMs
     var direct: seq[Packet] = @[]
@@ -133,7 +135,7 @@ proc newInProcWire*(router: InProcRouter; remote: string): Wire =
 # ---- UDP transport ----
 
 proc udpRequest(sock: Socket; ip: IpAddress; port: Port; data: string;
-                want: set[PacketKind]; timeoutMs: int;
+                want: set[PacketKind]; timeoutMs: int; accept: AcceptProc;
                 pump: proc () = nil): ExchangeResult =
   sock.sendTo(ip, port, data)
   let deadline = wallNowMs() + int64(timeoutMs)
@@ -154,7 +156,10 @@ proc udpRequest(sock: Socket; ip: IpAddress; port: Port; data: string;
         let p = decodePacket(buf)
         if p.isSome:
           result.packets.add p.get
-          if p.get.kind in want:
+          # Unsolicited area-delta pkState packets can arrive while waiting
+          # for a reply; only stop on a packet the caller correlates with its
+          # request (`accept`), otherwise keep draining until the deadline.
+          if p.get.kind in want and (accept == nil or accept(p.get)):
             result.timedOut = false
             return
   result.timedOut = true
@@ -164,8 +169,8 @@ proc newUdpWire*(host: string; port: Port; pump: proc () = nil): Wire =
                        Protocol.IPPROTO_UDP, buffered = false)
   let ip = parseIpAddress(host)
   let request: RequestProc = proc (data: string; want: set[PacketKind];
-                                   timeoutMs: int): ExchangeResult =
-    sock.udpRequest(ip, port, data, want, timeoutMs, pump)
+                                   timeoutMs: int; accept: AcceptProc): ExchangeResult =
+    sock.udpRequest(ip, port, data, want, timeoutMs, accept, pump)
   let closer = proc () =
     try: sock.close()
     except CatchableError: discard
@@ -175,10 +180,11 @@ proc newUdpWire*(host: string; port: Port; pump: proc () = nil): Wire =
 
 proc exchange(wire: Wire; ctx: var RunCtx; tag: string;
               kind: PacketKind; sid: uint32; seq: var uint32;
-              payload: JsonNode; want: set[PacketKind]): seq[Packet] =
+              payload: JsonNode; want: set[PacketKind];
+              accept: AcceptProc = nil): seq[Packet] =
   inc seq
   let res = wire.request(encodePacket(kind, sid, seq, payload), want,
-                         ctx.opts.timeoutMs)
+                         ctx.opts.timeoutMs, accept)
   result = res.packets
   if res.timedOut:
     inc ctx.stats.timeouts
@@ -337,9 +343,15 @@ proc doPing(wire: Wire; ctx: var RunCtx; st: var ClientState): seq[Packet] =
 proc doMove(wire: Wire; ctx: var RunCtx; st: var ClientState;
             x, y: float32): bool =
   let tag = st.account & "/" & st.slot
+  let pcId = st.pcId
+  let accept: AcceptProc = proc (p: Packet): bool =
+    p.kind == pkError or
+      (p.kind == pkState and p.payload.hasKey("accepted") and
+       p.payload["accepted"].kind in {JInt, JFloat} and
+       uint32(p.payload["accepted"].getBiggestInt()) == pcId)
   let r = exchange(wire, ctx, tag, pkMove, st.sid, st.seq,
                    %*{"x": float64(x), "y": float64(y)},
-                   {pkState, pkError})
+                   {pkState, pkError}, accept)
   scanPackets(ctx, st, r)
   for p in r:
     if p.kind == pkState and p.payload.hasKey("accepted") and
@@ -355,8 +367,11 @@ proc doMove(wire: Wire; ctx: var RunCtx; st: var ClientState;
 proc doChat(wire: Wire; ctx: var RunCtx; st: var ClientState;
             text: string): bool =
   let tag = st.account & "/" & st.slot
+  let accept: AcceptProc = proc (p: Packet): bool =
+    p.kind == pkError or
+      (p.kind == pkChatMsg and jstr(p.payload, "text") == text)
   let r = exchange(wire, ctx, tag, pkChat, st.sid, st.seq,
-                   %*{"text": text}, {pkChatMsg, pkError})
+                   %*{"text": text}, {pkChatMsg, pkError}, accept)
   scanPackets(ctx, st, r)
   for p in r:
     if p.kind == pkChatMsg and jstr(p.payload, "text") == text:

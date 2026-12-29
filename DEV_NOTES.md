@@ -197,6 +197,42 @@ greenfield (V0 exists to kill that risk early).
   asset redistribution. PRC8 license: `../prc/PRC8/LICENSE`.
 
 
+## Handoff (2026-12-28, segment #17)
+
+M3 soak 53-min failure diagnosed and fixed (0.26.0); 72 h soak relaunched:
+- Root cause: client-side reply correlation race, NOT test-suite
+  contention. `GameServer.advance()` → `syncArea()` queues unsolicited
+  area-delta `pkState` packets (payload `updates`, no `accepted`) to
+  in-world sessions while a PC is mid-move; `soak.udpRequest` returned on
+  the first decoded packet whose kind was in `want`, so a delta arriving
+  ahead of a move reply was checked by `doMove`, lacked `accepted`, and
+  aborted the run. Rare timing (MoveTick cadence vs ~ms cycle) → ~1 in 5k
+  cycles, which is why it looked load-related.
+- Fix: `Wire.request`/`udpRequest` take an `AcceptProc` matcher; move
+  correlates on `accepted == pcId`, chat on echoed text; background
+  `pkState` deltas are drained and buffered until the correlated reply or
+  timeout. `src/newnw/soak.nim`; regression test in
+  `tests/soak_tests.nim` (delta sent before reply over real UDP).
+  `nim c -r tests/all.nim` → 220/220 OK; release binary rebuilt
+  (`bin/newnw` 0.26.0).
+- 72 h soak relaunched clean in tmux `soak72` at 2026-12-28 22:08 EST:
+  `tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
+  --report-dir reports/soak-72h` (output `reports/soak-72h.log`, due
+  2026-12-31 ~22:08 EST). Failed attempt #1 kept in
+  `reports/soak-72h-attempt1/`. Do NOT kill tmux `soak72`; heavy compiles
+  during the soak are fine (the race is fixed).
+- Docs synced: `CHANGELOG.md` 0.26.0, `TODO.md` M3 gate attempt 2,
+  `ACTION_PLAN.md` S2t (progress 29/39).
+
+Next up: M3.5 WP1 (CNWMessage bit-stream codec + login/char-list/enter/
+move/chat/dialog builders in Nim, per `formats/legacy-protocol.md` +
+`reports/p0.6-legacy-protocol-spike.md`), interleaved with checking the
+soak; when the soak completes verify clean report + flat
+`rssKb`/`worldObjects`/`areas`, run 2-client LAN co-op, write
+`reports/soak-72h.md`. Parallel open items unchanged: full-EE data refresh
+for V0, grow natives on demand (#1151, #513, #197; mod_events,
+hd_o0_heartbeat), corpus issues.
+
 ## Handoff (2026-12-28, segment #16)
 
 P0.6 legacy protocol spike done: verdict **GO** for a scoped M3.5 bridge
