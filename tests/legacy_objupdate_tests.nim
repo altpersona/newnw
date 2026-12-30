@@ -19,6 +19,75 @@ const
                   "070080830d"
   capFlag8000 = ["5005011100000055052102008000800000db",
                  "5005011100000055051d02008000800000db"]
+  ## Stock server frame captured 2026-12-29 (enter area): the own PC's
+  ## create and full appearance, whose inventory list ends in a slot add.
+  capSelfAppearance = "500501dd0100004105ffffffff00009042000000410000a04000000000000080" &
+    "3f00000000010000000000000000005005ffffffffffff0400000044656c6c05" &
+    "00000044617669730600000001000e0000000000000000000000130100010001" &
+    "0001000100010001000100000001000100010001000100000000000100010000" &
+    "00d800ffffffff0006440000007f02000000440000007f01000000440000007f" &
+    "20000000440000007f10000000440000007f4000000041730700800200000010" &
+    "0000000600060010001000040004001100320000000100010001000100010000" &
+    "0000000100010000000b0f0b03020bffffffffffffffffffffffffffffffffff" &
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" &
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" &
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" &
+    "ff00000000000000000000663200000100000001000000000000000000000000" &
+    "00ff00000000000000005505ffffffff67390000201c2003d21200ffff706f5f" &
+    "68755f6d5f31395f00000000000000803f0100000000ffff0000000000a0f044" &
+    "00a070450006000000000000000000000f0032000100010000007f0000936301" &
+    "1c"
+
+proc fieldIndex(f: seq[ObjField]; name: string): int =
+  for i, x in f:
+    if x.name == name:
+      return i
+  -1
+
+proc slotAdd(item: proc (w: var CNWWriter)): string =
+  ## A creature appearance command with one inventory slot add whose item
+  ## record `item` writes, followed by a destroy command.
+  var w = initCNWWriter(GouServerToClient, GouMajor, GouMinor)
+  w.writeChar(int8('P'))
+  w.writeByte(GouTypeCreature)
+  w.writeDword(0x7FFFFFFF'u32)
+  w.writeWord(AppInventory.uint16)
+  w.writeByte(1)
+  w.writeChar(int8('A'))
+  w.writeDword(0x80000773'u32)
+  w.writeDword(2)
+  item(w)
+  w.writeChar(int8('D'))
+  w.writeByte(GouTypeCreature)
+  w.writeDword(0x21)
+  w.finish()
+
+proc itemState(w: var CNWWriter; localizedName: bool; props: int) =
+  ## The part of the item record every base item has.
+  w.writeInt(0)
+  w.writeInt(0)
+  if localizedName:
+    w.writeBool(true)
+    w.writeCExoLocString(CExoLocString(hasStrRef: true, strRef: 12902))
+  else:
+    w.writeBool(false)
+    w.writeCExoString("cloak")
+  w.writeBool(false)
+  w.writeDword(1)
+  w.writeDword(1)
+  for i in 1 .. 4:
+    w.writeBool(false)
+  w.writeInt(0)
+  w.writeCExoString("")
+  w.writeByte(props.uint8)
+  for i in 1 .. props:
+    w.writeWord(uint16(10 * i))
+    w.writeWord(uint16(10 * i + 1))
+    w.writeByte(i.uint8)
+  w.writeByte(0)
+  w.writeByte(0xff)
+  for i in 1 .. 8:
+    w.writeByte(0)
 
 suite "GameObjUpdate command stream":
   test "live frame: player update flags 0x1 decodes to the exact end":
@@ -240,8 +309,8 @@ suite "GameObjUpdate creature appearance flags":
     check c.fields[0].name == "app1.word" and c.fields[0].uval == 42'u64
     check c.fields[1].name == "app2.byte" and c.fields[1].uval == 7'u64
     check c.fields[2].name == "app80.word" and c.fields[2].uval == 272'u64
-    check c.fields[3].name == "equip.count" and c.fields[3].uval == 2'u64
-    check c.fields[4].name == "equip.slot" and c.fields[4].uval == 1'u64
+    check c.fields[3].name == "equip.changed" and c.fields[3].uval == 2'u64
+    check c.fields[4].name == "equip.part" and c.fields[4].uval == 1'u64
     check c.fields[5].name == "equip.model" and c.fields[5].uval == 300'u64
     check c.fields[6].uval == 16'u64
     check c.fields[7].name == "equip.model" and c.fields[7].uval == 0'u64
@@ -259,15 +328,89 @@ suite "GameObjUpdate creature appearance flags":
     check c.fields[19].name == "xform.countAgain" and c.fields[19].ival == 0'i64
     check u.commands[1].kind == ockDestroy and u.commands[1].decoded
 
-  test "inventory slot add stops at the item record":
-    # 'A' entry (`WriteGameObjUpdate_WriteInventorySlotAdd`): owner id, slot
-    # flags, then the item appearance record, which is not decoded yet.
-    const slotAdd = "5005011f0000005005ffffffff000201412c0100800200000010000000060060"
-    let u = parseGameObjUpdate(fromHex(slotAdd))
+test "inventory slot add: a cut-off item record is reported as truncated":
+  # Base item 16 has 19 part words; the frame ends inside the first.
+  const slotAdd = "5005011f0000005005ffffffff000201412c0100800200000010000000060060"
+  let u = parseGameObjUpdate(fromHex(slotAdd))
+  check not u.complete
+  check u.stopReason.startsWith("truncated")
+  check u.commands[0].fields[^1].name == "item.part"
+
+  test "live frame: inventory slot add item record decodes up to the next command":
+    let u = parseGameObjUpdate(fromHex(capSelfAppearance))
     check not u.complete
-    check u.stopReason.contains("inventory slot add")
-    let c = u.commands[0]
-    check not c.decoded
-    check c.fields[^3].sval == "A"
-    check c.fields[^2].name == "inventory.item" and c.fields[^2].uval == 0x12C'u64
-    check c.fields[^1].uval == 2'u64
+    check u.stopReason == "update flags 0x00003960 not decoded"
+    check u.commands.len == 3
+    let c = u.commands[1]
+    check c.decoded and c.kind == ockAppearance and c.flags == 0xFFFF'u32
+    let f = c.fields
+    let e = fieldIndex(f, "equip.changed")
+    check f[e].uval == 19'u64
+    for i, v in [1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0]:
+      check f[e + 1 + i].name == "equip.model" and f[e + 1 + i].uval == v.uint64
+    check f[e + 20].name == "app2000.word" and f[e + 20].uval == 216'u64
+    let b = fieldIndex(f, "item.base")
+    check b > 0
+    check f[b].uval == 16'u64
+    for i, v in [6, 6, 16, 16, 4, 4, 17, 50, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0]:
+      check f[b + 1 + i].name == "item.part" and f[b + 1 + i].uval == v.uint64
+    for i, v in [0x0B, 0x0F, 0x0B, 3, 2, 0x0B]:
+      check f[b + 20 + i].name == "item.color" and f[b + 20 + i].uval == v.uint64
+    check f[b + 26].name == "item.layeredColor" and f[b + 26].uval == 255'u64
+    check f[b + 139].name == "item.layeredColor" and f[b + 139].uval == 255'u64
+    check f[b + 140].name == "xform.count" and f[b + 140].ival == 0
+    check f[b + 142].name == "item.armorWord" and f[b + 142].uval == 0
+    check f[b + 143].name == "item.hasLocalizedName" and f[b + 143].uval == 1
+    check f[b + 144].name == "item.name.strRef" and f[b + 144].uval == 12902'u64
+    check f[b + 145].name == "item.flag358" and f[b + 145].uval == 1
+    check f[b + 146].name == "item.cost" and f[b + 146].uval == 1
+    check f[b + 147].name == "item.dword44c" and f[b + 147].uval == 1
+    check f[b + 152].name == "item.int2b0" and f[b + 152].ival == 0
+    check f[b + 153].name == "item.text2b8" and f[b + 153].sval == ""
+    check f[b + 154].name == "item.props.count" and f[b + 154].uval == 0
+    check f[b + 156].name == "item.literal" and f[b + 156].uval == 255'u64
+    check f.len == b + 165
+    check u.commands[2].kind == ockUpdate and not u.commands[2].decoded
+    check u.commands[2].flags == 0x3967'u32
+
+  test "item record: model types without parts":
+    # base item 4 is made up here; only its ModelType matters.
+    for (modelType, words, colors) in [(0'u8, 1, 0), (1'u8, 1, 6), (2'u8, 3, 0)]:
+      let table = [BaseModelType(base: 4, modelType: modelType)]
+      proc item(w: var CNWWriter) =
+        w.writeDword(4)
+        for i in 1 .. words:
+          w.writeWord(uint16(7 + i))
+        for i in 1 .. colors:
+          w.writeByte(i.uint8)
+        itemState(w, localizedName = true, props = 0)
+      let u = parseGameObjUpdate(slotAdd(item), table)
+      check u.complete
+      check u.stopReason == ""
+      check u.commands.len == 2 and u.commands[1].kind == ockDestroy
+      let f = u.commands[0].fields
+      let b = fieldIndex(f, "item.base")
+      check f[b + 1].name == "item.model" and f[b + 1].uval == 8'u64
+      check f[b + words].name == "item.model"
+      if colors > 0:
+        check f[b + 2].name == "item.color" and f[b + 7].uval == 6'u64
+      check f.len == b + 1 + words + colors + 24
+
+  test "item record: custom name, properties and an unknown model type":
+    proc item(w: var CNWWriter) =
+      w.writeDword(4)
+      w.writeWord(9)
+      itemState(w, localizedName = false, props = 2)
+    let u = parseGameObjUpdate(slotAdd(item), [BaseModelType(base: 4, modelType: 0)])
+    check u.complete
+    let f = u.commands[0].fields
+    let b = fieldIndex(f, "item.base")
+    check f[b + 4].name == "item.hasLocalizedName" and f[b + 4].uval == 0
+    check f[b + 5].name == "item.customName" and f[b + 5].sval == "cloak"
+    check f[b + 15].name == "item.props.count" and f[b + 15].uval == 2
+    check f[b + 16].uval == 10'u64 and f[b + 17].uval == 11'u64 and f[b + 18].uval == 1'u64
+    check f[b + 19].uval == 20'u64 and f[b + 21].uval == 2'u64
+    check f[^9].name == "item.literal"
+    let v = parseGameObjUpdate(slotAdd(item))
+    check not v.complete
+    check v.stopReason == "item base 4 model type unknown"

@@ -822,3 +822,54 @@ closed (M3.5 WP5 stays open).
 Next up: finish M3.5 WP5 (item record, `I` blocks, remaining `U` flags
 flag by flag), then 72 h soak watch/gate, full-EE data refresh for V0,
 soak LAN co-op gate.
+
+## Handoff (2026-12-29, segment #28)
+
+Tree clean at 0.31.5; `nim c -r tests/all.nim` 286/286. No work package
+closed (M3.5 WP5 stays open).
+
+- **Method change that unblocked WP5: read the stock writer's
+  disassembly first, emulate second.** `objdump -d -C
+  --no-show-raw-insn --start-address=A --stop-address=B <nwserver>` on
+  `AddItemAppearanceToMessage` (0x5a2ca0),
+  `AddActiveItemPropertiesToMessage` (0x5a27c0) and the 0x100 block of
+  `WriteGameObjUpdate_UpdateAppearance` (0x5c66f0) gave exact layouts in
+  a few calls; random-seed emulation had not, because the stubbed
+  base-item struct always reads `ModelType` 0. `/tmp/wp5_text.asm` (the
+  whole `.text`, no raw bytes) was my lookup copy; regenerate if gone.
+- **`capdec.py` "NEAR" is not evidence.** Its list loop accepts any
+  entry count, so "bytes exact, 22 bits unconsumed" for `cap_0` was a
+  misparse and its `(slot, model)` reading of the 0x100 block was wrong.
+  Check layouts with `parseGameObjUpdate` against live bytes.
+- **Landed (0.31.5):** the 'A' inventory entry's item record, the
+  corrected 0x100 equipment block, appearance bit 0x8000 as an empty
+  block. `cap_0` parses in Nim through create + mask-0xFFFF appearance +
+  slot add and stops at the own PC's `U` 0x3967 ("update flags 0x00003960
+  not decoded").
+- **The parser needs the base item's `ModelType`** (`baseitems.2da`),
+  which is not on the wire: `parseGameObjUpdate(msg, modelTypes)`;
+  `KnownBaseModelTypes` has only armor (16 → 3). Read the column from
+  the content DB: `sqlite3 "file:data/db/corpus.sqlite?mode=ro"`,
+  `twoda_cells` with `sheet_id` from `twoda_sheets.name = 'baseitems'`.
+- Not touched: `U` 0x3967 (`cap_0`), `U` 0x4400 (`cap_2`), `I`
+  0x2A00/0x2000 (`cap_3`/`cap_5`). `U` block shapes from single-bit runs
+  are listed in `formats/legacy-protocol.md` WP5; none is on live bytes
+  yet. `WriteGameObjUpdate_UpdateObject` is at 0x5c7510,
+  `WriteGameObjUpdate_PlayerUpdate` at 0x5ab360.
+- Scratch from this session (git-ignored), `Saved/legacy-wp5/scratch/`:
+  `rdtrace.py` (logs which dummy-object offsets a writer reads between
+  wire writes; poke syntax `obj+0x40:10000000`), `dump0.nim` (prints the
+  parser's fields for `cap_0`; build with `--path:src`).
+- `bin/newnw` is still the 0.31.1 build the soak runs from. Do not
+  rebuild it over the running soak; compile to a scratch path to check.
+- Soak attempt #4 (`newnw-soak72`, 0.31.1): clean at 15.5 h / 99,867
+  cycles, 0 errors, 0 timeouts, `rssKb` 33.5 MB at 21:03 EST; due
+  2027-01-01 ~05:31 EST.
+- `nim` is not on PATH in this harness:
+  `export PATH="$HOME/.nimble/bin:$PATH"`.
+- Stock server docker `legacy-wp5` is still up; keep it until WP5 is
+  verified.
+
+Next up: finish M3.5 WP5 (`U` 0x3967, then `U` 0x4400 and the `I`
+blocks, then the remaining `U` flags flag by flag), then 72 h soak
+watch/gate, full-EE data refresh for V0, soak LAN co-op gate.

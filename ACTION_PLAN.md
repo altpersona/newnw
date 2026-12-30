@@ -605,6 +605,28 @@ Session log:
   flags flag by flag; then 72 h soak watch/gate (due 2027-01-01 ~05:31
   EST), full-EE data refresh.
 
+- 2026-12-29 S33 (zai, segment #28) — M3.5 WP5 item record + equipment
+  block fix; no WP closed. Read the stock writers' disassembly instead
+  of adding emulation variants: `AddItemAppearanceToMessage`,
+  `AddActiveItemPropertiesToMessage` (the inventory slot add's item
+  record) and the 0x100 block of `WriteGameObjUpdate_UpdateAppearance`.
+  Landed in `parseGameObjUpdate` (0.31.5): the item record (base item, a
+  body keyed by the base item's `ModelType` from `baseitems.2da` — armor
+  16 → 3 verified on live bytes, unknown bases stop the parse, table
+  parameter `KnownBaseModelTypes`), the visual-transform record, then
+  the item state; the equipment block corrected — the count is changed
+  parts, nine or fewer go out as part + model `WORD`, more as all 19
+  model `WORD`s (the old `slot, model` pairs fit only dummy-state runs);
+  appearance bit 0x8000 accepted as empty. `cap_0` (470 body bytes) now
+  parses in Nim through create + full appearance + slot add and stops at
+  the own PC's `U` 0x3967. The #27 "22 bits unconsumed" was a
+  `capdec.py` artifact (permissive list loop). +3 tests → 286/286.
+  Progress stays 33/39 WPs (~85%). Next: M3.5 WP5 — `U` 0x3967 of
+  `cap_0` (0x20, 0x40, 0x100, 0x800, 0x1000, 0x2000), then `U` 0x4400
+  (`cap_2`) and `I` 0x2A00/0x2000 (`cap_3`/`cap_5`), disassembly first;
+  then 72 h soak watch/gate (attempt 4 clean at 15.5 h / 99,867 cycles,
+  due 2027-01-01 ~05:31 EST), full-EE data refresh.
+
 ## 2. Proposed source layout
 
 ```

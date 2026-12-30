@@ -683,18 +683,21 @@ reads `A P U`.
   `BOOL locStrings`; 1 → two `CExoLocString` (first, last name), 0 →
   one `CExoString`. Live: mask 0xFFFF, `04 00 00 00 "Dell"`,
   `05 00 00 00 "Davis"`.
-- `P` creature, the other blocks, in emission order (0.31.4; the captured
-  mask 0xFFFF frame lays them out byte-exactly): 0x1 `WORD`; 0x2, 0x4
+- `P` creature, the other blocks, in emission order (0.31.4; 0.31.5 makes
+  the captured mask 0xFFFF frame parse in Nim through its inventory
+  list): 0x1 `WORD`; 0x2, 0x4
   `BYTE`; 0x80 `WORD`; 0x800, 0x1000 `DWORD`; 0x8, 0x10, 0x20, 0x40
-  `BYTE`; 0x100 `BYTE n` + n × (`BYTE` slot, `WORD` model) — live n = 19;
-  0x2000 `WORD` (216), `INT` (-1); 0x4000 `BYTE`; 0x200 `BYTE n` + n slot
+  `BYTE`; 0x100 `BYTE n` + models (n = changed
+  parts; n ≤ 9: n × (`BYTE` part, `WORD` model); n > 9: 19 × `WORD`
+  model — live n = 19; 0.31.5, replaces the `(slot, model)` reading
+  that only fit dummy-state runs); 0x2000 `WORD` (216), `INT` (-1); 0x4000 `BYTE`; 0x200 `BYTE n` + n slot
   changes, each opened by a letter of its own: `D` (id, `DWORD` slot
   flags), `U` (id, slot flags, `BYTE`, visual-transform record), `A`
-  (`WriteGameObjUpdate_WriteInventorySlotAdd`: owner id, slot flags, then
-  `AddItemAppearanceToMessage` and `AddActiveItemPropertiesToMessage` —
-  the item record is not decoded). Live n = 6: five `D` (id 0x7F000000,
-  flags 2, 1, 1, 0x20, 0x10) and one `A` (owner 0x80000773, flags 2).
-  0x8000 writes nothing in any sampled state. In emulated dummy state the
+    (`WriteGameObjUpdate_WriteInventorySlotAdd`: owner id, slot flags,
+  then the item record, next bullet). Live n = 6: five `D` (id
+  0x7F000000, flags 2, 1, 1, 0x20, 0x10) and one `A` (owner
+  0x80000773, flags 2). 0x8000 writes nothing in any sampled state,
+  and on the live frame the next command follows the list directly. In emulated dummy state the
   0x100 and 0x200 counts do not match the entries written; on live frames
   they do.
 - `U` flag 0x1 (position): `FLOAT x,y` as `trunc(v*100)` unsigned 16;
@@ -708,6 +711,26 @@ reads `A P U`.
   flags, then a module list membership test. Live (`55 05 21 02 00 80
   00 80 00 00` + 3 bits): 1, 1, 0.
 - `I` flags 0x1: `SHORT, DWORD, INT, BOOL`. Live: 13, 20, 215, 0.
+- Item record of the `A` inventory entry (0.31.5, live-verified on
+  `cap_0`; read from `AddItemAppearanceToMessage` 0x5a2ca0 and
+  `AddActiveItemPropertiesToMessage` 0x5a27c0, for our client build:
+  a `SatisfiesBuild` result picks 16-bit models, older clients get
+  clamped bytes): `DWORD baseItem`; a body keyed by the base item's
+  `ModelType` (`baseitems.2da`; the byte at base-item +0x16): 0 →
+  `WORD` model, 1 → `WORD` model + 6 × `BYTE` colours, 2 → 3 × `WORD`
+  model, 3 → 19 × `WORD` part + 6 × `BYTE` colour + 19 × 6 × `BYTE`
+  layered colour; the visual-transform record; then, only for base
+  item 16 (armor), `SHORT`; `BOOL` localized name — true:
+  `CExoLocString`, false: `CExoString` custom name; `BOOL`; `DWORD`
+  cost; `DWORD`; `BOOL` ×4; for build 8193.36.2+ `INT` +
+  `CExoString`; `BYTE n` + n × (`WORD`, `WORD`, `BYTE`) active
+  properties; `BYTE`; literal `BYTE` 255; 8 × `BYTE`. Only `ModelType`
+  3 is on live bytes. The parser takes a base → `ModelType` table
+  (`KnownBaseModelTypes`: armor only) and stops on an unknown base.
+  Live: base 16, parts 6, 6, 16, 16, 4, 4, 17, 50, 0, 1, 1, 1, 1, 1,
+  0, 0, 1, 1, 0; colours 0x0B, 0x0F, 0x0B, 3, 2, 0x0B; layered 255;
+  strref 12902; cost 1; no properties.
+
 
 `WriteGameObjUpdate_UpdateObject` writes flag blocks in its own test
 order, not ascending: 0x1, 0x2, 0x100000, 0x200000, 0x20, 0x400000,
@@ -814,3 +837,13 @@ Still open:
   0x80000 `BOOL, CExoString`; 0x100000 `INT` × n; 0x200000 `WORD`;
   0x400000 raw `FLOAT ×3, INT, BOOL, INT, INT, CExoString`; 0x800000 and
   0x1000000 `DWORD` [, `CResRef` pairs × n].
+
+- Update 2026-12-29 (#28): the slot-add item record and the equipment
+  block are decoded; `cap_0` parses in Nim up to the own PC's `U` 0x3967.
+  The #27 "22 bits unconsumed" was an artifact of `capdec.py`'s
+  permissive list loop, not a field. Still open: `U` 0x3967 (`cap_0`:
+  0x20, 0x40, 0x100, 0x800, 0x1000, 0x2000), `U` 0x4400 (`cap_2`), `I`
+  0x2A00/0x2000 (`cap_3`/`cap_5`). Reading the writer's disassembly
+  settled in three calls what random-seed emulation had not (the stubbed
+  base-item struct always reads `ModelType` 0): disassemble a block
+  first, then emulate for values.

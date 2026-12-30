@@ -26,6 +26,9 @@ const
 
   GouTypeCreature* = 5'u8
 
+  ## `baseitems.2da` row the stock item state writer singles out.
+  BaseItemArmor* = 16'u32
+
   ## OBJECTIDServer carries the list-type flag in its top bit.
   ObjectIdListTypeFlag* = 0x80000000'u32
 
@@ -37,7 +40,9 @@ const
   AppEquipList* = 0x0100'u32
   AppInventory* = 0x0200'u32
   ## Creature appearance mask bits `parseCommand` decodes (names included).
-  AppCreatureKnown* = 0x7BFF'u32
+  ## 0x8000 is in it as an empty block: on the live mask-0xFFFF frame the
+  ## next command follows the inventory list directly.
+  AppCreatureKnown* = 0xFBFF'u32
 
   MaxVisualTransformEntries* = 4096
   PupdShortDwordIntBool* = 0x0001'u32
@@ -70,6 +75,17 @@ type
     commands*: seq[ObjCommand]
     complete*: bool     ## every body byte and bit buffer bit was consumed
     stopReason*: string
+
+  BaseModelType* = object
+    ## A row of `baseitems.2da`: `ModelType` is the byte the stock item
+    ## appearance writer switches on. The wire does not carry it.
+    base*: uint32
+    modelType*: uint8
+
+const
+  ## Only the row verified on live frames is built in; pass more from the
+  ## content DB (`baseitems`, column `ModelType`).
+  KnownBaseModelTypes* = [BaseModelType(base: BaseItemArmor, modelType: 3'u8)]
 
 type
   LayoutGap* = object of CatchableError
@@ -118,7 +134,78 @@ proc readVisualTransform(r: var CNWReader; c: var ObjCommand) =
   if count > 0:
     gap("visual transform entries (" & $count & ") not decoded")
 
-proc parseCommand(r: var CNWReader; c: var ObjCommand) =
+proc modelTypeOf(modelTypes: openArray[BaseModelType]; base: uint32): int =
+  for m in modelTypes:
+    if m.base == base:
+      return m.modelType.int
+  -1
+
+proc readItemAppearance(r: var CNWReader; c: var ObjCommand;
+                        modelTypes: openArray[BaseModelType]): uint32 =
+  ## `CNWSMessage::AddItemAppearanceToMessage` for clients of build 8193.35+
+  ## (they get 16-bit model values where older clients get bytes): the base
+  ## item, a body keyed by its `ModelType`, then the visual-transform record.
+  let base = r.readDword()
+  c.put("item.base", uint64(base))
+  case modelTypeOf(modelTypes, base)
+  of 0:
+    c.put("item.model", uint64(r.readWord()))
+  of 1:
+    c.put("item.model", uint64(r.readWord()))
+    for i in 0 ..< 6:
+      c.put("item.color", uint64(r.readByte()))
+  of 2:
+    for i in 0 ..< 3:
+      c.put("item.model", uint64(r.readWord()))
+  of 3:
+    for i in 0 ..< 19:
+      c.put("item.part", uint64(r.readWord()))
+    for i in 0 ..< 6:
+      c.put("item.color", uint64(r.readByte()))
+    for i in 0 ..< 19 * 6:
+      c.put("item.layeredColor", uint64(r.readByte()))
+  else:
+    gap("item base " & $base & " model type unknown")
+  readVisualTransform(r, c)
+  base
+
+proc readItemState(r: var CNWReader; c: var ObjCommand; base: uint32) =
+  ## `CNWSMessage::AddActiveItemPropertiesToMessage` for clients of build
+  ## 8193.36.2+, which always get the `INT` + string pair. A custom name
+  ## replaces the localized one, so the stock writer sends a flag saying
+  ## which of the two follows.
+  if base == BaseItemArmor:
+    c.put("item.armorWord", uint64(r.readShort()))
+  if r.readBool():
+    c.put("item.hasLocalizedName", true)
+    readLocString(r, c, "item.name")
+  else:
+    c.put("item.hasLocalizedName", false)
+    c.put("item.customName", r.readCExoString())
+  c.put("item.flag358", r.readBool())
+  c.put("item.cost", uint64(r.readDword()))
+  c.put("item.dword44c", uint64(r.readDword()))
+  c.put("item.canUseItem", r.readBool())
+  for n in ["item.flag450", "item.flag448", "item.flag460"]:
+    c.put(n, r.readBool())
+  c.put("item.int2b0", int64(r.readInt()))
+  c.put("item.text2b8", r.readCExoString())
+  let count = int(r.readByte())
+  c.put("item.props.count", uint64(count))
+  for i in 0 ..< count:
+    c.put("item.prop.word0", uint64(r.readWord()))
+    c.put("item.prop.word2", uint64(r.readWord()))
+    c.put("item.prop.byte9", uint64(r.readByte()))
+  c.put("item.byte348", uint64(r.readByte()))
+  let literal = r.readByte()
+  if literal != 0xff'u8:
+    gap("item record literal byte " & $literal & ", expected 255")
+  c.put("item.literal", uint64(literal))
+  for i in 0 ..< 8:
+    c.put("item.byte349", uint64(r.readByte()))
+
+proc parseCommand(r: var CNWReader; c: var ObjCommand;
+                  modelTypes: openArray[BaseModelType]) =
   case c.letter
   of LCreate:
     c.kind = ockCreate
@@ -173,10 +260,18 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand) =
     if (rest and 0x0040'u32) != 0:
       c.put("app40.byte", uint64(r.readByte()))
     if (rest and AppEquipList) != 0:
-      c.put("equip.count", uint64(r.readByte()))
-      for i in 0 ..< c.fields[^1].uval:
-        c.put("equip.slot", uint64(r.readByte()))
-        c.put("equip.model", uint64(r.readWord()))
+      # The creature's 19 model parts: up to nine changed parts go out as
+      # part + model, more as all 19 models. Clients older than build 8193.35
+      # get bytes instead of the model words.
+      let changed = int(r.readByte())
+      c.put("equip.changed", uint64(changed))
+      if changed > 9:
+        for i in 0 ..< 19:
+          c.put("equip.model", uint64(r.readWord()))
+      else:
+        for i in 0 ..< changed:
+          c.put("equip.part", uint64(r.readByte()))
+          c.put("equip.model", uint64(r.readWord()))
     if (rest and 0x2000'u32) != 0:
       c.put("app2000.word", uint64(r.readWord()))
       c.put("app2000.int", int64(r.readInt()))
@@ -198,7 +293,7 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand) =
           c.put("inventory.byte", uint64(r.readByte()))
           readVisualTransform(r, c)
         elif op == 'A'.byte:
-          gap("inventory slot add: item record not decoded")
+          readItemState(r, c, readItemAppearance(r, c, modelTypes))
   of LUpdate:
     c.kind = ockUpdate
     c.objType = r.readByte()
@@ -257,9 +352,11 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand) =
     c.kind = ockUnknown
     gap("unknown command letter 0x" & c.letter.int64.toHex(2))
 
-proc parseGameObjUpdate*(msg: string): ObjUpdate =
+proc parseGameObjUpdate*(msg: string;
+                         modelTypes: openArray[BaseModelType] = KnownBaseModelTypes): ObjUpdate =
   ## Decode a server `GameObjUpdate` (0x50/0x05/0x01) command stream.
-  ## Raises `LegacyProtocolError` for any other message.
+  ## Raises `LegacyProtocolError` for any other message. An inventory slot
+  ## add stops unless `modelTypes` has its base item.
   if msg.len < CnwHeaderSize or byte(msg[0].ord) != GouServerToClient or
       byte(msg[1].ord) != GouMajor or byte(msg[2].ord) != GouMinor:
     raise newException(LegacyProtocolError,
@@ -269,7 +366,7 @@ proc parseGameObjUpdate*(msg: string): ObjUpdate =
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
     try:
-      parseCommand(r, c)
+      parseCommand(r, c, modelTypes)
       result.commands.add c
     except LayoutGap as e:
       c.decoded = false

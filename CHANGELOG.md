@@ -1,5 +1,19 @@
 # CHANGELOG — newnw
 
+## 0.31.5 — 2026-12-29
+- M3.5 WP5 (work package still open). The inventory slot add's item
+  record is decoded, so the captured mask-0xFFFF appearance frame now
+  parses in Nim up to the next command: base item, a body keyed by the
+  base item's `ModelType` (the stock writer switches on that byte, which
+  is not on the wire; only armor is verified on live bytes and an
+  unknown base stops the parse), the visual-transform record, then the
+  active item state (name, cost, flags, properties, ten trailing bytes).
+  The equipment block (mask 0x100) was wrong: its count is the number of
+  changed parts, nine or fewer go out as part + model and more as all 19
+  models. The old `slot, model` reading only fit dummy-state emulation
+  runs. Appearance bit 0x8000 is accepted as empty, as the live frame
+  shows. +3 tests → 286/286.
+
 ## 0.31.4 — 2026-12-29
 - M3.5 WP5 (work package still open). `parseGameObjUpdate` now decodes
   the creature `P` blocks that the captured mask-0xFFFF frame lays out
