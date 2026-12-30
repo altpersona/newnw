@@ -64,6 +64,7 @@ proc slotAdd(item: proc (w: var CNWWriter)): string =
   w.writeChar(int8('D'))
   w.writeByte(GouTypeCreature)
   w.writeDword(0x21)
+  w.writeBool(true)
   w.finish()
 
 proc itemState(w: var CNWWriter; localizedName: bool; props: int) =
@@ -109,11 +110,11 @@ suite "GameObjUpdate command stream":
     check c.fields[2].kind == ofkInt and c.fields[2].ival == 215
     check c.fields[3].kind == ofkBool and c.fields[3].uval == 0'u64
 
-  test "live frame: self update 0x7 position and orientation":
+  test "live frame: self update 0x7, the visibility list and a destroy":
     let u = parseGameObjUpdate(fromHex(capSelfUpdate))
-    check not u.complete
-    check u.stopReason.contains("player update flags 0x00002000")
-    check u.commands.len == 2
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 3
     let c = u.commands[0]
     check c.kind == ockUpdate and c.decoded
     check c.objType == 5'u8 and c.id == 0x7FFFFFFF'u32
@@ -127,8 +128,53 @@ suite "GameObjUpdate command stream":
     check c.fields[5].kind == ofkBool and c.fields[5].uval == 0'u64
     check c.fields[6].fval == 1.0'f32
     let p = u.commands[1]
-    check p.kind == ockPlayerUpdate and not p.decoded
+    check p.kind == ockPlayerUpdate and p.decoded
     check p.flags == 0x2000'u32
+    check p.fields.len == 3
+    check p.fields[0].name == "sight.dropped.count" and p.fields[0].uval == 1'u64
+    check p.fields[1].name == "sight.dropped.id" and p.fields[1].uval == 0x78C'u64
+    check p.fields[2].name == "sight.added.count" and p.fields[2].uval == 0'u64
+    let d = u.commands[2]
+    check d.kind == ockDestroy and d.decoded
+    check d.objType == 5'u8 and d.id == 0x78C'u32
+    check d.fields.len == 1
+    check d.fields[0].name == "gone" and d.fields[0].uval == 0'u64
+
+  test "player update 0x2001: flag 0x1, then dropped and added visibility nodes":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('I'))
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    w.writeWord(0x2001'u16)
+    w.writeShort(1'i16)
+    w.writeDword(2'u32)
+    w.writeInt(3'i32)
+    w.writeBool(true)
+    w.writeDword(1'u32)
+    w.writeObjectIdServer(0x80000ABC'u32)
+    w.writeDword(2'u32)
+    w.writeObjectIdServer(0x80000DEF'u32)
+    for b in [true, false, true]:
+      w.writeBool(b)
+    w.writeObjectIdServer(0x80000111'u32)
+    for b in [false, false, true]:
+      w.writeBool(b)
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 1
+    let c = u.commands[0]
+    check c.kind == ockPlayerUpdate and c.decoded and c.flags == 0x2001'u32
+    check c.fields.len == 15
+    check c.fields[3].name == "bool" and c.fields[3].uval == 1'u64
+    check c.fields[4].name == "sight.dropped.count" and c.fields[4].uval == 1'u64
+    check c.fields[5].name == "sight.dropped.id" and c.fields[5].uval == 0xABC'u64
+    check c.fields[6].name == "sight.added.count" and c.fields[6].uval == 2'u64
+    check c.fields[7].name == "sight.added.id" and c.fields[7].uval == 0xDEF'u64
+    check c.fields[8].uval == 1'u64 and c.fields[9].uval == 0'u64 and
+      c.fields[10].uval == 1'u64
+    check c.fields[11].uval == 0x111'u64
+    check c.fields[12].uval == 0'u64 and c.fields[13].uval == 0'u64 and
+      c.fields[14].uval == 1'u64
 
   test "live frames: creature update flag 0x8000 is three bools":
     for hex in capFlag8000:
@@ -186,6 +232,7 @@ suite "GameObjUpdate command stream":
     w.writeByte(byte('D'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(0x8000078C'u32)
+    w.writeBool(false)
     let u = parseGameObjUpdate(w.finish())
     check u.complete
     check u.stopReason == ""
@@ -223,6 +270,8 @@ suite "GameObjUpdate command stream":
     let d = u.commands[4]
     check d.kind == ockDestroy and d.objType == 5'u8
     check d.id == 0x78C'u32
+    check d.fields.len == 1
+    check d.fields[0].name == "gone" and d.fields[0].uval == 0'u64
 
   test "orientation as a locked vector":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
@@ -640,7 +689,7 @@ suite "GameObjUpdate creature appearance flags":
   # entry; a destroy command follows.  No narrow fields, so the bit byte is 0x60.
   const withLists = "500501430000005005ffffffff83232a0007100102012c01100000" &
                     "d800ffffffff02442c01000002000000" &
-                    "552d0100001000000003000000000000000044052c01008060"
+                    "552d0100001000000003000000000000000044052c01008090"
 
   test "appearance words, bytes, equipment list and inventory list":
     let u = parseGameObjUpdate(fromHex(withLists))
@@ -671,6 +720,7 @@ suite "GameObjUpdate creature appearance flags":
     check c.fields[18].name == "xform.count" and c.fields[18].ival == 0'i64
     check c.fields[19].name == "xform.countAgain" and c.fields[19].ival == 0'i64
     check u.commands[1].kind == ockDestroy and u.commands[1].decoded
+    check u.commands[1].fields[0].name == "gone" and u.commands[1].fields[0].uval == 1'u64
 
 test "inventory slot add: a cut-off item record is reported as truncated":
   # Base item 16 has 19 part words; the frame ends inside the first.

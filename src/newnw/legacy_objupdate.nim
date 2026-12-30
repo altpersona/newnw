@@ -69,6 +69,9 @@ const
 
   MaxVisualTransformEntries* = 4096
   PupdShortDwordIntBool* = 0x0001'u32
+  PupdVisibility* = 0x2000'u32
+  ## Player update flags `parseCommand` decodes.
+  PupdKnown* = PupdShortDwordIntBool or PupdVisibility
 
 type
   ObjFieldKind* = enum
@@ -486,17 +489,34 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     c.kind = ockDestroy
     c.objType = r.readByte()
     c.id = r.readDword() and not ObjectIdListTypeFlag
+    # The stock writer ends every destroy with one flag: the object is gone,
+    # or is in another area than the player's.
+    c.put("gone", r.readBool())
   of LPlayerUpdate:
     c.kind = ockPlayerUpdate
     c.id = r.readDword() and not ObjectIdListTypeFlag
     c.flags = uint32(r.readWord())
-    if c.flags != PupdShortDwordIntBool and c.flags != 0:
-      gap("player update flags 0x" & c.flags.int64.toHex(8) & " not decoded")
+    if (c.flags and not PupdKnown) != 0:
+      gap("player update flags 0x" & (c.flags and not PupdKnown).int64.toHex(8) &
+          " not decoded")
     if (c.flags and PupdShortDwordIntBool) != 0:
       c.put("short", int64(r.readShort()))
       c.put("dword", uint64(r.readDword()))
       c.put("int", int64(r.readInt()))
       c.put("bool", r.readBool())
+    if (c.flags and PupdVisibility) != 0:
+      # The player's visibility list against its last update: the nodes
+      # dropped, then the new or changed ones with three flag bits each.
+      let dropped = int(r.readDword())
+      c.put("sight.dropped.count", uint64(dropped))
+      for i in 0 ..< dropped:
+        c.put("sight.dropped.id", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      let added = int(r.readDword())
+      c.put("sight.added.count", uint64(added))
+      for i in 0 ..< added:
+        c.put("sight.added.id", uint64(r.readDword() and not ObjectIdListTypeFlag))
+        for n in ["sight.added.flagA", "sight.added.flagB", "sight.added.flagC"]:
+          c.put(n, r.readBool())
   else:
     c.kind = ockUnknown
     gap("unknown command letter 0x" & c.letter.int64.toHex(2))

@@ -247,10 +247,15 @@ open decisions). Execution plan: ACTION_PLAN.md.
   party status (five `BOOL`s, an id + two names when the fifth is
   set, two `BOOL`s); `cap_2`'s own-PC `U` 0x4400 parses on live
   bytes. 0x10000 is not on live bytes yet.
-  **Next:** the player-update `I` blocks (`cap_2` 0xD5FF right after
-  the decoded `U` 0x4400; `cap_3`/`cap_5` at 0x2A00/0x2000; writer
-  `WriteGameObjUpdate_PlayerUpdate` 0x5ab360), then the remaining `U`
-  flags flag by flag and the animations 9, 15–20, 0x3d bodies. Read
+  **Done (0.31.8):** the destroy command's trailing `BOOL` and player
+  update flag 0x2000 (the visibility list: dropped ids, then added
+  nodes with three flags each — the added nodes not on live bytes).
+  `cap_5` parses whole.
+  **Next:** the other player-update `I` blocks (`cap_2` 0xD5FF right
+  after the decoded `U` 0x4400; `cap_3` at 0x2A00; writer
+  `WriteGameObjUpdate_PlayerUpdate` 0x5ab360, flags in `r8d`), then
+  the remaining `U` flags flag by flag and the animations 9, 15–20,
+  0x3d bodies. Read
   the stock writer's disassembly first (it settled the item record in
   three calls); `capdec.py` "NEAR" parses are permissive, so check
   layouts with the Nim parser against live bytes. Details:

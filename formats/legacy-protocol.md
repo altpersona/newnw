@@ -666,7 +666,9 @@ reads `A P U`.
   body per mask bit.
 - `U`: `BYTE objectType, OBJECTIDServer id, DWORD updateFlags`, then one
   block per flag.
-- `D`: `BYTE objectType, OBJECTIDServer id` (6 bytes).
+- `D`: `BYTE objectType, OBJECTIDServer id`, then a `BOOL` (0.31.8,
+  live-verified on `cap_5`): the object is gone, or is in another area
+  than the player's. The stock writer sends it on every path.
 - `I`: `OBJECTIDServer id, WORD playerFlags`, then a block per flag.
   Own-PC ids are 0x7FFFFFFF (raw `FF FF FF FF`: the top bit is the
   list-type flag and is masked, as `legacy_msg` does).
@@ -711,6 +713,13 @@ reads `A P U`.
   flags, then a module list membership test. Live (`55 05 21 02 00 80
   00 80 00 00` + 3 bits): 1, 1, 0.
 - `I` flags 0x1: `SHORT, DWORD, INT, BOOL`. Live: 13, 20, 215, 0.
+- `I` flag 0x2000 (0.31.8, read from `WriteGameObjUpdate_PlayerUpdate`
+  0x5ab360; live-verified on `cap_5` for one dropped and no added nodes):
+  the player's visibility list against its last update. `DWORD` count of
+  the nodes dropped and that many `OBJECTIDServer`; then `DWORD` count of
+  the new or flag-changed nodes and, per node, `OBJECTIDServer` and three
+  `BOOL`s (bits of the node's +0x4 byte). Live: 1, 0x8000078C, 0. Emitted
+  after flag 0x1 and before 0x800.
 - Item record of the `A` inventory entry (0.31.5, live-verified on
   `cap_0`; read from `AddItemAppearanceToMessage` 0x5a2ca0 and
   `AddActiveItemPropertiesToMessage` 0x5a27c0, for our client build:
@@ -923,3 +932,10 @@ Still open:
   0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800,
   0x2000, 0x4000 on live frames (`cap_2` 0xD5FF, `cap_3` 0x2A00, `cap_5`
   0x2000) — and the `U` flags 0x8, 0x10, 0x200, 0x20000 and up.
+- Update 2026-12-30 (#30, later): `I` 0x2000 and the destroy's `BOOL`
+  are decoded and `cap_5` parses whole. `I` 0x800 (`BOOL` under dummy
+  state) and 0x200 (`BOOL`, `BOOL`, `DWORD`) are next; `cap_3` stops at
+  `0x00000A00`, `cap_2` at 0xD5FF. `scratch/iupd.txt` is a trace of one
+  run, not a full disassembly — disassemble the range from the binary
+  (0x200 at 0x5ac89e, 0x2000 at 0x5abea4, 0x800 at 0x5ac0ed), and pass
+  the flags to `urun.py` as `regs=r8=0x...`.

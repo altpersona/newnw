@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -685,6 +685,24 @@ Session log:
   WP5 — the player-update writer's flags
   (`WriteGameObjUpdate_PlayerUpdate` 0x5ab360; `cap_2` 0xD5FF, `cap_3`
   0x2A00, `cap_5` 0x2000), then the remaining `U` flags (0x8, 0x10,
+  0x200, 0x20000 and up); then 72 h soak watch/gate (attempt 4, 0.31.1,
+  clean at 26.5 h / 153,161 cycles, due 2027-01-01 ~05:31 EST), full-EE
+  data refresh.
+
+- 2026-12-30 S36 (zai, segment #30, later in the same session) — M3.5
+  WP5 destroy flag and visibility list; no WP closed. The destroy
+  command ends with a `BOOL` (object gone, or in another area); the
+  stock writer sends it on every path and `cap_5` shows it — the ninth
+  narrow bit no earlier complete capture had. Player update flag 0x2000
+  is the player's visibility list against its last update: a `DWORD`
+  count and the dropped ids, then a count and per new or changed node an
+  id and three `BOOL`s. `cap_5` (own-PC update 0x7, visibility list,
+  destroy) now parses byte- and bit-exact, the first whole captured
+  frame with a player update and a destroy. The added-node records are
+  read from the disassembly, not live bytes. +1 test → 303/303. Version
+  0.31.8. Progress stays 33/39 WPs (~85%). Next: M3.5 WP5 — the other
+  player-update flags (`cap_2` 0xD5FF, `cap_3` 0x2A00; the flags are the
+  writer's 4th argument, `r8d`), then the remaining `U` flags (0x8, 0x10,
   0x200, 0x20000 and up); then 72 h soak watch/gate (attempt 4, 0.31.1,
   clean at 26.5 h / 153,161 cycles, due 2027-01-01 ~05:31 EST), full-EE
   data refresh.

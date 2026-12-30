@@ -1,5 +1,17 @@
 # CHANGELOG — newnw
 
+## 0.31.8 — 2026-12-30
+- M3.5 WP5 (work package still open). The destroy command ends with a
+  `BOOL` (the object is gone, or is in another area than the player's);
+  the stock writer always sends it, but no complete capture had shown a
+  destroy until now. Player update flag 0x2000 is the player's visibility
+  list against its last update: a `DWORD` count with the dropped ids, then
+  a count with, per new or changed node, an id and three `BOOL`s. With
+  both, a whole captured frame (`cap_5`: position update, visibility
+  list, destroy) parses byte- and bit-exact for the first time. The
+  added-node records are read from the writer's disassembly and are not on
+  live bytes yet. +1 test → 303/303.
+
 ## 0.31.7 — 2026-12-30
 - M3.5 WP5 (work package still open). Three more creature `U` blocks, read
   from the stock writer's disassembly and its emission order confirmed by

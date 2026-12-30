@@ -926,29 +926,35 @@ data refresh for V0, soak LAN co-op gate.
 
 ## Handoff (2026-12-30, segment #30)
 
-Tree clean at 0.31.7; `nim c -r tests/all.nim` 302/302. No work package
+Tree clean at 0.31.8; `nim c -r tests/all.nim` 303/303. No work package
 closed (M3.5 WP5 stays open).
 
-- **Landed (0.31.7):** creature `U` 0x400 (four `SHORT`s), 0x10000
-  (name) and 0x4000 (party status); layouts in
-  `formats/legacy-protocol.md` WP5. `cap_2`'s first command, the own
-  PC's `U` 0x4400, parses on live bytes; the parse stops at the next
-  command, the player update `I` 0xD5FF.
+- **Landed (0.31.7, 0.31.8):** creature `U` 0x400 (four `SHORT`s),
+  0x10000 (name) and 0x4000 (party status); the destroy command's
+  trailing `BOOL`; player update flag 0x2000 (the visibility list).
+  Layouts in `formats/legacy-protocol.md` WP5. `cap_2`'s first command,
+  the own PC's `U` 0x4400, parses on live bytes, and `cap_5` parses
+  whole (update, visibility list, destroy).
 - **`BOOL` is a bit-buffer bit, not a body byte.** The #29 note had an
   object id and two strings right after the 0x400 `SHORT`s of `cap_2`;
   those bytes were the next command's header (`49 ff ff ff ff ff d5`).
   When a block leaves no body bytes, read the next command letter before
   expecting a conditional body.
-- **Not done: the player-update `I` blocks.** Live flags: `cap_2`
-  0xD5FF (13 flags; the body runs to offset 0x7D, then a `BYTE` count
-  with `41`/`42`-tagged `WORD` entries), `cap_3` 0x2A00, `cap_5` 0x2000.
-  The writer is `WriteGameObjUpdate_PlayerUpdate` 0x5ab360; its
-  disassembly is `Saved/legacy-wp5/scratch/iupd.txt` (1167 lines). The
-  flag tests on `[rbp-0xac]` sit at lines 5, 7, 13, 100, 102, 105, 146,
-  148, 283, 286, 388, 486, 561; flags 0x4, 0x8, 0x20, 0x40, 0x80 and
-  0x4000 are tested again at lines 759–994, so read both sites of a flag
-  before writing its layout. `urun.py <nwserver> I flags=0x... type=5`
-  gives the emission order.
+- **Not done: the rest of the player-update `I` blocks.** Live flags:
+  `cap_2` 0xD5FF (13 flags; the body runs to offset 0x7D, then a `BYTE`
+  count with `41`/`42`-tagged `WORD` entries) and `cap_3` 0x2A00 (0x200,
+  0x800; the parser stops at `0x00000A00`). The writer is
+  `WriteGameObjUpdate_PlayerUpdate` 0x5ab360: `this, CNWSPlayer*,
+  CNWSPlayerLastUpdateObject*, CLastUpdateObject*, DWORD flags` — the
+  flags are the 4th argument, `r8d`. Dispatch order: 0x1, 0x2, 0x8,
+  0x80, 0x10, 0x20, 0x40, 0x400, 0x4, 0x200, 0x100, 0x2000, 0x800,
+  0x4000. Under dummy state 0x200 writes `BOOL, BOOL, DWORD` and 0x800
+  `BOOL`; neither is checked against the disassembly. Two traps cost
+  time: `scratch/iupd.txt` is a trace of one run, not a full
+  disassembly (blocks whose flag was clear are missing — disassemble the
+  range from `wp5bin/nwserver`: 0x200 at 0x5ac89e, 0x2000 at 0x5abea4,
+  0x800 at 0x5ac0ed), and `urun.py <nwserver> I flags=0x... type=5`
+  writes a zero flag word unless `regs=r8=0x...` is passed too.
 - **Method that worked (again):** `awk '$1==a,$1==b'` on
   `wp5bin/uobj_clean.txt` for the block between two dispatch tests
   (lines 1276–1420), `vtslots.py` for vtable slots, one `urun.py` run
@@ -964,7 +970,7 @@ closed (M3.5 WP5 stays open).
   verified. Soak attempt #4 (`newnw-soak72`, 0.31.1): clean at 26.5 h /
   153,161 cycles, 0 errors, 0 timeouts; due 2027-01-01 ~05:31 EST.
   `bin/newnw` is still the 0.31.1 build the soak runs from; do not
-  rebuild it over the soak (`scratch/newnw-check` is a 0.31.7 build).
+  rebuild it over the soak (`scratch/newnw-check` is a 0.31.8 build).
 
 Next up: finish M3.5 WP5 (the `I` blocks, then the remaining `U` flags),
 then 72 h soak watch/gate, full-EE data refresh for V0, soak LAN co-op
