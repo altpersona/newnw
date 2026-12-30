@@ -1,5 +1,17 @@
 # CHANGELOG — newnw
 
+## 0.31.7 — 2026-12-30
+- M3.5 WP5 (work package still open). Three more creature `U` blocks, read
+  from the stock writer's disassembly and its emission order confirmed by
+  emulation: flag 0x400 hit points (`SHORT` current, two raw creature
+  words, `SHORT` maximum); 0x10000 name (a flag, then the two localized
+  name parts or one custom string); 0x4000 party status (five `BOOL`s, an
+  object id with two localized names when the fifth is set, two `BOOL`s).
+  The area-load frame's own-PC `U` 0x4400 parses on live bytes (HP 11 of
+  11), so `cap_2` now stops at its next command, the player update `I`
+  0xD5FF, which is not decoded. The 0x10000 block is not on live bytes
+  yet. +4 tests → 302/302.
+
 ## 0.31.6 — 2026-12-30
 - M3.5 WP5 (work package still open). The captured enter-area frame
   (`cap_0`: create + full appearance + the own PC's `U` 0x3967) now

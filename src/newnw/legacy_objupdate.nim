@@ -38,14 +38,18 @@ const
   UpdPortrait* = 0x00000020'u32
   UpdMovement* = 0x00000040'u32
   UpdRates* = 0x00000100'u32
+  UpdHitPoints* = 0x00000400'u32
   UpdDamageLevel* = 0x00000800'u32
   UpdSheet* = 0x00001000'u32
   UpdAssociate* = 0x00002000'u32
+  UpdPartyStatus* = 0x00004000'u32
   UpdCreatureFlag8000* = 0x00008000'u32
+  UpdName* = 0x00010000'u32
   ## Creature update flags `parseCommand` decodes (bodies for creatures).
   UpdCreatureKnown* = UpdPosition or UpdOrientation or UpdCreatureAnimation or
-      UpdPortrait or UpdMovement or UpdRates or UpdDamageLevel or UpdSheet or
-      UpdAssociate or UpdCreatureFlag8000
+      UpdPortrait or UpdMovement or UpdRates or UpdHitPoints or UpdName or
+      UpdPartyStatus or UpdDamageLevel or UpdSheet or UpdAssociate or
+      UpdCreatureFlag8000
 
   ## Portrait ids above the portrait table are followed by a resref.
   PortraitTableMax* = 0xfffd'u16
@@ -437,6 +441,32 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     if (c.flags and UpdRates) != 0:
       c.put("walkRate", r.readFloat())
       c.put("runRate", r.readFloat())
+    if (c.flags and UpdHitPoints) != 0:
+      c.put("hp.current", int64(r.readShort()))
+      c.put("c.e4", int64(r.readShort()))
+      c.put("c.e8", int64(r.readShort()))
+      c.put("hp.max", int64(r.readShort()))
+    if (c.flags and UpdName) != 0:
+      # A custom name string, else the creature's two localized name parts.
+      if r.readBool():
+        readLocString(r, c, "name.first")
+        readLocString(r, c, "name.last")
+      else:
+        c.put("customName", r.readCExoString())
+    if (c.flags and UpdPartyStatus) != 0:
+      c.put("party.familiar", r.readBool())
+      c.put("party.bit6Of8cc", r.readBool())
+      c.put("party.singleton", r.readBool())
+      c.put("party.isLeader", r.readBool())
+      c.put("c.7d4", r.readBool())
+      if c.fields[^1].uval != 0:
+        # The named object may be gone; the stock writer then sends two
+        # empty localized strings.
+        c.put("c.7d0", uint64(r.readDword() and not ObjectIdListTypeFlag))
+        readLocString(r, c, "c.7d0.first")
+        readLocString(r, c, "c.7d0.last")
+      c.put("c.8ac", r.readBool())
+      c.put("c.8a8", r.readBool())
     if (c.flags and UpdCreatureFlag8000) != 0:
       # Two literal true flags, then a module list membership test.
       for n in ["flag8000.a", "flag8000.b", "flag8000.c"]:

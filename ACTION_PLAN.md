@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -666,6 +666,28 @@ Session log:
   disassembly already in `Saved/legacy-wp5/scratch/iupd.txt`); then 72 h
   soak watch/gate (attempt 4, 0.31.1, due 2027-01-01 ~05:31 EST),
   full-EE data refresh.
+
+- 2026-12-30 S35 (zai, segment #30) — M3.5 WP5 hit points, name and
+  party status; no WP closed. Three more creature `U` blocks, each read
+  off `WriteGameObjUpdate_UpdateObject` and confirmed in emission order
+  by one emulation: 0x400 four `SHORT`s (`GetCurrentHitPoints(1)`,
+  +0xE4, +0xE8, `GetMaxHitPoints(1)`; live 11, 12, 0, 11); 0x10000 a
+  `BOOL` then two `CExoLocString` or one `CExoString`; 0x4000 five
+  `BOOL`s (+0x894 or possessed familiar, bit 6 of +0x8CC, the faction's
+  singleton party, the faction leader is this object, +0x7D4), an
+  object id +0x7D0 with two names when +0x7D4 is set, then two `BOOL`s.
+  Those `BOOL`s are bit-buffer bits, so the own PC's `U` 0x4400 has no
+  body bytes after its `SHORT`s: the #29 reading of an id and two
+  strings there took the next command's header for a body. `cap_2` now
+  stops at that next command, the player update `I` 0xD5FF (13 flags,
+  body to offset 0x7D). 0x10000 is not on live bytes. +4 tests →
+  302/302. Version 0.31.7. Progress stays 33/39 WPs (~85%). Next: M3.5
+  WP5 — the player-update writer's flags
+  (`WriteGameObjUpdate_PlayerUpdate` 0x5ab360; `cap_2` 0xD5FF, `cap_3`
+  0x2A00, `cap_5` 0x2000), then the remaining `U` flags (0x8, 0x10,
+  0x200, 0x20000 and up); then 72 h soak watch/gate (attempt 4, 0.31.1,
+  clean at 26.5 h / 153,161 cycles, due 2027-01-01 ~05:31 EST), full-EE
+  data refresh.
 
 ## 2. Proposed source layout
 

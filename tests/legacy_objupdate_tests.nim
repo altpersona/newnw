@@ -19,6 +19,10 @@ const
                   "070080830d"
   capFlag8000 = ["5005011100000055052102008000800000db",
                  "5005011100000055051d02008000800000db"]
+  ## Stock server frame captured 2026-12-30 (area load): the own PC's hit
+  ## points and party status. Its body bytes as captured, with the bit buffer
+  ## cut down to this command's seven flags.
+  capSelfHitPointsParty = "500501190000005505ffffffff004400000b000c0000000b005e00"
   ## Stock server frame captured 2026-12-29 (enter area): the own PC's
   ## create and full appearance, whose inventory list ends in a slot add.
   capSelfAppearance = "500501dd0100004105ffffffff00009042000000410000a04000000000000080" &
@@ -270,7 +274,7 @@ suite "GameObjUpdate command stream":
     w.writeByte(byte('U'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(0x80000221'u32)
-    w.writeDword(UpdDamageLevel or 0x4000'u32)
+    w.writeDword(UpdDamageLevel or 0x20000'u32)
     w.writeByte(byte('D'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(1'u32)
@@ -279,7 +283,7 @@ suite "GameObjUpdate command stream":
     check u.commands.len == 1
     check u.commands[0].kind == ockUpdate and not u.commands[0].decoded
     check u.commands[0].fields.len == 0
-    check u.stopReason == "update flags 0x00004000 not decoded"
+    check u.stopReason == "update flags 0x00020000 not decoded"
 
   test "rejects other messages and truncated commands":
     expect LegacyProtocolError:
@@ -523,8 +527,102 @@ suite "GameObjUpdate creature update flags":
     check names(u.commands[0].fields) == ["orientationIsVector", "facing"]
     check u.commands[0].fields[1].fval == 90.0'f32
 
+  test "live frame: hit points and party status (flags 0x4400)":
+    let u = parseGameObjUpdate(fromHex(capSelfHitPointsParty))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 1
+    let c = u.commands[0]
+    check c.kind == ockUpdate and c.decoded and c.flags == 0x4400'u32
+    check names(c.fields) == ["hp.current", "c.e4", "c.e8", "hp.max",
+                              "party.familiar", "party.bit6Of8cc",
+                              "party.singleton", "party.isLeader",
+                              "c.7d4", "c.8ac", "c.8a8"]
+    check c.fields[0].kind == ofkInt and c.fields[0].ival == 11'i64
+    check c.fields[1].ival == 12'i64
+    check c.fields[2].ival == 0'i64
+    check c.fields[3].ival == 11'i64
+    check c.fields[4].uval == 1'u64 and c.fields[5].uval == 1'u64
+    check c.fields[6].uval == 1'u64 and c.fields[7].uval == 1'u64
+    check c.fields[8].uval == 0'u64 and c.fields[9].uval == 0'u64
+    check c.fields[10].uval == 0'u64
+
+  test "flag 0x4000 with a named object: its id and two localized names":
+    proc body(w: var CNWWriter) =
+      w.writeBool(false)
+      w.writeBool(false)
+      w.writeBool(true)
+      w.writeBool(false)
+      w.writeBool(true)
+      w.writeObjectIdServer(0x80000ABC'u32)
+      w.writeCExoLocString(CExoLocString(hasStrRef: true, strRef: 12902))
+      w.writeCExoLocString(CExoLocString(text: "Davis"))
+      w.writeBool(true)
+      w.writeBool(false)
+    let u = parseGameObjUpdate(command(UpdPartyStatus, body))
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check names(f) == ["party.familiar", "party.bit6Of8cc", "party.singleton",
+                       "party.isLeader", "c.7d4", "c.7d0", "c.7d0.first.strRef",
+                       "c.7d0.last", "c.8ac", "c.8a8"]
+    check f[2].uval == 1'u64 and f[3].uval == 0'u64
+    check f[4].uval == 1'u64
+    check f[5].uval == 0xABC'u64
+    check f[6].uval == 12902'u64
+    check f[7].kind == ofkLocString and f[7].sval == "Davis"
+    check f[8].uval == 1'u64 and f[9].uval == 0'u64
+
+  test "flag 0x10000 name: localized parts or one custom string":
+    proc localized(w: var CNWWriter) =
+      w.writeBool(true)
+      w.writeCExoLocString(CExoLocString(text: "Dell"))
+      w.writeCExoLocString(CExoLocString(text: "Davis"))
+    let a = parseGameObjUpdate(command(UpdName, localized))
+    check a.complete
+    check a.stopReason == ""
+    check names(a.commands[0].fields) == ["name.first", "name.last"]
+    check a.commands[0].fields[0].sval == "Dell"
+    check a.commands[0].fields[1].sval == "Davis"
+    proc custom(w: var CNWWriter) =
+      w.writeBool(false)
+      w.writeCExoString("Tackl Dummy (Cld Immune)")
+    let b = parseGameObjUpdate(command(UpdName, custom))
+    check b.complete
+    check b.stopReason == ""
+    check names(b.commands[0].fields) == ["customName"]
+    check b.commands[0].fields[0].sval == "Tackl Dummy (Cld Immune)"
+
+  test "hit points, name and party status follow the rates, before flag 0x8000":
+    proc body(w: var CNWWriter) =
+      w.writeFloat(1925.0'f32)
+      w.writeFloat(3850.0'f32)
+      w.writeShort(11'i16)
+      w.writeShort(12'i16)
+      w.writeShort(-1'i16)
+      w.writeShort(11'i16)
+      w.writeBool(false)
+      w.writeCExoString("X")
+      for b in [true, false, true, false, false, false, false]:
+        w.writeBool(b)
+      for b in [true, true, false]:
+        w.writeBool(b)
+    let flags = UpdRates or UpdHitPoints or UpdName or UpdPartyStatus or
+                UpdCreatureFlag8000
+    let u = parseGameObjUpdate(command(flags, body))
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check names(f) == ["walkRate", "runRate", "hp.current", "c.e4", "c.e8",
+                       "hp.max", "customName", "party.familiar",
+                       "party.bit6Of8cc", "party.singleton", "party.isLeader",
+                       "c.7d4", "c.8ac", "c.8a8", "flag8000.a", "flag8000.b",
+                       "flag8000.c"]
+    check f[4].ival == -1'i64
+    check f[14].uval == 1'u64 and f[16].uval == 0'u64
+
   test "creature update flags outside the decoded set stop by name":
-    for (flags, reason) in [(0x10'u32, "0x00000010"), (0x4000'u32, "0x00004000"),
+    for (flags, reason) in [(0x10'u32, "0x00000010"), (0x8'u32, "0x00000008"),
                             (0x20000'u32, "0x00020000")]:
       let u = parseGameObjUpdate(command(flags, proc (w: var CNWWriter) = discard))
       check not u.complete

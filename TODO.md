@@ -242,14 +242,19 @@ open decisions). Execution plan: ACTION_PLAN.md.
   only class 0 on live bytes), 0x2000; the animation tail is a path
   (`BYTE`, `WORD` count, flag + float, count × (x, y)). Flag 0x8000 is
   read before 0x800/0x1000/0x2000.
-  **Next:** `cap_2` at `U` 0x4400 (0x400 four `SHORT`s are HP; 0x4000 =
-  BOOLs, object id, two `CExoLocString`) and `cap_3`/`cap_5` at `I`
-  0x2A00/0x2000; then the remaining `U` flags flag by flag and the
-  animations 9, 15–20, 0x3d bodies. Read the stock writer's
-  disassembly first (it settled the item record in three calls);
-  `capdec.py` "NEAR" parses are permissive, so check layouts with the
-  Nim parser against live bytes. Details:
-  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #29.
+  **Done (0.31.7):** `U` 0x400 four `SHORT`s (hit points), 0x10000
+  name (`BOOL`, two `CExoLocString` or one `CExoString`), 0x4000
+  party status (five `BOOL`s, an id + two names when the fifth is
+  set, two `BOOL`s); `cap_2`'s own-PC `U` 0x4400 parses on live
+  bytes. 0x10000 is not on live bytes yet.
+  **Next:** the player-update `I` blocks (`cap_2` 0xD5FF right after
+  the decoded `U` 0x4400; `cap_3`/`cap_5` at 0x2A00/0x2000; writer
+  `WriteGameObjUpdate_PlayerUpdate` 0x5ab360), then the remaining `U`
+  flags flag by flag and the animations 9, 15–20, 0x3d bodies. Read
+  the stock writer's disassembly first (it settled the item record in
+  three calls); `capdec.py` "NEAR" parses are permissive, so check
+  layouts with the Nim parser against live bytes. Details:
+  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #30.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

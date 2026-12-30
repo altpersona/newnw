@@ -754,7 +754,21 @@ reads `A P U`.
     `OBJECTIDServer` +0x8D0 when +0x8CE is 2. Live: 0xFFFF, 0, 0, 0, 0.
   - 0x100: raw `FLOAT` `GetWalkRate()`, raw `FLOAT` `GetRunRate()`.
     Live: 1925.0, 3850.0.
-  - 0x8000: as above (tested before the three blocks below).
+  - 0x400 hit points (0.31.7, live-verified on `cap_2`): `SHORT`
+    `GetCurrentHitPoints(1)`, `SHORT` +0xE4, `SHORT` +0xE8, `SHORT`
+    `GetMaxHitPoints(1)`. Live: 11, 12, 0, 11.
+  - 0x8000: as above (tested before 0x800/0x1000/0x2000).
+  - 0x10000 name (0.31.7, disassembly and emulation only): `BOOL`; true:
+    two `CExoLocString`, the creature's first and last name; false:
+    `CExoString` (+0x8B8, length +0x8C0).
+  - 0x4000 party status (0.31.7; live-verified on `cap_2` for the own PC,
+    whose +0x7D4 flag is clear): `BOOL` (+0x894 set, or
+    `GetIsPossessedFamiliar`), `BOOL` bit 6 of +0x8CC, `BOOL` the
+    faction's `GetSingletonParty`, `BOOL` the faction leader is this
+    object, `BOOL` +0x7D4; when that is set `OBJECTIDServer` +0x7D0 and
+    two `CExoLocString` (that creature's names, +0xB08 +0x48 and +0x58;
+    two empty strings when the lookup fails); then `BOOL` +0x8AC, `BOOL`
+    +0x8A8. Live: 1, 1, 1, 1, 0, 0, 0.
   - 0x800: `BYTE` `GetDamageLevel()`. Live: 0.
   - 0x1000 class sheet: `WORD` stats +0xD20; `CExoString` +0xD28;
     `CExoString` +0xE58; `BYTE` +0xA4; `SHORT` +0xDE4; `SHORT` +0xDE6;
@@ -898,3 +912,14 @@ Still open:
   settled in three calls what random-seed emulation had not (the stubbed
   base-item struct always reads `ModelType` 0): disassemble a block
   first, then emulate for values.
+
+- Update 2026-12-30 (#30): `U` 0x4400 of `cap_2` is decoded (0x400,
+  0x4000; 0x10000 with it). The #27 note that its bytes after the four
+  `SHORT`s "do not fit" came from reading the `I` header as a body: the
+  0x4000 block is seven bit-buffer flags for the own PC, no body bytes.
+  `cap_2` now stops at its next command, the player update `I` 0xD5FF
+  (13 flags, its body runs to offset 0x7D with `BYTE n` + n × (`BYTE`
+  0x41/0x42, `WORD`) lists). Still open: the `I` writer's flags — 0x1,
+  0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800,
+  0x2000, 0x4000 on live frames (`cap_2` 0xD5FF, `cap_3` 0x2A00, `cap_5`
+  0x2000) — and the `U` flags 0x8, 0x10, 0x200, 0x20000 and up.
