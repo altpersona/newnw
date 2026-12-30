@@ -10,7 +10,7 @@ import newnw/[fixture, world, save, stats, rules]
 import newnw/[accounts, cdkey, metrics, server, soak, worldserver]
 
 const AppName = "newnw"
-const AppVersion = "0.31.5"
+const AppVersion = "0.31.6"
 
 const Usage = """
 newnw - Neverwinter Nights engine replacement (content pipeline)

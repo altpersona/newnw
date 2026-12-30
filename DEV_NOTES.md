@@ -873,3 +873,53 @@ closed (M3.5 WP5 stays open).
 Next up: finish M3.5 WP5 (`U` 0x3967, then `U` 0x4400 and the `I`
 blocks, then the remaining `U` flags flag by flag), then 72 h soak
 watch/gate, full-EE data refresh for V0, soak LAN co-op gate.
+
+## Handoff (2026-12-30, segment #29)
+
+Tree clean at 0.31.6; `nim c -r tests/all.nim` 298/298. No work package
+closed (M3.5 WP5 stays open).
+
+- **`cap_0` parses exact** (create + mask-0xFFFF appearance + the own
+  PC's `U` 0x3967): every body byte and bit-buffer bit consumed. The
+  layouts are in `formats/legacy-protocol.md` WP5 ("`U` creature flags").
+- **Method that worked:** `awk` the block out of
+  `Saved/legacy-wp5/wp5bin/uobj_clean.txt` (the `UpdateObject`
+  disassembly, Intel syntax, 2788 lines) by address range; dispatch
+  `test [rbp-0xac],imm` targets are at lines 1276–1420. Then one
+  emulation for the emission order:
+  `Saved/legacy-wp5/scratch/urun.py <nwserver> U flags=0x3967 type=5
+  poke=obj+0xd8:0100` (prints each write with its call site; offsets
+  in pokes need `0x`). Resolve vtable slots by symbol:
+  `scratch/vtslots.py <nwserver> CNWSCreature 0x68 0x78 ...`. The dummy
+  runs get conditional BOOLs wrong (they never call the virtuals), so
+  check each `call [rax+0xNN]` against the vtable.
+- **Two traps, both cost time:** (1) my scratch hex dump printed
+  needle-relative line labels, so offsets read 3 off; `scratch/tail.py`
+  now prints aligned absolute offsets and asserts the needle. (2) The
+  bit buffer spans the whole message: count leftover bits with the
+  parser (`stopReason` now says "N bits left"), never by hand.
+- **Not done:** `cap_2` stops at the own PC's `U` 0x4400 (first
+  command). By inspection: 0x400 = four `SHORT` (`GetMaxHitPoints` /
+  `GetCurrentHitPoints` pairs: 11, 12, 0, 11), then 0x4000 = BOOLs, an
+  `OBJECTIDServer` 0x7FFFFFFF (party leader) and two
+  `CExoLocStringServer` — read 5c8be2–5c8d12. The rest of `cap_2`
+  (creature `A`, mask-0x1AFF `P`, four inventory `D` entries, a second
+  `U` 0x3967 for id 0x78C at body 0x21C) fits the new layout by eye but
+  is not parsed yet. `cap_3`/`cap_5` stop at `I` 0x2A00/0x2000
+  (`PlayerUpdate` 0x5ab360; `scratch/iupd.txt` has its disassembly).
+  `cap_1` is a 0x50/0x05/0x02 message (not parsed). Animations 9,
+  15–20, 0x3D bodies, the per-class sheet extras beyond class 0, and
+  the other `U` flags (0x8, 0x10, 0x200, 0x400, 0x4000, 0x10000,
+  0x20000, 0x100000+) are still gaps.
+- `scratch/dumpall.nim` (build `--path:src -o:scratch/dumpall`) prints
+  per capture: complete, stop reason, commands.
+- `nim` is not on PATH in this harness:
+  `export PATH="$HOME/.nimble/bin:$PATH"`.
+- Stock server docker `legacy-wp5` is still up; keep it until WP5 is
+  verified. Soak attempt #4 (`newnw-soak72`, 0.31.1) was not read this
+  session; due 2027-01-01 ~05:31 EST. `bin/newnw` is still the 0.31.1
+  build the soak runs from; do not rebuild it over the soak.
+
+Next up: finish M3.5 WP5 (`U` 0x4400, then `I` 0x2A00/0x2000, then the
+remaining `U` flags flag by flag), then 72 h soak watch/gate, full-EE
+data refresh for V0, soak LAN co-op gate.

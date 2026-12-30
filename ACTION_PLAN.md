@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -626,6 +626,46 @@ Session log:
   (`cap_2`) and `I` 0x2A00/0x2000 (`cap_3`/`cap_5`), disassembly first;
   then 72 h soak watch/gate (attempt 4 clean at 15.5 h / 99,867 cycles,
   due 2027-01-01 ~05:31 EST), full-EE data refresh.
+
+- 2026-12-30 S34 (zai, segment #29) — M3.5 WP5 own-PC update flags; no
+  WP closed. `cap_0` (create + mask-0xFFFF appearance + the own PC's
+  `U` 0x3967) now parses byte- and bit-exact in Nim. Six more creature
+  `U` blocks, each read off `WriteGameObjUpdate_UpdateObject`
+  (0x5c7510) before any emulation: 0x20 portrait (`WORD`; above the
+  portrait table a 16-byte resref follows; `CNWSCreature::GetGender` 1
+  makes the id 0xfffe, else 0xffff); 0x40 — its body wraps the second
+  half of the animation block, then `WORD +0x8cc`, `BYTE +0x8ce`,
+  `WORD +0x8d8`, `GetAIStateReaction` byte, `BOOL +0x6f8`, and
+  `OBJECTIDServer +0x8d0` when `+0x8ce` is 2; 0x100 `GetWalkRate` /
+  `GetRunRate` as raw floats; 0x800 `GetDamageLevel`; 0x1000 the class
+  sheet (`WORD +0xd20`, two strings, `BYTE +0xa4`, `SHORT +0xde4/+0xde6`,
+  `BOOL +0xf8/+0x4e0`, `BYTE n`, then class, level and the bytes the
+  class row at `g_pRules+0x110`, stride 0x530, asks for: +0x4f8 school,
+  +0x4f4 two domains — a table parameter, `KnownClassLayouts` has class
+  0 only, the one class on live bytes); 0x2000 (`id +0x8f4` —
+  `OBJECT_INVALID` for a PC — `WORD +0x900`, `BOOL +0x908/+0x90c`, and
+  `GetTakesCommandsFromPlayer` for players of build 8193.31+). The
+  animation tail is the movement path: `BYTE`, `WORD` count; a nonzero
+  count brings `BOOL +0x8ec`, a raw float when it is set, and count ×
+  (`FLOAT` x, `FLOAT` y, 100.0 / 16 bits). Two things the dummy runs got
+  wrong: the 0x40 block's leading `BOOL` is behind `AsNWSItem()` (items
+  only), and the lock `BOOL` of flag 0x2 is behind `AsNWSCreature()`
+  (creatures only); the vtable slots were resolved by symbol with
+  `vtslots.py`. Flag 0x8000 is tested before 0x800/0x1000/0x2000 in the
+  stock dispatch, so it is read there. Animations 9, 15–20 and 0x3d add
+  their own data and stop with a reason. Bit-exactness check bit once:
+  the bit buffer spans the whole message, so the `A` and `P` commands
+  consume most of it first — count leftovers with the parser, not by
+  hand. +12 tests → 298/298. Progress stays 33/39 WPs (~85%). Next:
+  M3.5 WP5 — `U` 0x4400 (`cap_2`: after the four 0x400 `SHORT`s the
+  0x4000 block holds BOOLs, an object id and two `CExoLocString`; then
+  the message continues with a creature `A`, a mask-0x1AFF `P`, four
+  inventory `D` entries and a second `U` 0x3967 for id 0x78C, whose
+  bytes fit the new layout by inspection) and `I` 0x2A00/0x2000
+  (`cap_3`/`cap_5`, `WriteGameObjUpdate_PlayerUpdate` 0x5ab360,
+  disassembly already in `Saved/legacy-wp5/scratch/iupd.txt`); then 72 h
+  soak watch/gate (attempt 4, 0.31.1, due 2027-01-01 ~05:31 EST),
+  full-EE data refresh.
 
 ## 2. Proposed source layout
 

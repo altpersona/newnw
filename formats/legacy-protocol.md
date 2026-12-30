@@ -730,6 +730,57 @@ reads `A P U`.
   Live: base 16, parts 6, 6, 16, 16, 4, 4, 17, 50, 0, 1, 1, 1, 1, 1,
   0, 0, 1, 1, 0; colours 0x0B, 0x0F, 0x0B, 3, 2, 0x0B; layered 255;
   strref 12902; cost 1; no properties.
+- `U` creature flags (0.31.6, live-verified: `cap_0`'s own-PC `U`
+  0x3967 parses byte- and bit-exact; read from
+  `WriteGameObjUpdate_UpdateObject` 0x5c7510), in emission order after
+  position and orientation:
+  - 0x20 portrait: `WORD` id (`CNWSObject::GetPortraitId`). Ids above
+    the portrait table (> 0xFFFD) add a 16-byte `CResRef`
+    (`CNWSCreature::GetPortrait`); the id written is 0xFFFE for
+    `GetGender` 1 (female), else 0xFFFF (male). Live: 0xFFFF,
+    `po_hu_m_19_`.
+  - 0x4 head: raw `FLOAT` (+0xDC), `WORD` animation (+0xD8). Animation
+    9, 15–20 and 0x3D then add their own data (not decoded).
+  - 0x40, first part: for items only (`AsNWSItem()` non-null) a `BOOL`
+    at item +0x460; creatures skip it.
+  - 0x4 tail (emitted inside the 0x40 block): `BYTE` (+0x528 → +0x20
+    when the object is the last-update object, else 0), `WORD` = path
+    points left. A nonzero count brings `BOOL` (+0x8EC), a raw `FLOAT`
+    (+0x8E4) when it is set, then count × (`FLOAT` x, `FLOAT` y, both
+    `trunc(v*100)` unsigned 16). Live: `BYTE` 0, `WORD` 0.
+  - 0x40, rest (creatures): `WORD` +0x8CC, `BYTE` +0x8CE, `WORD` +0x8D8,
+    `BYTE` `CNWSObject::GetAIStateReaction(object id)` on the viewer's
+    area (2 without a viewer object), `BOOL` +0x6F8, and
+    `OBJECTIDServer` +0x8D0 when +0x8CE is 2. Live: 0xFFFF, 0, 0, 0, 0.
+  - 0x100: raw `FLOAT` `GetWalkRate()`, raw `FLOAT` `GetRunRate()`.
+    Live: 1925.0, 3850.0.
+  - 0x8000: as above (tested before the three blocks below).
+  - 0x800: `BYTE` `GetDamageLevel()`. Live: 0.
+  - 0x1000 class sheet: `WORD` stats +0xD20; `CExoString` +0xD28;
+    `CExoString` +0xE58; `BYTE` +0xA4; `SHORT` +0xDE4; `SHORT` +0xDE6;
+    `BOOL` object +0xF8; `BOOL` object +0x4E0; `BYTE` count
+    (`GetClass` entries); per class `BYTE` class, `BYTE` level, then
+    `BYTE` `GetSchool` when the class row's +0x4F8 is set
+    (`g_pRules+0x110`, stride 0x530) and `BYTE` `GetDomain1`,
+    `BYTE` `GetDomain2` when +0x4F4 is set. The wire does not say which
+    classes these are: `parseGameObjUpdate` takes a `ClassLayout` table
+    and stops on a class outside it; `KnownClassLayouts` has class 0
+    (no extra bytes), the one class on live bytes. Live: 6, "", "", 0,
+    15, 50, 1, 0; one class (0, level 1).
+  - 0x2000: `OBJECTIDServer` +0x8F4 (`OBJECT_INVALID` for a PC);
+    `WORD` +0x900; `BOOL` +0x908; `BOOL` +0x90C; and for players of
+    build 8193.31+ (`SatisfiesBuild(0x2001, 0x1F, 0)`) `BOOL`
+    `GetTakesCommandsFromPlayer`. Live: 0x7F000000, 0, 0, 0, 1.
+  - 0x2 correction: the lock `BOOL` + `OBJECTIDServer` come only when
+    `AsNWSCreature()` is non-null.
+  The primitives (`CNWMessage::Write*`): `BYTE/CHAR` of 8 bits, `WORD`
+  of 16, `DWORD/INT/SHORT` of their full width and `FLOAT` with range
+  1.0 and 32 bits go raw into the body; every other field puts its
+  whole bytes in the body and its low `n mod 8` bits, MSB first, in the
+  trailing bit buffer. `WriteFLOAT(v, max, bits)` quantizes
+  `trunc(v * max)`; the four-argument form rounds
+  `(v - min) / (max - min)` to the nearest step. The bit buffer spans
+  the whole message, so count leftovers with the parser.
 
 
 `WriteGameObjUpdate_UpdateObject` writes flag blocks in its own test

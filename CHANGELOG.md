@@ -1,5 +1,26 @@
 # CHANGELOG — newnw
 
+## 0.31.6 — 2026-12-30
+- M3.5 WP5 (work package still open). The captured enter-area frame
+  (`cap_0`: create + full appearance + the own PC's `U` 0x3967) now
+  parses byte- and bit-exact. New creature `U` blocks, read from the
+  stock writer's disassembly: flag 0x20 portrait (`WORD`; ids above the
+  portrait table add a 16-byte resref, 0xfffe female / 0xffff male); 0x40
+  (the animation tail sits inside this block, then `WORD`, `BYTE`,
+  `WORD`, `BYTE` reaction, `BOOL`, plus an object id when the byte is 2);
+  0x100 walk/run rates as raw floats; 0x800 damage level; 0x1000 class
+  sheet (`WORD`, two strings, `BYTE`, `SHORT` ×2, `BOOL` ×2, `BYTE n` +
+  class and level plus the bytes the class row asks for — a spellcaster's
+  school, a domain class's two domains — from a caller-supplied table;
+  only class 0, no extra bytes, is on live bytes); 0x2000 (id, `WORD`,
+  `BOOL` ×3, the last for players of build 8193.31+). The animation tail
+  is a path: `BYTE`, `WORD` count, and for a moving creature a flag with
+  a float, then count × (x, y) points. Two corrections: the 0x40 block's
+  leading `BOOL` is written for items only, and the lock `BOOL` of flag
+  0x2 is creature-only. Flag 0x8000 is read before 0x800/0x1000/0x2000.
+  An inexact bit buffer reports how many bits are left. +12 tests →
+  298/298.
+
 ## 0.31.5 — 2026-12-29
 - M3.5 WP5 (work package still open). The inventory slot add's item
   record is decoded, so the captured mask-0xFFFF appearance frame now

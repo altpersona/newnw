@@ -235,13 +235,21 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `parseGameObjUpdate` takes a base → `ModelType` table; only armor
   (16) is built in, verified on the live frame. The equipment block
   was corrected and appearance bit 0x8000 accepted as empty.
-  **Next:** `cap_0` stops at the own PC's `U` 0x3967 (flags 0x20,
-  0x40, 0x100, 0x800, 0x1000, 0x2000), `cap_2` at `U` 0x4400 and
-  `cap_3`/`cap_5` at `I` 0x2A00/0x2000. Read the stock writer's
+  **Done (0.31.6):** the own PC's `U` 0x3967 — `cap_0` (create + full
+  appearance + update) parses byte- and bit-exact. Creature update
+  flags 0x20 portrait, 0x40 (wraps the animation tail), 0x100 rates,
+  0x800 damage level, 0x1000 class sheet (class extras from a table;
+  only class 0 on live bytes), 0x2000; the animation tail is a path
+  (`BYTE`, `WORD` count, flag + float, count × (x, y)). Flag 0x8000 is
+  read before 0x800/0x1000/0x2000.
+  **Next:** `cap_2` at `U` 0x4400 (0x400 four `SHORT`s are HP; 0x4000 =
+  BOOLs, object id, two `CExoLocString`) and `cap_3`/`cap_5` at `I`
+  0x2A00/0x2000; then the remaining `U` flags flag by flag and the
+  animations 9, 15–20, 0x3d bodies. Read the stock writer's
   disassembly first (it settled the item record in three calls);
   `capdec.py` "NEAR" parses are permissive, so check layouts with the
   Nim parser against live bytes. Details:
-  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #28.
+  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #29.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

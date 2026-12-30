@@ -35,7 +35,26 @@ const
   UpdPosition* = 0x00000001'u32
   UpdOrientation* = 0x00000002'u32
   UpdCreatureAnimation* = 0x00000004'u32
+  UpdPortrait* = 0x00000020'u32
+  UpdMovement* = 0x00000040'u32
+  UpdRates* = 0x00000100'u32
+  UpdDamageLevel* = 0x00000800'u32
+  UpdSheet* = 0x00001000'u32
+  UpdAssociate* = 0x00002000'u32
   UpdCreatureFlag8000* = 0x00008000'u32
+  ## Creature update flags `parseCommand` decodes (bodies for creatures).
+  UpdCreatureKnown* = UpdPosition or UpdOrientation or UpdCreatureAnimation or
+      UpdPortrait or UpdMovement or UpdRates or UpdDamageLevel or UpdSheet or
+      UpdAssociate or UpdCreatureFlag8000
+
+  ## Portrait ids above the portrait table are followed by a resref.
+  PortraitTableMax* = 0xfffd'u16
+  PortraitCustomFemale* = 0xfffe'u16
+  PortraitCustomMale* = 0xffff'u16
+  ## `CNWSCreature::+0x8ce` values above this are followed by an object id.
+  MovementStateWithId* = 2'u8
+  ## A moving creature's remaining path points; a sanity bound.
+  MaxAnimationPaths* = 4096
   AppNames* = 0x0400'u32
   AppEquipList* = 0x0100'u32
   AppInventory* = 0x0200'u32
@@ -86,6 +105,19 @@ const
   ## Only the row verified on live frames is built in; pass more from the
   ## content DB (`baseitems`, column `ModelType`).
   KnownBaseModelTypes* = [BaseModelType(base: BaseItemArmor, modelType: 3'u8)]
+
+type
+  ClassLayout* = object
+    ## A class as the stock sheet writer uses it: a spellcaster's entry
+    ## carries a school byte, a class with domains two domain bytes. The
+    ## wire does not say which classes these are.
+    cls*: uint8
+    spellcaster*: bool
+    domains*: bool
+
+const
+  ## Only the class on the live frame is built in (no extra bytes).
+  KnownClassLayouts* = [ClassLayout(cls: 0'u8)]
 
 type
   LayoutGap* = object of CatchableError
@@ -204,8 +236,60 @@ proc readItemState(r: var CNWReader; c: var ObjCommand; base: uint32) =
   for i in 0 ..< 8:
     c.put("item.byte349", uint64(r.readByte()))
 
+proc classLayoutOf(classes: openArray[ClassLayout]; cls: uint8): int =
+  for i, l in classes:
+    if l.cls == cls:
+      return i
+  -1
+
+proc readSheet(r: var CNWReader; c: var ObjCommand;
+               classes: openArray[ClassLayout]) =
+  ## Flag 0x1000: the creature's class sheet summary. One entry per class:
+  ## class, level, then the bytes the class row asks for.
+  c.put("sheet.wordD20", uint64(r.readWord()))
+  c.put("sheet.textD28", r.readCExoString())
+  c.put("sheet.textE58", r.readCExoString())
+  c.put("sheet.byteA4", uint64(r.readByte()))
+  c.put("sheet.shortDe4", int64(r.readShort()))
+  c.put("sheet.shortDe6", int64(r.readShort()))
+  c.put("c.f8", r.readBool())
+  c.put("c.4e0", r.readBool())
+  let count = int(r.readByte())
+  c.put("class.count", uint64(count))
+  for i in 0 ..< count:
+    let cls = r.readByte()
+    c.put("class.id", uint64(cls))
+    c.put("class.level", uint64(r.readByte()))
+    let layout = classLayoutOf(classes, cls)
+    if layout < 0:
+      gap("class " & $cls & " extra bytes unknown")
+    if classes[layout].spellcaster:
+      c.put("class.school", uint64(r.readByte()))
+    if classes[layout].domains:
+      for n in ["class.domain1", "class.domain2"]:
+        c.put(n, uint64(r.readByte()))
+
+proc readAnimationTail(r: var CNWReader; c: var ObjCommand) =
+  ## The second half of flag 0x4, which the stock writer emits inside the
+  ## flag 0x40 block: a byte, the number of path points left, and for a
+  ## moving creature a flag with its speed and the points.
+  c.put("anim.byte", uint64(r.readByte()))
+  let count = int(r.readWord())
+  c.put("anim.wordB", uint64(count))
+  if count == 0:
+    return
+  if count > MaxAnimationPaths:
+    gap("animation path count " & $count & " out of range")
+  c.put("anim.flag8ec", r.readBool())
+  if c.fields[^1].uval != 0:
+    c.put("anim.float8e4", r.readFloat())
+  for i in 0 ..< count:
+    c.put("path.x", r.readFloat(100.0'f32, 16))
+    c.put("path.y", r.readFloat(100.0'f32, 16))
+
 proc parseCommand(r: var CNWReader; c: var ObjCommand;
-                  modelTypes: openArray[BaseModelType]) =
+                  modelTypes: openArray[BaseModelType];
+                  classes: openArray[ClassLayout]) =
   case c.letter
   of LCreate:
     c.kind = ockCreate
@@ -299,14 +383,14 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     c.objType = r.readByte()
     c.id = r.readDword() and not ObjectIdListTypeFlag
     c.flags = r.readDword()
-    let supported = if c.objType == GouTypeCreature:
-        UpdPosition or UpdOrientation or UpdCreatureAnimation or UpdCreatureFlag8000
-      else:
-        UpdPosition or UpdOrientation
+    let supported = if c.objType == GouTypeCreature: UpdCreatureKnown
+                    else: UpdPosition or UpdOrientation
     if (c.flags and not supported) != 0:
       gap("update flags 0x" & (c.flags and not supported).int64.toHex(8) & " not decoded")
     # The stock writer emits blocks in its own test order: position,
-    # orientation, then the creature animation block.
+    # orientation, portrait, the animation head, the animation tail (which
+    # sits inside the flag 0x40 block), then the rest of 0x40 and the later
+    # flags.
     if (c.flags and UpdPosition) != 0:
       c.put("pos.x", r.readFloat(100.0'f32, 16))
       c.put("pos.y", r.readFloat(100.0'f32, 16))
@@ -319,20 +403,55 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
           readRange(r, c, n, -2.0'f32, 2.0'f32, 16)
       else:
         c.put("facing", r.readFloat(10.0'f32, 12))
-      let lock = r.readBool()
-      c.put("orientationLocked", lock)
-      if lock:
-        c.put("lockTarget", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      # Only creatures lock their orientation onto another object.
+      if c.objType == GouTypeCreature:
+        let lock = r.readBool()
+        c.put("orientationLocked", lock)
+        if lock:
+          c.put("lockTarget", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    if (c.flags and UpdPortrait) != 0:
+      # A table id, or for creatures a sentinel saying the custom portrait
+      # that follows is female (0xfffe) or male (0xffff).
+      let portrait = r.readWord()
+      c.put("portrait.id", uint64(portrait))
+      if portrait > PortraitTableMax:
+        c.put("portrait.resRef", r.readCResRef())
     if (c.flags and UpdCreatureAnimation) != 0:
       c.put("anim.float", r.readFloat())
-      c.put("anim.wordA", uint64(r.readWord()))
-      c.put("anim.byte", uint64(r.readByte()))
-      c.put("anim.wordB", uint64(r.readWord()))
+      let anim = r.readWord()
+      c.put("anim.wordA", uint64(anim))
+      # The looping talk, sit and conjure animations add their own data.
+      if anim == 9 or anim == 0x3d or (anim >= 15 and anim <= 20):
+        gap("animation " & $anim & " body not decoded")
+    if (c.flags and UpdCreatureAnimation) != 0:
+      readAnimationTail(r, c)
+    if (c.flags and UpdMovement) != 0:
+      c.put("c.8cc", uint64(r.readWord()))
+      let state = r.readByte()
+      c.put("c.8ce", uint64(state))
+      c.put("c.8d8", uint64(r.readWord()))
+      c.put("reaction", uint64(r.readByte()))
+      c.put("c.6f8", r.readBool())
+      if state == MovementStateWithId:
+        c.put("c.8d0", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    if (c.flags and UpdRates) != 0:
+      c.put("walkRate", r.readFloat())
+      c.put("runRate", r.readFloat())
     if (c.flags and UpdCreatureFlag8000) != 0:
-      # Two literal true flags, then a module list membership test; the
-      # stock writer tests this flag after the animation block.
+      # Two literal true flags, then a module list membership test.
       for n in ["flag8000.a", "flag8000.b", "flag8000.c"]:
         c.put(n, r.readBool())
+    if (c.flags and UpdDamageLevel) != 0:
+      c.put("damageLevel", uint64(r.readByte()))
+    if (c.flags and UpdSheet) != 0:
+      readSheet(r, c, classes)
+    if (c.flags and UpdAssociate) != 0:
+      c.put("c.8f4", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      c.put("c.900", uint64(r.readWord()))
+      c.put("c.908", r.readBool())
+      c.put("c.90c", r.readBool())
+      # Players of build 8193.31 and later get this flag too.
+      c.put("takesCommands", r.readBool())
   of LDestroy:
     c.kind = ockDestroy
     c.objType = r.readByte()
@@ -353,10 +472,12 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     gap("unknown command letter 0x" & c.letter.int64.toHex(2))
 
 proc parseGameObjUpdate*(msg: string;
-                         modelTypes: openArray[BaseModelType] = KnownBaseModelTypes): ObjUpdate =
+                         modelTypes: openArray[BaseModelType] = KnownBaseModelTypes;
+                         classes: openArray[ClassLayout] = KnownClassLayouts): ObjUpdate =
   ## Decode a server `GameObjUpdate` (0x50/0x05/0x01) command stream.
   ## Raises `LegacyProtocolError` for any other message. An inventory slot
-  ## add stops unless `modelTypes` has its base item.
+  ## add stops unless `modelTypes` has its base item, and a class sheet
+  ## unless `classes` has each of its classes.
   if msg.len < CnwHeaderSize or byte(msg[0].ord) != GouServerToClient or
       byte(msg[1].ord) != GouMajor or byte(msg[2].ord) != GouMinor:
     raise newException(LegacyProtocolError,
@@ -366,7 +487,7 @@ proc parseGameObjUpdate*(msg: string;
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
     try:
-      parseCommand(r, c, modelTypes)
+      parseCommand(r, c, modelTypes, classes)
       result.commands.add c
     except LayoutGap as e:
       c.decoded = false
@@ -386,4 +507,5 @@ proc parseGameObjUpdate*(msg: string;
                 else: 8 * (r.bits.len - 1) + int(r.bitHeader)
     if 8 * r.bitByteIdx + r.bitIdx != total:
       result.complete = false
-      result.stopReason = "bit buffer not consumed exactly"
+      result.stopReason = "bit buffer not consumed exactly: " &
+          $(total - (8 * r.bitByteIdx + r.bitIdx)) & " bits left"

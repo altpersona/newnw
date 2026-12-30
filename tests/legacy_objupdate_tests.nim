@@ -171,7 +171,7 @@ suite "GameObjUpdate command stream":
     w.writeFloat(1.0'f32)
     w.writeWord(0'u16)
     w.writeByte(0'u8)
-    w.writeWord(0xFFFF'u16)
+    w.writeWord(0'u16)
     w.writeByte(byte('I'))
     w.writeObjectIdServer(0x7FFFFFFF'u32)
     w.writeWord(0x1'u16)
@@ -201,14 +201,17 @@ suite "GameObjUpdate command stream":
     let c = u.commands[2]
     check c.kind == ockUpdate and c.flags == 0x7'u32 and c.decoded
     check c.fields.len == 10
-    check c.fields[0].fval == 72.0'f32 and c.fields[1].fval == 8.0'f32
+    check c.fields[0].name == "pos.x" and c.fields[0].fval == 72.0'f32
+    check c.fields[1].fval == 8.0'f32
     check abs(c.fields[2].fval - 5.0'f32) < 0.01'f32
     check c.fields[3].uval == 0'u64
     check c.fields[4].fval == 270.0'f32
     check c.fields[5].kind == ofkBool and c.fields[5].uval == 0'u64
     check c.fields[6].fval == 1.0'f32
-    check c.fields[7].uval == 0'u64 and c.fields[8].uval == 0'u64
-    check c.fields[9].kind == ofkUInt and c.fields[9].uval == 0xFFFF'u64
+    check c.fields[6].name == "anim.float"
+    check c.fields[7].name == "anim.wordA" and c.fields[7].uval == 0'u64
+    check c.fields[8].name == "anim.byte" and c.fields[8].uval == 0'u64
+    check c.fields[9].name == "anim.wordB" and c.fields[9].uval == 0'u64
     let i = u.commands[3]
     check i.kind == ockPlayerUpdate and i.decoded
     check i.fields[0].ival == 13 and i.fields[1].uval == 20'u64
@@ -267,7 +270,7 @@ suite "GameObjUpdate command stream":
     w.writeByte(byte('U'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(0x80000221'u32)
-    w.writeDword(0x800'u32)
+    w.writeDword(UpdDamageLevel or 0x4000'u32)
     w.writeByte(byte('D'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(1'u32)
@@ -276,7 +279,7 @@ suite "GameObjUpdate command stream":
     check u.commands.len == 1
     check u.commands[0].kind == ockUpdate and not u.commands[0].decoded
     check u.commands[0].fields.len == 0
-    check u.stopReason.contains("0x00000800")
+    check u.stopReason == "update flags 0x00004000 not decoded"
 
   test "rejects other messages and truncated commands":
     expect LegacyProtocolError:
@@ -289,6 +292,249 @@ suite "GameObjUpdate command stream":
     let u = parseGameObjUpdate(w.finish())
     check not u.complete
     check u.stopReason.startsWith("truncated:")
+
+proc updateHead(w: var CNWWriter; flags: uint32; typ = 5'u8) =
+  ## A creature update command header.
+  w.writeByte(byte('U'))
+  w.writeByte(typ)
+  w.writeObjectIdServer(0x80000221'u32)
+  w.writeDword(flags)
+
+proc command(flags: uint32; body: proc (w: var CNWWriter);
+             typ = 5'u8): string =
+  var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+  updateHead(w, flags, typ)
+  body(w)
+  w.finish()
+
+proc names(f: seq[ObjField]): seq[string] =
+  for x in f:
+    result.add x.name
+
+suite "GameObjUpdate creature update flags":
+  test "portrait: a table id alone, a custom id with its resref":
+    for (id, resRef) in [(354'u16, ""), (PortraitCustomFemale, "po_hu_f_01_"),
+                         (PortraitCustomMale, "po_hu_m_19_")]:
+      proc body(w: var CNWWriter) =
+        w.writeWord(id)
+        if resRef != "":
+          w.writeCResRef(resRef)
+      let u = parseGameObjUpdate(command(UpdPortrait, body))
+      check u.complete
+      check u.stopReason == ""
+      let f = u.commands[0].fields
+      check f[0].name == "portrait.id" and f[0].uval == id.uint64
+      check f.len == (if resRef == "": 1 else: 2)
+      if resRef != "":
+        check f[1].name == "portrait.resRef" and f[1].sval == resRef
+
+  test "animation tail between the flag 0x40 halves; state with an object id":
+    proc body(w: var CNWWriter) =
+      w.writeFloat(1.0'f32)
+      w.writeWord(2'u16)
+      w.writeByte(1'u8)
+      w.writeWord(0'u16)
+      w.writeWord(0x1234'u16)
+      w.writeByte(MovementStateWithId)
+      w.writeWord(7'u16)
+      w.writeByte(3'u8)
+      w.writeBool(true)
+      w.writeObjectIdServer(0x80000456'u32)
+    let u = parseGameObjUpdate(command(UpdCreatureAnimation or UpdMovement, body))
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check names(f) == ["anim.float", "anim.wordA", "anim.byte", "anim.wordB", "c.8cc",
+                       "c.8ce", "c.8d8", "reaction", "c.6f8", "c.8d0"]
+    check f[9].uval == 0x456'u64 and f[8].uval == 1'u64
+    check f[1].uval == 2'u64 and f[3].uval == 0'u64
+
+  test "moving creature: path points behind a speed flag":
+    proc body(w: var CNWWriter) =
+      w.writeFloat(1.5'f32)
+      w.writeWord(3'u16)
+      w.writeByte(0'u8)
+      w.writeWord(2'u16)
+      w.writeBool(true)
+      w.writeFloat(4.0'f32)
+      for p in [(10.0'f32, 20.5'f32), (30.25'f32, 40.0'f32)]:
+        w.writeFloat(p[0], 100.0'f32, 16)
+        w.writeFloat(p[1], 100.0'f32, 16)
+    let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check names(f) == ["anim.float", "anim.wordA", "anim.byte", "anim.wordB", "anim.flag8ec",
+                       "anim.float8e4", "path.x", "path.y", "path.x", "path.y"]
+    check f[3].uval == 2'u64 and f[4].uval == 1'u64 and f[5].fval == 4.0'f32
+    check abs(f[6].fval - 10.0'f32) < 0.01 and abs(f[7].fval - 20.5'f32) < 0.01
+    check abs(f[9].fval - 40.0'f32) < 0.01
+
+  test "moving creature: the speed flag clear leaves the float out":
+    proc body(w: var CNWWriter) =
+      w.writeFloat(1.0'f32)
+      w.writeWord(0'u16)
+      w.writeByte(0'u8)
+      w.writeWord(1'u16)
+      w.writeBool(false)
+      w.writeFloat(5.0'f32, 100.0'f32, 16)
+      w.writeFloat(6.0'f32, 100.0'f32, 16)
+    let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
+    check u.complete
+    let f = u.commands[0].fields
+    check names(f) == ["anim.float", "anim.wordA", "anim.byte", "anim.wordB", "anim.flag8ec",
+                       "path.x", "path.y"]
+    check f[4].uval == 0'u64
+
+  test "a path count past the bound stops instead of reading on":
+    proc body(w: var CNWWriter) =
+      w.writeFloat(1.0'f32)
+      w.writeWord(0'u16)
+      w.writeByte(0'u8)
+      w.writeWord(4097'u16)
+    let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
+    check not u.complete
+    check u.stopReason == "animation path count 4097 out of range"
+    check u.commands[0].fields.len == 4
+
+  test "talk, sit and conjure animations stop before their own data":
+    for anim in [9'u16, 15'u16, 17'u16, 20'u16, 0x3d'u16]:
+      proc body(w: var CNWWriter) =
+        w.writeFloat(1.0'f32)
+        w.writeWord(anim)
+      let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
+      check not u.complete
+      check u.stopReason == "animation " & $anim & " body not decoded"
+      check u.commands[0].fields.len == 2
+    for anim in [14'u16, 21'u16]:
+      proc body(w: var CNWWriter) =
+        w.writeFloat(1.0'f32)
+        w.writeWord(anim)
+        w.writeByte(0'u8)
+        w.writeWord(0'u16)
+      let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
+      check u.complete
+
+  test "rates and damage level":
+    proc body(w: var CNWWriter) =
+      w.writeFloat(1925.0'f32)
+      w.writeFloat(3850.0'f32)
+      w.writeByte(3'u8)
+    let u = parseGameObjUpdate(command(UpdRates or UpdDamageLevel, body))
+    check u.complete
+    check names(u.commands[0].fields) == ["walkRate", "runRate", "damageLevel"]
+    check u.commands[0].fields[0].fval == 1925.0'f32
+    check u.commands[0].fields[2].uval == 3'u64
+
+  test "class sheet: spellcaster and domain classes":
+    proc body(w: var CNWWriter) =
+      w.writeWord(6'u16)
+      w.writeCExoString("Dell")
+      w.writeCExoString("")
+      w.writeByte(1'u8)
+      w.writeShort(-5'i16)
+      w.writeShort(50'i16)
+      w.writeBool(true)
+      w.writeBool(false)
+      w.writeByte(2'u8)
+      w.writeByte(1'u8)
+      w.writeByte(5'u8)
+      w.writeByte(2'u8)
+      w.writeByte(2'u8)
+      w.writeByte(3'u8)
+      w.writeByte(1'u8)
+      w.writeByte(4'u8)
+    let table = [ClassLayout(cls: 1'u8, spellcaster: true),
+                 ClassLayout(cls: 2'u8, domains: true)]
+    let u = parseGameObjUpdate(command(UpdSheet, body), KnownBaseModelTypes, table)
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check names(f) == ["sheet.wordD20", "sheet.textD28", "sheet.textE58", "sheet.byteA4",
+                       "sheet.shortDe4", "sheet.shortDe6", "c.f8", "c.4e0", "class.count",
+                       "class.id", "class.level", "class.school",
+                       "class.id", "class.level", "class.domain1", "class.domain2"]
+    check f[1].sval == "Dell" and f[4].ival == -5 and f[6].uval == 1'u64
+    check f[10].uval == 5'u64 and f[11].uval == 2'u64
+    check f[12].uval == 2'u64 and f[13].uval == 3'u64
+    check f[14].uval == 1'u64 and f[15].uval == 4'u64
+
+  test "class sheet: a class outside the table stops before its extra bytes":
+    proc body(w: var CNWWriter) =
+      w.writeWord(0'u16)
+      w.writeCExoString("")
+      w.writeCExoString("")
+      w.writeByte(0'u8)
+      w.writeShort(0'i16)
+      w.writeShort(0'i16)
+      w.writeBool(false)
+      w.writeBool(false)
+      w.writeByte(1'u8)
+      w.writeByte(9'u8)
+      w.writeByte(1'u8)
+    let u = parseGameObjUpdate(command(UpdSheet, body))
+    check not u.complete
+    check u.stopReason == "class 9 extra bytes unknown"
+    check u.commands[0].fields[^1].name == "class.level"
+
+  test "flag 0x8000 comes before the damage level, sheet and associate blocks":
+    proc body(w: var CNWWriter) =
+      w.writeBool(true)
+      w.writeBool(false)
+      w.writeBool(true)
+      w.writeByte(2'u8)
+      w.writeWord(1'u16)
+      w.writeCExoString("")
+      w.writeCExoString("")
+      w.writeByte(0'u8)
+      w.writeShort(0'i16)
+      w.writeShort(0'i16)
+      w.writeBool(false)
+      w.writeBool(false)
+      w.writeByte(0'u8)
+      w.writeObjectIdServer(0x80000ABC'u32)
+      w.writeWord(4'u16)
+      w.writeBool(true)
+      w.writeBool(false)
+      w.writeBool(true)
+    let flags = UpdCreatureFlag8000 or UpdDamageLevel or UpdSheet or UpdAssociate
+    let u = parseGameObjUpdate(command(flags, body))
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check f[0].name == "flag8000.a" and f[0].uval == 1'u64
+    check f[1].uval == 0'u64 and f[2].uval == 1'u64
+    check f[3].name == "damageLevel" and f[3].uval == 2'u64
+    check f[4].name == "sheet.wordD20" and f[4].uval == 1'u64
+    check f[12].name == "class.count" and f[12].uval == 0'u64
+    check f[13].name == "c.8f4" and f[13].uval == 0xABC'u64
+    check f[14].name == "c.900" and f[14].uval == 4'u64
+    check f[15].uval == 1'u64 and f[16].uval == 0'u64
+    check f[17].name == "takesCommands" and f[17].uval == 1'u64
+    check f.len == 18
+
+  test "only creatures lock their orientation":
+    proc body(w: var CNWWriter) =
+      w.writeBool(false)
+      w.writeFloat(90.0'f32, 10.0'f32, 12)
+    let u = parseGameObjUpdate(command(UpdOrientation, body, typ = 9'u8))
+    check u.complete
+    check u.stopReason == ""
+    check names(u.commands[0].fields) == ["orientationIsVector", "facing"]
+    check u.commands[0].fields[1].fval == 90.0'f32
+
+  test "creature update flags outside the decoded set stop by name":
+    for (flags, reason) in [(0x10'u32, "0x00000010"), (0x4000'u32, "0x00004000"),
+                            (0x20000'u32, "0x00020000")]:
+      let u = parseGameObjUpdate(command(flags, proc (w: var CNWWriter) = discard))
+      check not u.complete
+      check u.stopReason == "update flags " & reason & " not decoded"
+    let mixed = parseGameObjUpdate(command(UpdPortrait or 0x100000'u32,
+                                           proc (w: var CNWWriter) = discard))
+    check mixed.stopReason == "update flags 0x00100000 not decoded"
+    let other = parseGameObjUpdate(command(UpdPortrait,
+                                           proc (w: var CNWWriter) = discard, typ = 9'u8))
+    check other.stopReason == "update flags 0x00000020 not decoded"
 
 suite "GameObjUpdate creature appearance flags":
   # Mask 0x2383 in the stock writer's emission order: 0x1, 0x2, 0x80, the 0x100
@@ -338,8 +584,8 @@ test "inventory slot add: a cut-off item record is reported as truncated":
 
   test "live frame: inventory slot add item record decodes up to the next command":
     let u = parseGameObjUpdate(fromHex(capSelfAppearance))
-    check not u.complete
-    check u.stopReason == "update flags 0x00003960 not decoded"
+    check u.complete
+    check u.stopReason == ""
     check u.commands.len == 3
     let c = u.commands[1]
     check c.decoded and c.kind == ockAppearance and c.flags == 0xFFFF'u32
@@ -370,8 +616,40 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check f[b + 154].name == "item.props.count" and f[b + 154].uval == 0
     check f[b + 156].name == "item.literal" and f[b + 156].uval == 255'u64
     check f.len == b + 165
-    check u.commands[2].kind == ockUpdate and not u.commands[2].decoded
-    check u.commands[2].flags == 0x3967'u32
+    let up = u.commands[2]
+    check up.kind == ockUpdate and up.decoded and up.flags == 0x3967'u32
+    check up.id == 0x7FFFFFFF'u32
+    let g = up.fields
+    check g[0].name == "pos.x" and g[0].fval == 72.0'f32
+    check g[1].fval == 8.0'f32
+    check abs(g[2].fval - 5.0'f32) < 0.01'f32
+    check g[3].uval == 0'u64 and g[4].fval == 0.0'f32
+    check g[5].uval == 0'u64
+    check g[6].name == "portrait.id" and g[6].uval == PortraitCustomMale.uint64
+    check g[7].name == "portrait.resRef" and g[7].sval == "po_hu_m_19_"
+    check g[8].name == "anim.float" and g[8].fval == 1.0'f32
+    check g[9].name == "anim.wordA" and g[9].uval == 1'u64
+    check g[10].uval == 0'u64 and g[11].uval == 0'u64
+    check g[12].name == "c.8cc" and g[12].uval == 0xFFFF'u64
+    check g[13].uval == 0'u64 and g[14].uval == 0'u64
+    check g[15].name == "reaction" and g[15].uval == 0'u64
+    check g[16].kind == ofkBool and g[16].uval == 0'u64
+    check g[17].name == "walkRate" and g[17].fval == 1925.0'f32
+    check g[18].name == "runRate" and g[18].fval == 3850.0'f32
+    check g[19].name == "damageLevel" and g[19].uval == 0'u64
+    check g[20].name == "sheet.wordD20" and g[20].uval == 6'u64
+    check g[21].sval == "" and g[22].sval == ""
+    check g[23].uval == 0'u64
+    check g[24].ival == 15 and g[25].ival == 50
+    check g[26].uval == 1'u64 and g[27].uval == 0'u64
+    check g[28].name == "class.count" and g[28].uval == 1'u64
+    check g[29].name == "class.id" and g[29].uval == 0'u64
+    check g[30].name == "class.level" and g[30].uval == 1'u64
+    check g[31].name == "c.8f4" and g[31].uval == 0x7F000000'u64
+    check g[32].uval == 0'u64 and g[33].uval == 0'u64
+    check g[34].uval == 0'u64
+    check g[35].name == "takesCommands" and g[35].uval == 1'u64
+    check g.len == 36
 
   test "item record: model types without parts":
     # base item 4 is made up here; only its ModelType matters.
