@@ -24,6 +24,7 @@ SESSION_MIN_ROOM="${SESSION_MIN_ROOM:-300}"      # credits needed before the win
 SESSION_MAX_S="${SESSION_MAX_S:-10800}"          # the wrapper ends a session at +3 h
 SESSION_KILL_PCT="${SESSION_KILL_PCT:-150}"      # ... or at this % of its allowance
 SESSION_GAP_S="${SESSION_GAP_S:-300}"            # next check this long after a session ends
+SESSION_CONTEXT_MAX="${SESSION_CONTEXT_MAX:-120000}"  # kill a session past this context (tokens)
 SESSION_POLL_S="${SESSION_POLL_S:-60}"           # how often the wrapper looks at a running session
 OCGO_POLL_S="${OCGO_POLL_S:-20}"             # OpenCode Go sessions are polled this often instead: with "Use balance" on, a request past a usage limit is pay-as-you-go
 SESSION_STALL_RUNS="${SESSION_STALL_RUNS:-3}"    # this many failed sessions in a row stop the chain

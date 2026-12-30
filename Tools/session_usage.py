@@ -24,7 +24,9 @@ prints one JSON object:
   unknown_models           model names without a rate entry (counted, not priced)
 Verified 2026-12-20: one dry run priced at 11.09 credits here, 11 on the plan
 counter (GLM-5.4); the Go rates are the model's entry at
-https://opencode.ai/inference/go/v1/models.
+https://opencode.ai/inference/go/v1/models. Verified 2026-12-30: the Flash
+promo rate priced one uncached call at 10.4 here, 10 on the counter; the
+promo runs to 2027-01-31 (docs.z.ai/devpack/overview).
 """
 import argparse
 import glob
@@ -36,7 +38,7 @@ from datetime import datetime, timezone
 
 # Z.ai plan, credits per 10k tokens at the standard rate: fresh, cached, output
 ZAI = {"glm-5.4": (4.6, 1.1, 16.0), "glm-5.3": (6.9, 1.7, 24.0)}
-FLASH_PROMO_END = datetime(2026, 12, 24, 16, 0, tzinfo=timezone.utc).timestamp()
+FLASH_PROMO_END = datetime(2027, 1, 31, 16, 0, tzinfo=timezone.utc).timestamp()
 # OpenCode Go, dollars per million tokens: fresh, cached read, output
 GO = {"deepseek-v4.1-flash": (0.15, 0.003, 0.6)}
 

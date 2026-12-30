@@ -48,7 +48,9 @@ when needed). Global rules and the machine rules apply in full.
 - Budgets are enforced by `Tools/session_run.sh`; when it ends the session,
   wrap up cleanly.
 - Keep context lean: use `grep`, `head`, `tail`, `--hints:off`; don't paste
-  whole logs. Hand off at ~100k context.
+  whole logs. Hand off at ~100k context — the wrapper kills the session at
+  120k tokens, and cost per request climbs steeply past 100k (a 260k-context
+  segment billed ~1,100 credits in 29 minutes).
 - Same error three times: stop, document the blocker in the handoff.
 - Never ask the user to decide routine technical choices; make the call,
   record it in `TODO.md` under a short note if it is reversible and

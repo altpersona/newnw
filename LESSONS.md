@@ -9,3 +9,8 @@
 - neverwinter 2.1.1 `readTwoDA` raises `IndexDefect` on 2DAs whose rows are
   all empty (pops the last row then indexes -1); `importer.readTwoDASafe`
   falls back to header/default parsing.
+- Unattended sessions must hand off at ~100k context: segment #31 ran to
+  261k context (111 requests, cache-hit but ~15 credits/request by the end)
+  and billed 1,106.94 credits in 29 minutes — cost per request grows
+  linearly with context. The wrapper now kills sessions at 120k tokens
+  (`SESSION_CONTEXT_MAX`).

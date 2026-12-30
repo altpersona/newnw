@@ -5,7 +5,7 @@
 # standing prompt (Tools/segment_prompt.md) plus a short note about this run,
 # works the next pending items, and wraps up as the prompt says. The pool picks
 # the lane and the gate:
-#   zai    Claude Code through the claude-glm lane (GLM-5.4 on the Z.ai plan),
+#   zai    Claude Code through the claude-glm lane (model chosen by the lane proxy),
 #          gated as Tools/session_due.sh says: verdict GO and SESSION_MIN_ROOM
 #          credits of room before the window wrap-up mark
 #   ocgo   Claude Code on the OpenCode Go lane that ~/.claude/settings.json
@@ -145,7 +145,7 @@ run_session() {
       [ -n "$allowance" ] || allowance=$SESSION_BUDGET
       allowance=$(awk -v a="$allowance" -v r="${room:-0}" 'BEGIN { if (a > r) a = r; printf "%.0f", a }')
       before=$(pool_counter zai)
-      desc="Claude Code through the claude-glm lane, GLM-5.4 on the Z.ai Coding Plan"; unit=credits
+      desc="Claude Code through the claude-glm lane on the Z.ai Coding Plan (model chosen by the lane proxy)"; unit=credits
       budget="$allowance credits; the 5-hour window resets at $(fmt_t "${wreset:-0}")" ;;
     ocgo)
       go_status; [ "$GO_OPEN" = 1 ] || { echo "refused: OpenCode Go closed: $GO_WHY"; exit 1; }
@@ -215,12 +215,14 @@ run_session() {
     if stream_result "$stream"; then linger="result event"; break; fi
     if [ $(( $(now) - start )) -ge "$SESSION_MAX_S" ]; then killed="time, $(( SESSION_MAX_S / 60 )) min"; break; fi
     if [ "$POOL" = zai ]; then
-      c=$(python3 "$TOOLS/session_usage.py" --root "$CG_ROOT" --session "$sid" 2>/dev/null | jq -r '.sess_credits // 0' 2>/dev/null) || c=0
+      u=$(python3 "$TOOLS/session_usage.py" --root "$CG_ROOT" --session "$sid" 2>/dev/null) || u="{}"
+      c=$(jq -r '.sess_credits // 0' <<< "$u" 2>/dev/null) || c=0
       if awk -v c="${c:-0}" -v a="$allowance" -v k="$SESSION_KILL_PCT" 'BEGIN { exit !(100 * c >= a * k) }'; then
         killed="credits: $c of $allowance"; break
       fi
     else
-      c=$(python3 "$TOOLS/session_usage.py" --root "$CG_ROOT" --session "$sid" 2>/dev/null | jq -r '.sess_allowance // 0' 2>/dev/null) || c=0
+      u=$(python3 "$TOOLS/session_usage.py" --root "$CG_ROOT" --session "$sid" 2>/dev/null) || u="{}"
+      c=$(jq -r '.sess_allowance // 0' <<< "$u" 2>/dev/null) || c=0
       if awk -v c="${c:-0}" -v a="$CG_SESSION_ALLOWANCE" -v k="$SESSION_KILL_PCT" 'BEGIN { exit !(100 * c >= a * k) }'; then
         killed="allowance: $c of $CG_SESSION_ALLOWANCE dollars"; break
       fi
@@ -229,6 +231,11 @@ run_session() {
         go_miss=$(( go_miss + 1 )); [ "$go_miss" -ge 2 ] && { killed="meter: usage meters unreadable for two checks"; break; }
       elif [ -n "$bad" ]; then killed="meter: $bad"; break
       else go_miss=0; fi
+    fi
+    ctx=$(jq -r '.last_context // 0' <<< "$u" 2>/dev/null) || ctx=0
+    case "$ctx" in ''|*[!0-9]*) ctx=0 ;; esac
+    if [ "$ctx" -ge "$SESSION_CONTEXT_MAX" ]; then
+      killed="context: $ctx of $SESSION_CONTEXT_MAX tokens"; break
     fi
   done
   if [ -n "$killed" ]; then

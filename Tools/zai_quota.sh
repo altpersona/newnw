@@ -94,7 +94,7 @@ if [ "$DOW" -le 5 ] && [ "$HOUR" -ge 6 ] && [ "$HOUR" -lt 10 ]; then PEAK=1; els
 # --- this repo's spend, priced from ZCode's per-request usage log ---
 # credit = (uncached*in + cached*cached_in + output*out) / 10000 at standard
 # rates, x1 inside peak hours and x0.5 off-peak.
-# Flash uses the promo multipliers (half price through 2026-12-24 UTC+8).
+# Flash uses the promo multipliers (half price through 2027-01-31 UTC+8).
 ROOT=$(cd "$(dirname "$0")/.." && pwd | tr -d "'")
 DB="$HOME/.open-z-code/cli/db/db.sqlite"
 # Windows anchored on the reported reset when the API sends one; when a reset
@@ -107,7 +107,7 @@ if [ "$R5" -gt "$NOW_MS" ]; then W5=$(( R5 - 5 * 3600 * 1000 ))
 else W5=$(( NOW_MS - 5 * 3600 * 1000 )); fi
 if [ "$RW" -gt "$NOW_MS" ]; then WK=$(( RW - 7 * 24 * 3600 * 1000 ))
 else WK=$(( NOW_MS - 7 * 24 * 3600 * 1000 )); fi
-FLASH_PROMO_END=$(date -u -d '2026-12-24 16:00:00' +%s)000
+FLASH_PROMO_END=$(date -u -d '2027-01-31 16:00:00' +%s)000
 # segment GO time in epoch seconds: the lock's `since`, else $ZAI_SEGMENT_SINCE;
 # neither (or not a whole number) leaves SINCE empty and the segment line out.
 SINCE="${ZAI_SEGMENT_SINCE:-}"
