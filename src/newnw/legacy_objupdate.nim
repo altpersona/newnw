@@ -69,9 +69,33 @@ const
 
   MaxVisualTransformEntries* = 4096
   PupdShortDwordIntBool* = 0x0001'u32
+  PupdGuiSkills* = 0x0002'u32
+  PupdFeats* = 0x0004'u32
+  PupdPlayerState* = 0x0008'u32
+  PupdLists10* = 0x0010'u32
+  PupdClassSpells* = 0x0020'u32
+  PupdSpellsPerDay* = 0x0040'u32
+  PupdSpellSlots* = 0x0080'u32
+  PupdActionQueue* = 0x0100'u32
+  PupdAutoMap* = 0x0200'u32
+  PupdEffectIcons* = 0x0400'u32
+  PupdAbilities* = 0x0800'u32
+  ## The stock server sets this on a player's first full update; its writer
+  ## has no block for it.
+  PupdFirstUpdate* = 0x1000'u32
   PupdVisibility* = 0x2000'u32
+  PupdSpellLike* = 0x4000'u32
+  PupdThreeInts* = 0x8000'u32
   ## Player update flags `parseCommand` decodes.
-  PupdKnown* = PupdShortDwordIntBool or PupdVisibility
+  PupdKnown* = 0xFFFF'u32
+  ## List lengths the stock writer fixes for clients of build 8193.35+
+  ## (older clients get 3 each).
+  PupdLists10Count* = 8
+  PupdClassCount* = 8
+  ## Action-queue actions that carry a position, and one of those that also
+  ## carries a dword.
+  QueueActionWithPosition* = 0x81015'u32
+  QueueActionWithDword* = {4'u16, 0x13'u16}
 
 type
   ObjFieldKind* = enum
@@ -294,6 +318,72 @@ proc readAnimationTail(r: var CNWReader; c: var ObjCommand) =
     c.put("path.x", r.readFloat(100.0'f32, 16))
     c.put("path.y", r.readFloat(100.0'f32, 16))
 
+proc readLevelMaskList(r: var CNWReader; c: var ObjCommand; name: string) =
+  ## The memorized-slot and spells-per-day blocks: the classes with a
+  ## change, then per class its ten level bits and, per set bit, a count.
+  let changed = int(r.readByte())
+  c.put(name & ".count", uint64(changed))
+  for i in 0 ..< changed:
+    c.put(name & ".class", uint64(r.readByte()))
+    let mask = r.readWord()
+    c.put(name & ".levels", uint64(mask))
+    for level in 0 ..< 10:
+      if (mask and (1'u16 shl level)) != 0:
+        c.put(name & ".left", uint64(r.readByte()))
+
+proc readAutoMap(r: var CNWReader; c: var ObjCommand) =
+  ## Two flags pick the shape: every revealed tile, the tile bytes that
+  ## changed, or the single tiles that changed with their new bit.
+  let whole = r.readBool()
+  c.put("map.whole", whole)
+  let cleared = r.readBool()
+  c.put("map.cleared", cleared)
+  if whole:
+    let count = int(r.readDword())
+    c.put("map.count", uint64(count))
+    for i in 0 ..< count:
+      c.put("map.x", uint64(r.readByte()))
+      c.put("map.y", uint64(r.readByte()))
+  elif cleared:
+    let count = int(r.readByte())
+    c.put("map.count", uint64(count))
+    for i in 0 ..< count:
+      c.put("map.tile", uint64(r.readByte()))
+  else:
+    let count = int(r.readDword())
+    c.put("map.count", uint64(count))
+    for i in 0 ..< count:
+      c.put("map.set", r.readBool())
+      c.put("map.x", uint64(r.readByte()))
+      c.put("map.y", uint64(r.readByte()))
+
+proc readActionQueue(r: var CNWReader; c: var ObjCommand) =
+  ## Each op names a queue slot; an added slot carries what its action id
+  ## asks for. Only the target is an object id.
+  let ops = int(r.readByte())
+  c.put("queue.count", uint64(ops))
+  for i in 0 ..< ops:
+    let op = r.readByte()
+    c.put("queue.op", $char(op))
+    case op
+    of 'D'.byte, 'S'.byte, 'A'.byte:
+      c.put("queue.action", uint64(r.readWord()))
+      c.put("queue.group", uint64(r.readWord()))
+    else:
+      gap("action queue op letter 0x" & op.int64.toHex(2) & " not decoded")
+    if op == 'S'.byte:
+      c.put("queue.target", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    elif op == 'A'.byte:
+      let action = uint16(c.fields[^2].uval)
+      if (action and 0xfffd'u16) != 0:
+        c.put("queue.target", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      if action <= 0x13'u16:
+        if ((QueueActionWithPosition shr action.int) and 1) != 0:
+          for n in ["queue.x", "queue.y", "queue.z"]:
+            c.put(n, uint64(r.readDword()))
+        if action in QueueActionWithDword:
+          c.put("queue.dword", uint64(r.readDword()))
+
 proc parseCommand(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
                   classes: openArray[ClassLayout]) =
@@ -499,11 +589,78 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     if (c.flags and not PupdKnown) != 0:
       gap("player update flags 0x" & (c.flags and not PupdKnown).int64.toHex(8) &
           " not decoded")
+    # The stock writer emits the blocks in its own order, not by bit number
+    # (0x8000 comes before 0x80, 0x200 before 0x100, 0x400 before 0x4).
     if (c.flags and PupdShortDwordIntBool) != 0:
       c.put("short", int64(r.readShort()))
       c.put("dword", uint64(r.readDword()))
       c.put("int", int64(r.readInt()))
       c.put("bool", r.readBool())
+      if c.fields[^1].uval != 0:
+        # A player who can level up gets a tail: a word, one rank per skill
+        # (a count the wire does not carry), two int + string pairs, and a
+        # build-dependent end.
+        gap("level-up tail not decoded")
+    if (c.flags and PupdGuiSkills) != 0:
+      c.put("guiSkills", uint64(r.readDword()))
+    if (c.flags and PupdPlayerState) != 0:
+      c.put("playerState", uint64(r.readDword()))
+    if (c.flags and PupdThreeInts) != 0:
+      for n in ["c.9e0", "c.9e4", "c.9e8"]:
+        c.put(n, int64(r.readInt()))
+    if (c.flags and PupdSpellSlots) != 0:
+      readLevelMaskList(r, c, "slots")
+    if (c.flags and PupdLists10) != 0:
+      for i in 0 ..< PupdLists10Count:
+        for list in ["a", "b"]:
+          let count = int(r.readWord())
+          c.put("l10." & list & ".count", uint64(count))
+          for j in 0 ..< count:
+            c.put("l10." & list, uint64(r.readDword()))
+    if (c.flags and PupdClassSpells) != 0:
+      for i in 0 ..< PupdClassCount:
+        let known = int(r.readWord())
+        c.put("spells.known.count", uint64(known))
+        for j in 0 ..< known:
+          c.put("spells.known.byte0", uint64(r.readByte()))
+          c.put("spells.known.byte1", uint64(r.readByte()))
+        let memorized = int(r.readWord())
+        c.put("spells.memorized.count", uint64(memorized))
+        for j in 0 ..< memorized:
+          c.put("spells.memorized.id", uint64(r.readDword()))
+          c.put("spells.memorized.byteD", uint64(r.readByte()))
+          c.put("spells.memorized.byteE", uint64(r.readByte()))
+          c.put("spells.memorized.flag4", r.readBool())
+          c.put("spells.memorized.flag8", r.readBool())
+          c.put("spells.memorized.byteC", uint64(r.readByte()))
+    if (c.flags and PupdSpellsPerDay) != 0:
+      readLevelMaskList(r, c, "perDay")
+    if (c.flags and PupdEffectIcons) != 0:
+      let removed = int(r.readWord())
+      c.put("icons.removed.count", uint64(removed))
+      for i in 0 ..< removed:
+        c.put("icons.removed", uint64(r.readWord()))
+      let added = int(r.readWord())
+      c.put("icons.added.count", uint64(added))
+      for i in 0 ..< added:
+        c.put("icons.added", uint64(r.readWord()))
+        c.put("icons.added.on", r.readBool())
+    if (c.flags and PupdFeats) != 0:
+      # Tagged feat changes, then the feats that have uses left.
+      let changed = int(r.readWord())
+      c.put("feats.count", uint64(changed))
+      for i in 0 ..< changed:
+        c.put("feats.tag", $char(r.readByte()))
+        c.put("feats.id", uint64(r.readWord()))
+      let limited = int(r.readWord())
+      c.put("featUses.count", uint64(limited))
+      for i in 0 ..< limited:
+        c.put("featUses.id", uint64(r.readWord()))
+        c.put("featUses.left", uint64(r.readByte()))
+    if (c.flags and PupdAutoMap) != 0:
+      readAutoMap(r, c)
+    if (c.flags and PupdActionQueue) != 0:
+      readActionQueue(r, c)
     if (c.flags and PupdVisibility) != 0:
       # The player's visibility list against its last update: the nodes
       # dropped, then the new or changed ones with three flag bits each.
@@ -517,6 +674,31 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
         c.put("sight.added.id", uint64(r.readDword() and not ObjectIdListTypeFlag))
         for n in ["sight.added.flagA", "sight.added.flagB", "sight.added.flagC"]:
           c.put(n, r.readBool())
+    if (c.flags and PupdAbilities) != 0:
+      # Sent only with a last-update object and a stat block: the six base
+      # values, then the six effective ones.
+      let sent = r.readBool()
+      c.put("stats.sent", sent)
+      if sent:
+        for part in ["base", "effective"]:
+          for n in ["str", "dex", "con", "int", "wis", "cha"]:
+            c.put("stats." & part & "." & n, uint64(r.readByte()))
+    if (c.flags and PupdSpellLike) != 0:
+      let records = int(r.readWord())
+      c.put("like.count", uint64(records))
+      for i in 0 ..< records:
+        let op = r.readByte()
+        c.put("like.op", $char(op))
+        case op
+        of 'S'.byte:
+          c.put("like.size", uint64(r.readWord()))
+        of 'U'.byte:
+          c.put("like.index", uint64(r.readWord()))
+          c.put("like.flag4", r.readBool())
+          c.put("like.byte8", uint64(r.readByte()))
+          c.put("like.id", uint64(r.readWord()))
+        else:
+          gap("spell-like op letter 0x" & op.int64.toHex(2) & " not decoded")
   else:
     c.kind = ockUnknown
     gap("unknown command letter 0x" & c.letter.int64.toHex(2))

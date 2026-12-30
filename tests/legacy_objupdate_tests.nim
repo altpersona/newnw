@@ -41,6 +41,32 @@ const
     "68755f6d5f31395f00000000000000803f0100000000ffff0000000000a0f044" &
     "00a070450006000000000000000000000f0032000100010000007f0000936301" &
     "1c"
+  ## Stock server frames captured 2026-12-29, cut after the player update
+  ## with the bit buffer cut down to the flags before that point. The first
+  ## is the own PC's first full update; the second its automap, visibility
+  ## list and abilities.
+  capFirstPlayerUpdate = "5005014e0100005505ffffffff004400000b000c0000000b0049ffffffffffd50d" &
+    "0014000000d8000000ff59d25f00080000ffffffffffffffffffffffff00000000" &
+    "000000000000000000000000000000000000000000000000000000000000000000" &
+    "000000000000000000000000000000000000000000000000000000000000000000" &
+    "3a00410300410400412000412d00412e0041c20041020141250141410441ed0841" &
+    "a40941440b41520b41670b41280c41570d41fc0f41ff0f418b10414b1441dd1e41" &
+    "de1e41df1e41e11e41e21e41e31e41e41e41e51e41e61e41e81e41e91e41ea1e41" &
+    "ed1e41ee1e41ef1e41f31e41f41e41f51e41f71e41f91e41fa1e41fb1e41fc1e41" &
+    "021f41031f41041f41071f41081f41091f410a1f410b1f410d1f411c00416f0042" &
+    "470c42480c426b0c4221010700250101a40964520b64fc0f64ff0f648b10644b14" &
+    "640000007e00"
+  capAutoMapSightStats = "5005013e00000049ffffffff002a04000000060007000601070100000000040000" &
+    "00ffffffff1d020080210200808c070080121109080808121109080808c7ed94"
+  ## The second frame as captured: a creature update whose flag 0x8 is not
+  ## decoded follows the player update.
+  capAutoMapWhole = "500501d500000049ffffffff002a04000000060007000601070100000000040000" &
+    "00ffffffff1d020080210200808c07008012110908080812110908080855058c07" &
+    "008008000000010041b600010000000000000001000000000000000000803f0000" &
+    "0000000000000000803f00000000000000000000803f0000000000000000000000" &
+    "000000000000000000000000000000000000000000000000000000000000000000" &
+    "000000000000000000000000000000000000000000000000000000000000000000" &
+    "0000000000803f0000000000000000e7ed94"
 
 proc fieldIndex(f: seq[ObjField]; name: string): int =
   for i, x in f:
@@ -148,7 +174,7 @@ suite "GameObjUpdate command stream":
     w.writeShort(1'i16)
     w.writeDword(2'u32)
     w.writeInt(3'i32)
-    w.writeBool(true)
+    w.writeBool(false)
     w.writeDword(1'u32)
     w.writeObjectIdServer(0x80000ABC'u32)
     w.writeDword(2'u32)
@@ -165,7 +191,7 @@ suite "GameObjUpdate command stream":
     let c = u.commands[0]
     check c.kind == ockPlayerUpdate and c.decoded and c.flags == 0x2001'u32
     check c.fields.len == 15
-    check c.fields[3].name == "bool" and c.fields[3].uval == 1'u64
+    check c.fields[3].name == "bool" and c.fields[3].uval == 0'u64
     check c.fields[4].name == "sight.dropped.count" and c.fields[4].uval == 1'u64
     check c.fields[5].name == "sight.dropped.id" and c.fields[5].uval == 0xABC'u64
     check c.fields[6].name == "sight.added.count" and c.fields[6].uval == 2'u64
@@ -228,7 +254,7 @@ suite "GameObjUpdate command stream":
     w.writeShort(13'i16)
     w.writeDword(20'u32)
     w.writeInt(215'i32)
-    w.writeBool(true)
+    w.writeBool(false)
     w.writeByte(byte('D'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(0x8000078C'u32)
@@ -266,7 +292,7 @@ suite "GameObjUpdate command stream":
     let i = u.commands[3]
     check i.kind == ockPlayerUpdate and i.decoded
     check i.fields[0].ival == 13 and i.fields[1].uval == 20'u64
-    check i.fields[2].ival == 215 and i.fields[3].uval == 1'u64
+    check i.fields[2].ival == 215 and i.fields[3].uval == 0'u64
     let d = u.commands[4]
     check d.kind == ockDestroy and d.objType == 5'u8
     check d.id == 0x78C'u32
@@ -840,3 +866,264 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     let v = parseGameObjUpdate(slotAdd(item))
     check not v.complete
     check v.stopReason == "item base 4 model type unknown"
+
+suite "GameObjUpdate player update flags":
+  proc playerHead(w: var CNWWriter; flags: uint16) =
+    w.writeByte(byte('I'))
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    w.writeWord(flags)
+
+  proc count(f: seq[ObjField]; name: string): int =
+    for x in f:
+      if x.name == name:
+        inc result
+
+  test "live frame: the first full update 0xD5FF decodes to its exact end":
+    let u = parseGameObjUpdate(fromHex(capFirstPlayerUpdate))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 2
+    let c = u.commands[1]
+    check c.kind == ockPlayerUpdate and c.decoded and c.flags == 0xD5FF'u32
+    check c.fields.len == 179
+    check c.fields[2].ival == 216 and c.fields[3].uval == 0'u64
+    check c.fields[4].name == "guiSkills" and c.fields[4].uval == 0x5FD259FF'u64
+    check c.fields[5].name == "playerState" and c.fields[5].uval == 0x800'u64
+    # The three ints come before the spell slots.
+    check c.fields[6].name == "c.9e0" and c.fields[6].ival == -1
+    check c.fields[9].name == "slots.count" and c.fields[9].uval == 0'u64
+    check count(c.fields, "l10.a.count") == PupdLists10Count
+    check count(c.fields, "l10.b.count") == PupdLists10Count
+    check count(c.fields, "spells.known.count") == PupdClassCount
+    check count(c.fields, "spells.memorized.count") == PupdClassCount
+    # 54 added feats, then 4 added bonus feats; then 7 feats with uses left.
+    check c.fields[45].name == "feats.count" and c.fields[45].uval == 58'u64
+    check c.fields[46].sval == "A" and c.fields[47].uval == 3'u64
+    check c.fields[154].sval == "B" and c.fields[155].uval == 0xC47'u64
+    check c.fields[162].name == "featUses.count" and c.fields[162].uval == 7'u64
+    check c.fields[163].uval == 0x125'u64 and c.fields[164].uval == 1'u64
+    check c.fields[176].uval == 100'u64
+    check c.fields[177].name == "queue.count" and c.fields[177].uval == 0'u64
+    check c.fields[178].name == "like.count" and c.fields[178].uval == 0'u64
+
+  test "live frame: automap tiles, added visibility nodes and abilities (0x2A00)":
+    let u = parseGameObjUpdate(fromHex(capAutoMapSightStats))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 1
+    let c = u.commands[0]
+    check c.kind == ockPlayerUpdate and c.decoded and c.flags == 0x2A00'u32
+    check c.fields.len == 46
+    check names(c.fields[0 ..< 3]) == @["map.whole", "map.cleared", "map.count"]
+    check c.fields[2].uval == 4'u64
+    check c.fields[3].uval == 1'u64 and c.fields[4].uval == 6'u64 and
+      c.fields[5].uval == 0'u64
+    check c.fields[12].uval == 1'u64 and c.fields[13].uval == 7'u64 and
+      c.fields[14].uval == 1'u64
+    check c.fields[15].name == "sight.dropped.count" and c.fields[15].uval == 0'u64
+    check c.fields[16].name == "sight.added.count" and c.fields[16].uval == 4'u64
+    check c.fields[17].uval == 0x7FFFFFFF'u64
+    check c.fields[18].uval == 1'u64 and c.fields[19].uval == 1'u64 and
+      c.fields[20].uval == 0'u64
+    check c.fields[29].uval == 0x78C'u64
+    check c.fields[30].uval == 0'u64 and c.fields[31].uval == 1'u64 and
+      c.fields[32].uval == 0'u64
+    check names(c.fields[33 ..< 40]) == @["stats.sent", "stats.base.str",
+        "stats.base.dex", "stats.base.con", "stats.base.int", "stats.base.wis",
+        "stats.base.cha"]
+    check c.fields[34].uval == 18'u64 and c.fields[35].uval == 17'u64 and
+      c.fields[36].uval == 9'u64
+    check c.fields[45].name == "stats.effective.cha" and c.fields[45].uval == 8'u64
+
+  test "live frame: the parser stops at the creature update that follows":
+    let u = parseGameObjUpdate(fromHex(capAutoMapWhole))
+    check not u.complete
+    check u.stopReason == "update flags 0x00000008 not decoded"
+    check u.commands.len == 2
+    check u.commands[0].decoded and u.commands[0].fields.len == 46
+    check not u.commands[1].decoded
+
+  test "automap: every revealed tile, and the changed tile bytes":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    playerHead(w, 0x0200)
+    w.writeBool(true)
+    w.writeBool(false)
+    w.writeDword(2'u32)
+    for b in [6'u8, 0, 7, 1]:
+      w.writeByte(b)
+    var u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    check names(u.commands[0].fields) == @["map.whole", "map.cleared", "map.count",
+        "map.x", "map.y", "map.x", "map.y"]
+    check u.commands[0].fields[5].uval == 7'u64
+    w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    playerHead(w, 0x0200)
+    w.writeBool(false)
+    w.writeBool(true)
+    w.writeByte(3)
+    for b in [0x80'u8, 0xC0, 0]:
+      w.writeByte(b)
+    u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    check names(u.commands[0].fields) == @["map.whole", "map.cleared", "map.count",
+        "map.tile", "map.tile", "map.tile"]
+    check u.commands[0].fields[4].uval == 0xC0'u64
+
+  test "action queue ops carry what their action id asks for":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    playerHead(w, 0x0100)
+    w.writeByte(6)
+    w.writeByte(byte('D'))
+    w.writeWord(5)
+    w.writeWord(0x21)
+    w.writeByte(byte('S'))
+    w.writeWord(0x40)
+    w.writeWord(7)
+    w.writeObjectIdServer(0x80000ABC'u32)
+    w.writeByte(byte('A'))
+    w.writeWord(2)
+    w.writeWord(1)
+    for v in [0x3F800000'u32, 0, 0x40000000]:
+      w.writeDword(v)
+    w.writeByte(byte('A'))
+    w.writeWord(4)
+    w.writeWord(2)
+    w.writeObjectIdServer(0x80000DEF'u32)
+    for v in [1'u32, 2, 3, 9]:
+      w.writeDword(v)
+    w.writeByte(byte('A'))
+    w.writeWord(0x13)
+    w.writeWord(3)
+    w.writeObjectIdServer(0x80000111'u32)
+    for v in [4'u32, 5, 6, 7]:
+      w.writeDword(v)
+    w.writeByte(byte('A'))
+    w.writeWord(0x14)
+    w.writeWord(4)
+    w.writeObjectIdServer(0x80000222'u32)
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    let c = u.commands[0]
+    check names(c.fields) == @["queue.count",
+        "queue.op", "queue.action", "queue.group",
+        "queue.op", "queue.action", "queue.group", "queue.target",
+        "queue.op", "queue.action", "queue.group", "queue.x", "queue.y", "queue.z",
+        "queue.op", "queue.action", "queue.group", "queue.target",
+        "queue.x", "queue.y", "queue.z", "queue.dword",
+        "queue.op", "queue.action", "queue.group", "queue.target",
+        "queue.x", "queue.y", "queue.z", "queue.dword",
+        "queue.op", "queue.action", "queue.group", "queue.target"]
+    check c.fields[1].sval == "D" and c.fields[2].uval == 5'u64
+    check c.fields[7].uval == 0xABC'u64 and c.fields[11].uval == 0x3F800000'u64
+    check c.fields[21].uval == 9'u64 and c.fields[29].uval == 7'u64
+    check c.fields[33].uval == 0x222'u64
+
+  test "spell-like abilities, and abilities left out without a stat block":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    playerHead(w, 0x4800)
+    w.writeBool(false)
+    w.writeWord(2)
+    w.writeByte(byte('S'))
+    w.writeWord(3)
+    w.writeByte(byte('U'))
+    w.writeWord(1)
+    w.writeBool(true)
+    w.writeByte(0x80)
+    w.writeWord(0x1F4)
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    check names(u.commands[0].fields) == @["stats.sent", "like.count", "like.op",
+        "like.size", "like.op", "like.index", "like.flag4", "like.byte8", "like.id"]
+    check u.commands[0].fields[6].uval == 1'u64 and
+      u.commands[0].fields[8].uval == 0x1F4'u64
+
+  test "spell slots, paired lists, class spells, spells per day, effect icons, stats":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    playerHead(w, 0x0CF0)
+    w.writeByte(2)
+    w.writeByte(0)
+    w.writeWord(0b101'u16)
+    w.writeByte(1)
+    w.writeByte(3)
+    w.writeByte(5)
+    w.writeWord(0b10'u16)
+    w.writeByte(2)
+    for i in 0 ..< PupdLists10Count:
+      if i == 2:
+        w.writeWord(1)
+        w.writeDword(77'u32)
+        w.writeWord(2)
+        w.writeDword(5'u32)
+        w.writeDword(6'u32)
+      else:
+        w.writeWord(0)
+        w.writeWord(0)
+    for i in 0 ..< PupdClassCount:
+      if i == 1:
+        w.writeWord(2)
+        for b in [3'u8, 4, 5, 6]:
+          w.writeByte(b)
+        w.writeWord(1)
+        w.writeDword(0x1234'u32)
+        for b in [7'u8, 8]:
+          w.writeByte(b)
+        w.writeBool(true)
+        w.writeBool(false)
+        w.writeByte(9)
+      else:
+        w.writeWord(0)
+        w.writeWord(0)
+    w.writeByte(1)
+    w.writeByte(3)
+    w.writeWord(0b100'u16)
+    w.writeByte(4)
+    w.writeWord(1)
+    w.writeWord(0x11)
+    w.writeWord(1)
+    w.writeWord(0x22)
+    w.writeBool(true)
+    w.writeBool(true)
+    for b in [10'u8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]:
+      w.writeByte(b)
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    let c = u.commands[0]
+    check c.fields.len == 75
+    check names(c.fields[0 ..< 8]) == @["slots.count", "slots.class", "slots.levels",
+        "slots.left", "slots.left", "slots.class", "slots.levels", "slots.left"]
+    check c.fields[2].uval == 5'u64 and c.fields[7].uval == 2'u64
+    check c.fields[13].name == "l10.a" and c.fields[13].uval == 77'u64
+    check names(c.fields[32 ..< 35]) == @["spells.known.byte0", "spells.known.byte1",
+        "spells.memorized.count"]
+    check names(c.fields[35 ..< 41]) == @["spells.memorized.id",
+        "spells.memorized.byteD", "spells.memorized.byteE",
+        "spells.memorized.flag4", "spells.memorized.flag8",
+        "spells.memorized.byteC"]
+    check c.fields[39].uval == 0'u64 and c.fields[40].uval == 9'u64
+    check names(c.fields[53 ..< 57]) == @["perDay.count", "perDay.class",
+        "perDay.levels", "perDay.left"]
+    check names(c.fields[57 ..< 62]) == @["icons.removed.count", "icons.removed",
+        "icons.added.count", "icons.added", "icons.added.on"]
+    check c.fields[58].uval == 0x11'u64 and c.fields[61].uval == 1'u64
+    check names(c.fields[62 ..< 65]) == @["stats.sent", "stats.base.str",
+        "stats.base.dex"]
+    check c.fields[74].name == "stats.effective.cha"
+    check c.fields[74].uval == 21'u64
+
+  test "a player who can level up stops before the level-up tail":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    playerHead(w, 0x0001)
+    w.writeShort(13)
+    w.writeDword(20'u32)
+    w.writeInt(216)
+    w.writeBool(true)
+    let u = parseGameObjUpdate(w.finish())
+    check not u.complete
+    check u.commands.len == 1
+    check u.commands[0].fields.len == 4
+    check u.stopReason == "level-up tail not decoded"

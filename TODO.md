@@ -251,15 +251,24 @@ open decisions). Execution plan: ACTION_PLAN.md.
   update flag 0x2000 (the visibility list: dropped ids, then added
   nodes with three flags each — the added nodes not on live bytes).
   `cap_5` parses whole.
-  **Next:** the other player-update `I` blocks (`cap_2` 0xD5FF right
-  after the decoded `U` 0x4400; `cap_3` at 0x2A00; writer
-  `WriteGameObjUpdate_PlayerUpdate` 0x5ab360, flags in `r8d`), then
-  the remaining `U` flags flag by flag and the animations 9, 15–20,
-  0x3d bodies. Read
-  the stock writer's disassembly first (it settled the item record in
-  three calls); `capdec.py` "NEAR" parses are permissive, so check
-  layouts with the Nim parser against live bytes. Details:
-  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #30.
+  **Done (0.31.9):** every remaining player-update `I` block (0x2, 0x8,
+  0x8000, 0x80, 0x10, 0x20, 0x40, 0x400, 0x4, 0x200, 0x100, 0x800,
+  0x4000; 0x1000 has no block — first-update constant). Blocks emit in
+  the writer's order, not by bit number. `cap_2`'s `I` 0xD5FF and
+  `cap_3`'s `I` 0x2A00 decode exact; whole `cap_2` stops at the `G` GUI
+  panel command, `cap_3` at the creature `U` 0x8. Flag 0x1's level-up
+  tail is known but not decoded (not on live bytes).
+  **Next:** creature `U` flags — 0x8 is the looping visual effect diff
+  in `WriteGameObjUpdate_UpdateObject` (0x5c7510; block 0x5c77f2–0x5c8340,
+  writes at 0x5c8088, 0x5c80e3, 0x5c80f8, 0x5c812c, 0x5c82b6,
+  0x5c832d; `cap_3` carries it: 141 body bytes + one `BOOL`), then
+  0x10, 0x200, 0x20000 and up, then the `G` panel commands, then the
+  animations 9, 15–20, 0x3d bodies. Read the stock writer's
+  disassembly first (`Saved/legacy-wp5/scratch/dis.py` gives annotated
+  dumps; `cutframe.py` cuts frames after a command); `capdec.py` "NEAR"
+  parses are permissive, so check layouts with the Nim parser against
+  live bytes. Details: `formats/legacy-protocol.md` WP5,
+  `DEV_NOTES.md` handoff #30/#31.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

@@ -142,7 +142,7 @@ starts `Tools/session_run.sh <zai|ocgo>`; a **5-minute gap** (`SESSION_GAP_S=300
 separates one segment's end from the next check/start.
 
 - **Pools (Z.ai first):** `zai` = headless Claude Code via the `claude-glm`
-  lane (currently GLM-5.4 through the zai proxy) when `Tools/zai_quota.sh`
+  lane (model per the proxy MODEL_MAP; GLM-5.3-Flash since 2026-12-30) when `Tools/zai_quota.sh`
   verdict is GO with ≥300 credits of room before the window wrap-up mark,
   outside peak (Mon–Fri 01:00–05:00 EST) and not within 30 min of it.
   `ocgo` = headless Claude Code on the OpenCode Go lane
@@ -975,3 +975,52 @@ closed (M3.5 WP5 stays open).
 Next up: finish M3.5 WP5 (the `I` blocks, then the remaining `U` flags),
 then 72 h soak watch/gate, full-EE data refresh for V0, soak LAN co-op
 gate.
+
+## Handoff (2026-12-30, segment #32)
+
+Segment #32 adopted and committed #31's finished work (cut by its credit
+cap before the commit). Tree at 0.31.9; `nim c -r tests/all.nim` exit 0,
+311 tests (the #31 handoff said 316; the tree has 311). No work package
+closed (M3.5 WP5 stays open). No uncommitted work in the tree.
+
+- **Landed (0.31.9):** every remaining `I` block of
+  `WriteGameObjUpdate_PlayerUpdate` (0x5ab360), read from the
+  disassembly: 0x2 `DWORD`, 0x8 `DWORD`, 0x8000 three `INT`s, 0x80
+  memorized slots, 0x10 eight list pairs, 0x20 eight class spell lists,
+  0x40 spells per day, 0x400 effect icons, 0x4 feats, 0x200 automap
+  (three shapes), 0x100 action queue, 0x800 abilities, 0x4000
+  spell-like abilities. 0x1000 has no block: it is set only by the
+  first-update constant 0xD5FF. `cap_2`'s `I` 0xD5FF and `cap_3`'s
+  `I` 0x2A00 decode exact (cut-down frames in the tests). Whole `cap_2`
+  then stops at the `G` GUI panel command (0x47), whole `cap_3` at the
+  creature `U` 0x8 that follows.
+- **Flag 0x1's `BOOL` is "can level up".** When true the stock writer
+  adds a tail: `WORD`, one signed `CHAR` per skill (a count the wire
+  does not carry), `INT` + `CExoString` twice, `DWORD` for clients of
+  build 8193.36.4+ (else a `BYTE`), `BYTE`. Not decoded and not on live
+  bytes: the parser stops with "level-up tail not decoded".
+- **Read from the disassembly but not on live bytes** (built frames
+  only): automap shapes 1–2, action queue ops, spell-like records, the
+  lists with entries.
+- **Next:** creature `U` flags. 0x8 is the looping visual effect diff in
+  `WriteGameObjUpdate_UpdateObject` (0x5c7510; block 0x5c77f2–0x5c8340,
+  writes at 0x5c8088, 0x5c80e3, 0x5c80f8, 0x5c812c, 0x5c82b6,
+  0x5c832d). `cap_3` carries it after the player update: 141 body bytes
+  and one `BOOL`. Then 0x10, 0x200, 0x20000 and up, then the `G` panel
+  commands, then 72 h soak watch/gate, full-EE data refresh.
+- **Tools** (in `Saved/legacy-wp5/scratch/`): `dis.py <binary> <start>
+  <stop>` is an annotated disassembly with absolute jump targets (its
+  dumps: `wp5bin/iupd_clean.txt`, `wp5bin/uobj_abs.txt`);
+  `cutframe.py <capture> <bodyEnd offset> <dataBits>` cuts a frame after
+  a command and rebuilds the bit header. Never print a `sed` range with
+  an absent end address: it dumps to the end of the file.
+- **Method and its cost:** three fresh research agents transcribed the
+  disassembly in parallel and kept it out of the main context, but took
+  the segment from 218 to 1088 credits of its 733 allowance (the wrapper
+  ends at 1100). Run at most one such agent per segment. Check every
+  count against live bytes: one loop bound (flag 0x10 runs n + 1 = 8
+  times) and one bitmask reading (0x81015 → actions 0, 2, 8, 16, 19)
+  were wrong in their reports.
+- Stock server docker `legacy-wp5` is still up; keep it until WP5 is
+  verified. Soak attempt #4 (`newnw-soak72`, 0.31.1) is unchanged; do
+  not rebuild `bin/newnw` over it.

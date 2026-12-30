@@ -1,5 +1,19 @@
 # CHANGELOG — newnw
 
+## 0.31.9 — 2026-12-30
+- M3.5 WP5 (work package still open). Every remaining player-update `I`
+  block, read from `WriteGameObjUpdate_PlayerUpdate` (0x5ab360): 0x2
+  dword, 0x8 player state, 0x8000 three ints, 0x80 memorized slots, 0x10
+  eight list pairs, 0x20 eight class spell lists, 0x40 spells per day,
+  0x400 effect icons, 0x4 feats, 0x200 automap (three shapes), 0x100
+  action queue, 0x800 abilities, 0x4000 spell-like abilities. 0x1000 has
+  no block: it is set only by the first-update constant 0xD5FF. The
+  blocks emit in the writer's order, not by bit number. `cap_2`'s
+  `I` 0xD5FF and `cap_3`'s `I` 0x2A00 decode exact, so whole `cap_2`
+  stops at the `G` GUI panel command and whole `cap_3` at the creature
+  `U` 0x8 that follows. Flag 0x1's level-up tail is known from the
+  disassembly but not decoded (not on live bytes). +8 tests → 311/311.
+
 ## 0.31.8 — 2026-12-30
 - M3.5 WP5 (work package still open). The destroy command ends with a
   `BOOL` (the object is gone, or is in another area than the player's);

@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -706,6 +706,34 @@ Session log:
   0x200, 0x20000 and up); then 72 h soak watch/gate (attempt 4, 0.31.1,
   clean at 26.5 h / 153,161 cycles, due 2027-01-01 ~05:31 EST), full-EE
   data refresh.
+
+- 2026-12-30 S37 (zai, segment #31, committed by segment #32) — M3.5
+  WP5 every remaining player-update `I` flag; no WP closed. Segment #31
+  transcribed the whole `WriteGameObjUpdate_PlayerUpdate` (0x5ab360)
+  block set with three parallel research agents, decoded all of it in
+  Nim, then was cut by its credit cap (1,106.94 of 733; context hit 261k)
+  before the commit; #32 verified the tree green (exit 0) and adopted
+  it. Blocks: 0x2 dword, 0x8 player state, 0x8000 three ints, 0x80
+  memorized slots, 0x10 eight list pairs, 0x20 eight class spell lists,
+  0x40 spells per day, 0x400 effect icons, 0x4 feats, 0x200 automap
+  (three shapes), 0x100 action queue, 0x800 abilities, 0x4000
+  spell-like abilities. 0x1000 has no block (first-update constant
+  0xD5FF). Emission order is the writer's, not bit order (0x8000 before
+  0x80, 0x200 before 0x100, 0x400 before 0x4). Flag 0x1's level-up tail
+  (word, per-skill `CHAR`s, two int+string pairs, build-dependent end)
+  is known but not decoded. `cap_2`'s `I` 0xD5FF and `cap_3`'s `I`
+  0x2A00 decode exact: whole `cap_2` stops at the `G` GUI panel command,
+  whole `cap_3` at the creature `U` 0x8. Count corrections against live
+  bytes caught two agent-report errors (flag 0x10 runs n+1=8 times;
+  bitmask 0x81015 → actions 0, 2, 8, 16, 19). +8 tests → 311/311 (the
+  #31 handoff said 316; the tree has 311). Version 0.31.9. Progress
+  stays 33/39 WPs (~85%). Next: M3.5 WP5 — creature `U` flags, 0x8
+  first (looping visual effect diff, 0x5c7510 block 0x5c77f2–0x5c8340,
+  on live bytes in `cap_3`: 141 body bytes + one `BOOL`), then 0x10,
+  0x200, 0x20000 and up, then the `G` panel commands; then 72 h soak
+  watch/gate (attempt 4, 0.31.1, due 2027-01-01 ~05:31 EST), full-EE
+  data refresh. #31's method note: at most one disassembly-transcription
+  agent per segment — three took the segment 218 → 1088 credits.
 
 ## 2. Proposed source layout
 
