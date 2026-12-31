@@ -1237,3 +1237,43 @@ ceiling; no commit, no tests) and landed it as 0.32.6.
   `G` panels; then 72 h soak watch/gate (attempt 4, `newnw-soak72`
   0.31.1, due 2027-01-01 ~05:31 EST — do not rebuild `bin/newnw` over
   it), full-EE data refresh.
+
+## Handoff (2026-12-31, segment #53, landed same-day)
+
+Segment #53 (z.ai pool) rewrote the door-`U` handling and was killed at
+the 120k context ceiling 10 minutes in — no commit, no test update. The
+main session found the work uncommitted in the tree (parser ahead of
+tests: the embedded caplive_62 test still asserted the old
+"stops at 0xFFFFFFF4" state, so the suite ran 325 OK / 1 FAILED) and
+landed it as 0.32.7.
+
+- **What #53 did:** skipped the update-header check for doors (live
+  doors header updates 0xFFFFFFF7-style — every bit but 0x8 — while the
+  writer's door walk emits a subset of blocks; the per-block decodes
+  guard the body instead), extended the 0x2 orientation-lock bool +
+  target id to doors, gated the creature-only blocks (animation tail,
+  rates, target, 0x200, hit points, name, party, 0x8000, associate,
+  damage level) on creature, and gave doors a movement path (single
+  bool — unverified, unreachable until the body decodes).
+- **Landing state:** caplive_62's door update decodes nine fields
+  (position 15.32/60.0/~9.0, facing 89.9, orientationLocked 1,
+  lockTarget 0) then stops at the transform-count guard ("0 then
+  36569088") — the door's post-orientation body diverges from the
+  creature-shaped visual-transform block. Suite fresh, exit 0; sweep
+  still 116/118 whole (caplive_62's tail, caplive_99's path-sized
+  animation tail). Disassembly references: `cur.txt`
+  (ComputeUpdateRequired) and `uobj_full.txt`
+  (WriteGameObjUpdate_UpdateObject), both under
+  `Saved/legacy-wp5/scratch/` (unannotated objdump; `wp5bin/annot.py`
+  adds symbols).
+- **Tooling note:** `nimble test` errors on the .nimble's missing
+  license field yet exits 0 — a false-green trap in the same class as
+  0.32.5's stale-binary incident. Gate on `nim c --run tests/all.nim`
+  exit code and grep for `[FAILED]`; never on `nimble test`.
+- **Next:** the door's post-orientation block layout — read
+  `WriteGameObjUpdate_UpdateObject`'s flag switch for the door path
+  against caplive_62's remaining bytes; then wire-verify the cast
+  bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks (0x10, 0x200,
+  0x20000–0x1000000) live; then remaining `G` panels; then 72 h soak
+  watch (attempt 4, `newnw-soak72` 0.31.1, due 2027-01-01 ~05:31 EST —
+  do not rebuild `bin/newnw` over it).

@@ -1,5 +1,26 @@
 # CHANGELOG — newnw
 
+## 0.32.7 — 2026-12-31
+- M3.5 WP5 (work package still open). Landed session #53's unfinished work
+  (killed at the context ceiling, no commit): the door `U` header no longer
+  gaps on its complement-style flag word — the live server headers door
+  updates with 0xFFFFFFF7-style words whose bits exceed the blocks the
+  writer's door walk emits, so the header check is skipped for doors and
+  the per-block decodes guard the body instead. Doors now share the
+  creatures' orientation-lock bool (+ target id) in the 0x2 block, and the
+  creature-only blocks (animation tail, rates, target, 0x200 floats, hit
+  points, name, party status, 0x8000 flags, associate state, damage level)
+  are skipped unless the object is a creature; the creature `U` movement
+  block's path/reaction/id reads stay creature-shaped while doors write a
+  single bool (layout unverified — unreachable until the body decodes).
+- caplive_62's follow-up door update now decodes nine fields — quantized
+  position (15.32, 60.0, ~9.0), facing 89.9, orientation locked to target 0
+  — before stopping where the door's body diverges from the creature-shaped
+  visual-transform block ("transform count written twice differs: 0 then
+  36569088"). Still 116/118 live frames whole; the embedded caplive_62 test
+  pins the new stop point. Next: the door's post-orientation body (the
+  stock writer's update switch against the live bytes), then caplive_99.
+
 ## 0.32.6 — 2026-12-31
 - M3.5 WP5 (work package still open). Adopted session #47's unfinished work
   (killed at the context ceiling before it committed): the create-command

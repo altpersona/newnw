@@ -70,8 +70,10 @@ const
   ## A live frame (caplive_62, 2026-12-31): an area-transition door's
   ## create body — state, empty transform, localized name by strRef,
   ## faction mismatch, the +0xd8 word, three object bools, the
-  ## transition bool — followed by a door update with flags no frame
-  ## exercises yet.
+  ## transition bool — followed by a door update (flags 0xFFFFFFF7)
+  ## that decodes position, orientation and the door's orientation
+  ## lock, then stops where the door's body diverges from the
+  ## creature-shaped visual-transform block.
   capLiveDoor = "500501f80000005505ffffffff01000000480dc012d212410a18020080f30000000000000000000000e51400001600550a18020080f7fffffffc057017d51538000000000000000000002e02000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000000803f1600e514000044063402008044062a02008044062b02008044062902008044062c02008044062502008044063302008044062802008044062602008044063202008044062d02008044062702008044063102008044062e02008044062f02008044063002008044063502008044062402008044091b02008044091a0200804409190200807e8e3c78000000"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
@@ -495,10 +497,11 @@ suite "GameObjUpdate command stream":
     check d.fields[5].sval == "ld_door_01"
     check d.fields[6].uval == 1'u64
 
-  test "live frame: caplive_62 door create decodes, its update stops at 0xFFFFFFF4":
+  test "live frame: caplive_62 door create decodes; its follow-up door update reaches the transform guard":
     let u = parseGameObjUpdate(fromHex(capLiveDoor))
     check not u.complete
-    check u.stopReason == "update flags 0xFFFFFFF4 not decoded"
+    check u.stopReason ==
+      "visual transform count written twice differs: 0 then 36569088"
     check u.commands.len == 3
     check u.commands[0].kind == ockUpdate and u.commands[0].decoded
     let d = u.commands[1]
@@ -513,8 +516,20 @@ suite "GameObjUpdate command stream":
     check d.fields[4].uval == 5349'u64
     check d.fields[5].uval == 1'u64 and d.fields[6].uval == 22'u64
     check d.fields[10].uval == 1'u64
-    check u.commands[2].kind == ockUpdate and not u.commands[2].decoded
-    check u.commands[2].objType == GouTypeDoor and u.commands[2].id == 0x218'u32
+    let du = u.commands[2]
+    check du.kind == ockUpdate and not du.decoded
+    check du.objType == GouTypeDoor and du.id == 0x218'u32
+    check du.flags == 0xFFFFFFF7'u32
+    check names(du.fields) == ["pos.x", "pos.y", "pos.z", "orientationIsVector",
+                               "facing", "orientationLocked", "lockTarget",
+                               "xform.count", "xform.countAgain"]
+    check abs(du.fields[0].fval - 15.32'f32) < 0.01'f32
+    check abs(du.fields[1].fval - 60.0'f32) < 0.01'f32
+    check abs(du.fields[2].fval - 9.0'f32) < 0.01'f32
+    check du.fields[3].uval == 0'u64
+    check abs(du.fields[4].fval - 89.9'f32) < 0.05'f32
+    check du.fields[5].uval == 1'u64 and du.fields[6].uval == 0'u64
+    check du.fields[7].uval == 0'u64
 
   test "quickbar panel: two changed buttons decode per the writer":
     proc body(w: var CNWWriter) =

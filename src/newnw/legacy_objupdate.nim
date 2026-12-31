@@ -678,10 +678,17 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     c.objType = r.readByte()
     c.id = r.readDword() and not ObjectIdListTypeFlag
     c.flags = r.readDword()
-    let supported = if c.objType == GouTypeCreature: UpdCreatureKnown
-                    else: UpdPosition or UpdOrientation
-    if (c.flags and not supported) != 0:
-      gap("update flags 0x" & (c.flags and not supported).int64.toHex(8) & " not decoded")
+    let creature = c.objType == GouTypeCreature
+    # Doors header their update with a complement-style dword the live
+    # server fills wholesale (caplive_62: 0xFFFFFFF7 — every bit but 0x8
+    # set) while the writer's door walk emits only a subset of blocks, so
+    # the header carries bits with no body; the per-block decodes guard
+    # the door body instead of the header check.
+    if c.objType != GouTypeDoor:
+      let supported = if creature: UpdCreatureKnown
+                      else: UpdPosition or UpdOrientation
+      if (c.flags and not supported) != 0:
+        gap("update flags 0x" & (c.flags and not supported).int64.toHex(8) & " not decoded")
     # The stock writer emits blocks in its own test order: position,
     # orientation, portrait, the animation head, the animation tail (which
     # sits inside the flag 0x40 block), then the rest of 0x40 and the later
@@ -698,8 +705,8 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
           readRange(r, c, n, -2.0'f32, 2.0'f32, 16)
       else:
         c.put("facing", r.readFloat(10.0'f32, 12))
-      # Only creatures lock their orientation onto another object.
-      if c.objType == GouTypeCreature:
+      # Creatures and doors lock their orientation onto another object.
+      if c.objType in {GouTypeCreature, GouTypeDoor}:
         let lock = r.readBool()
         c.put("orientationLocked", lock)
         if lock:
@@ -765,7 +772,7 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
       # The looping talk, sit and conjure animations add their own data.
       if anim == 9 or anim == 0x3d or (anim >= 15 and anim <= 20):
         readAnimationBody(r, c, anim)
-    if (c.flags and UpdCreatureAnimation) != 0:
+    if creature and (c.flags and UpdCreatureAnimation) != 0:
       readAnimationTail(r, c)
     if (c.flags and UpdLoopingVfx) != 0:
       readLoopingVfx(r, c, beamVfx)
@@ -780,38 +787,43 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
       else:
         c.put("f80000.custom", r.readCExoString())
     if (c.flags and UpdMovement) != 0:
-      c.put("c.8cc", uint64(r.readWord()))
-      let state = r.readByte()
-      c.put("c.8ce", uint64(state))
-      c.put("c.8d8", uint64(r.readWord()))
-      c.put("reaction", uint64(r.readByte()))
-      c.put("c.6f8", r.readBool())
-      if state == MovementStateWithId:
-        c.put("c.8d0", uint64(r.readDword() and not ObjectIdListTypeFlag))
-    if (c.flags and UpdRates) != 0:
+      if c.objType == GouTypeDoor:
+        # The writer's door path sends only the +0x460-style BOOL here —
+        # no path state, reaction or movement id (single-bit run, type 10).
+        c.put("movement.bool460", r.readBool())
+      else:
+        c.put("c.8cc", uint64(r.readWord()))
+        let state = r.readByte()
+        c.put("c.8ce", uint64(state))
+        c.put("c.8d8", uint64(r.readWord()))
+        c.put("reaction", uint64(r.readByte()))
+        c.put("c.6f8", r.readBool())
+        if state == MovementStateWithId:
+          c.put("c.8d0", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    if creature and (c.flags and UpdRates) != 0:
       c.put("walkRate", r.readFloat())
       c.put("runRate", r.readFloat())
-    if (c.flags and UpdTargetObject) != 0:
+    if creature and (c.flags and UpdTargetObject) != 0:
       # An object id from +0xa0.
       c.put("target.id", uint64(r.readDword() and not ObjectIdListTypeFlag))
-    if (c.flags and UpdFlag200) != 0:
+    if creature and (c.flags and UpdFlag200) != 0:
       # Two floats from +0xa4/+0xa8 truncated to 10-bit ints (one whole
       # byte each plus two bits in the trailing bit buffer).
       c.put("f200.a", uint64(r.readUnsigned(10)))
       c.put("f200.b", uint64(r.readUnsigned(10)))
-    if (c.flags and UpdHitPoints) != 0:
+    if creature and (c.flags and UpdHitPoints) != 0:
       c.put("hp.current", int64(r.readShort()))
       c.put("c.e4", int64(r.readShort()))
       c.put("c.e8", int64(r.readShort()))
       c.put("hp.max", int64(r.readShort()))
-    if (c.flags and UpdName) != 0:
+    if creature and (c.flags and UpdName) != 0:
       # A custom name string, else the creature's two localized name parts.
       if r.readBool():
         readLocString(r, c, "name.first")
         readLocString(r, c, "name.last")
       else:
         c.put("customName", r.readCExoString())
-    if (c.flags and UpdPartyStatus) != 0:
+    if creature and (c.flags and UpdPartyStatus) != 0:
       c.put("party.familiar", r.readBool())
       c.put("party.bit6Of8cc", r.readBool())
       c.put("party.singleton", r.readBool())
@@ -825,18 +837,18 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
         readLocString(r, c, "c.7d0.last")
       c.put("c.8ac", r.readBool())
       c.put("c.8a8", r.readBool())
-    if (c.flags and UpdCreatureFlag8000) != 0:
+    if creature and (c.flags and UpdCreatureFlag8000) != 0:
       # Two literal true flags, then a module list membership test.
       for n in ["flag8000.a", "flag8000.b", "flag8000.c"]:
         c.put(n, r.readBool())
-    if (c.flags and UpdAssociateState) != 0:
+    if creature and (c.flags and UpdAssociateState) != 0:
       # `ComputeLastUpdate_AssociateState` as a WORD.
       c.put("assoc.state", uint64(r.readWord()))
-    if (c.flags and UpdDamageLevel) != 0:
+    if creature and (c.flags and UpdDamageLevel) != 0:
       c.put("damageLevel", uint64(r.readByte()))
-    if (c.flags and UpdSheet) != 0:
+    if creature and (c.flags and UpdSheet) != 0:
       readSheet(r, c, classes)
-    if (c.flags and UpdAssociate) != 0:
+    if creature and (c.flags and UpdAssociate) != 0:
       c.put("c.8f4", uint64(r.readDword() and not ObjectIdListTypeFlag))
       c.put("c.900", uint64(r.readWord()))
       c.put("c.908", r.readBool())

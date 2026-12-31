@@ -752,9 +752,18 @@ reads `A P U`.
   +0xfc), and `BOOL` has-transition (+0x3c8 set, or its
   `LookupTarget` resolves) — which ends the body (5cc20e writes it
   and jumps to the join). Live: state 243, empty transform,
-  strRef 5349, mismatch 1, word 22, bools 0/0/0, transition 1. The
-  follow-up door `U` in the same frame stops at flags 0xFFFFFFF4
-  (undecoded).
+  strRef 5349, mismatch 1, word 22, bools 0/0/0, transition 1.
+- `U` door header (0.32.7, live-verified on caplive_62): doors header
+  their update with a complement-style word the server fills wholesale —
+  live 0xFFFFFFF7 (every bit but 0x8) while the door walk emits only a
+  subset of blocks, so the header check is skipped for doors and the
+  per-block decodes guard the body. The 0x2 orientation block for doors
+  carries the creatures' orientation-lock `BOOL` + target id like for
+  creatures (live: locked 1, target 0). Decoded so far: position, facing,
+  lock (live: 15.32, 60.0, ~9.0, 89.9); the body then diverges from the
+  creature-shaped visual-transform block — the reader's count guard trips
+  (0 then 36569088). The door's post-orientation block layout is the open
+  gap (caplive_62's remaining bytes are the wire evidence).
 - `U` creature flags (0.31.6, live-verified: `cap_0`'s own-PC `U`
   0x3967 parses byte- and bit-exact; read from
   `WriteGameObjUpdate_UpdateObject` 0x5c7510), in emission order after

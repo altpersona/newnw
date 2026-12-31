@@ -320,16 +320,24 @@ open decisions). Execution plan: ACTION_PLAN.md.
   through the new bodies to the exact next-command boundary — 116/118
   frames whole, up from 111/118. Also fixed two index typos in 0.32.5's
   tests (that suite never ran green: stale-binary verification).
-  **Next:** the door update in caplive_62's tail stops at flags
-  0xFFFFFFF4 — decode that flag word (stock writer's update switch is
-  the source); then wire-verify the cast bodies (anims 15–20/0x3d) and
+  **Done (0.32.7):** landed #53's uncommitted door-`U` work (killed at
+  the context ceiling): the door header check is skipped (live doors
+  header updates 0xFFFFFFF7-style, bits exceeding the emitted blocks),
+  doors share the orientation-lock bool + target with creatures, and
+  the creature-only blocks are gated on creature. caplive_62's door
+  update decodes nine fields (position 15.32/60.0/~9.0, facing 89.9,
+  lock 1 → target 0) then stops where the body diverges from the
+  creature-shaped transform block; still 116/118 whole.
+  **Next:** the door's post-orientation block layout — read the stock
+  writer's update switch for the door path against caplive_62's
+  remaining bytes; then wire-verify the cast bodies (anims 15–20/0x3d) and
   the 0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
   them live (combat/spell near hostiles; the sweep harness is
   `Saved/legacy-wp5/cap_live.nim`); then the remaining `G`
   panels. Check layouts with the Nim parser against live bytes
   (`Saved/legacy-wp5/scratch/dump_cap.nim`; `capdec.py` "NEAR" parses
   are permissive). Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48.
+  `DEV_NOTES.md` handoff #46/#48/#53.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
