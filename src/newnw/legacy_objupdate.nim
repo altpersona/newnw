@@ -373,7 +373,14 @@ proc readAnimationTail(r: var CNWReader; c: var ObjCommand) =
   if count == 0:
     return
   if count > MaxAnimationPaths:
-    gap("animation path count " & $count & " out of range")
+    # The writer (0x5c8347) sends its sent-index's worth of points, a
+    # number only the owning client can reproduce; live frames carry
+    # e.g. count 16640 with no points behind the flag and float.
+    c.put("anim.flag8ec", r.readBool())
+    if c.fields[^1].uval != 0:
+      c.put("anim.float8e4", r.readFloat())
+    gap("animation path count " & $count & " exceeds " & $MaxAnimationPaths &
+        "; the point payload is sized by server path state")
   c.put("anim.flag8ec", r.readBool())
   if c.fields[^1].uval != 0:
     c.put("anim.float8e4", r.readFloat())
@@ -506,19 +513,22 @@ proc readAnimationBody(r: var CNWReader; c: var ObjCommand; anim: uint16) =
       gap("animation attack count " & $count & " out of range")
     for i in 0 ..< count:
       # Per CNWSCombatAttackData entry (0x5c9fd0): target, three raw
-      # WORDs (+0xa, +0xc, +0x2), one bit (+0x78), a raw WORD (+0x7a),
-      # GetTotalDamage as 9 bits, two BOOLs (+0x5c, +0x68), one bit
-      # (+0x56).
+      # WORDs (+0xa, +0xc, +0x2), the +0x78 byte's low nibble as 4 bits,
+      # a raw WORD (+0x7a), GetTotalDamage as 9 bits, two BOOLs
+      # (+0x5c, +0x68), the +0x56 byte's low nibble as 4 bits. Wire-
+      # verified 2026-12-31 (caplive_79/81): the nibbles are 4-bit
+      # WriteBYTE(v, 4) sites, not BOOLs — 1-bit reads left the frame's
+      # 6 trailing bits unconsumed and shifted every later command.
       c.put("atk.target", uint64(r.readDword() and not ObjectIdListTypeFlag))
       c.put("atk.wordA", uint64(r.readWord()))
       c.put("atk.wordC", uint64(r.readWord()))
       c.put("atk.word2", uint64(r.readWord()))
-      c.put("atk.bit78", uint64(r.readUnsigned(1)))
+      c.put("atk.nibble78", uint64(r.readUnsigned(4)))
       c.put("atk.word7a", uint64(r.readWord()))
       c.put("atk.damage", uint64(r.readUnsigned(9)))
       c.put("atk.bool5c", r.readBool())
       c.put("atk.bool68", r.readBool())
-      c.put("atk.bit56", uint64(r.readUnsigned(1)))
+      c.put("atk.nibble56", uint64(r.readUnsigned(4)))
   else:
     # 0x5c952e: DWORD +0x210 (spell id), OBJECTIDServer +0x810, then a
     # BOOL from +0x225 bit 4 forced by the caster's spell-level feats.

@@ -637,16 +637,20 @@ suite "GameObjUpdate creature update flags":
                        "path.x", "path.y"]
     check f[4].uval == 0'u64
 
-  test "a path count past the bound stops instead of reading on":
+  test "a path count past the bound reads its flag and float, then stops":
     proc body(w: var CNWWriter) =
       w.writeFloat(1.0'f32)
       w.writeWord(0'u16)
       w.writeByte(0'u8)
       w.writeWord(4097'u16)
+      w.writeBool(false)                # anim.flag8ec
+      # flag false: no speed float follows; the point payload itself is
+      # sized by server path state, which a passive observer cannot know.
     let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
     check not u.complete
-    check u.stopReason == "animation path count 4097 out of range"
-    check u.commands[0].fields.len == 4
+    check u.stopReason ==
+        "animation path count 4097 exceeds 4096; the point payload is sized by server path state"
+    check u.commands[0].fields.len == 6
 
   test "talk, sit and conjure animations read their own bodies; a bare head truncates":
     for anim in [15'u16, 17'u16, 20'u16, 0x3d'u16]:
@@ -960,9 +964,10 @@ suite "GameObjUpdate creature update flags":
   test "animation 9 body: the combat round's trailing same-type attacks":
     ## `WriteGameObjUpdate_UpdateObject` 0x5c9f11: a 2-bit count (the
     ## writer scans only the round's last three attacks), then per attack
-    ## the target, three raw WORDs, a bit, a WORD, 9-bit total damage,
-    ## two BOOLs and a bit. No capture carries animation 9; the shape is
-    ## pinned by disassembly and an emulation of the writer's count byte.
+    ## the target, three raw WORDs, the +0x78 nibble (4-bit WriteBYTE),
+    ## a WORD, 9-bit total damage, two BOOLs and the +0x56 nibble.
+    ## Wire-verified 2026-12-31 (caplive_79/81): the nibble sites are
+    ## 4-bit, not BOOLs — 1-bit reads left 6 trailing bits per frame.
     proc body(w: var CNWWriter) =
       w.writeFloat(2.5'f32)
       w.writeWord(9'u16)
@@ -972,12 +977,12 @@ suite "GameObjUpdate creature update flags":
         w.writeWord(1'u16)              # atk.wordA (+0xa)
         w.writeWord(2'u16)              # atk.wordC (+0xc)
         w.writeWord(3'u16)              # atk.word2 (+0x2)
-        w.writeUnsigned(1'u64, 1)       # atk.bit78
+        w.writeUnsigned(0xa'u64, 4)     # atk.nibble78 (+0x78)
         w.writeWord(4'u16)              # atk.word7a
         w.writeUnsigned(21'u64, 9)      # atk.damage
         w.writeBool(true)               # atk.bool5c
         w.writeBool(false)              # atk.bool68
-        w.writeUnsigned(1'u64, 1)       # atk.bit56
+        w.writeUnsigned(0x5'u64, 4)     # atk.nibble56 (+0x56)
       w.writeByte(0'u8)                 # tail
       w.writeWord(0'u16)
     let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
@@ -987,16 +992,17 @@ suite "GameObjUpdate creature update flags":
     let f = u.commands[0].fields
     check names(f) == ["anim.float", "anim.wordA", "anim.attackCount",
                        "atk.target", "atk.wordA", "atk.wordC", "atk.word2",
-                       "atk.bit78", "atk.word7a", "atk.damage", "atk.bool5c",
-                       "atk.bool68", "atk.bit56",
+                       "atk.nibble78", "atk.word7a", "atk.damage",
+                       "atk.bool5c", "atk.bool68", "atk.nibble56",
                        "atk.target", "atk.wordA", "atk.wordC", "atk.word2",
-                       "atk.bit78", "atk.word7a", "atk.damage", "atk.bool5c",
-                       "atk.bool68", "atk.bit56",
+                       "atk.nibble78", "atk.word7a", "atk.damage",
+                       "atk.bool5c", "atk.bool68", "atk.nibble56",
                        "anim.byte", "anim.wordB"]
     check f[3].uval == 0xab0'u64 and f[13].uval == 0xab1'u64
     check f[9].uval == 21'u64 and f[19].uval == 21'u64
+    check f[8].uval == 0xa'u64 and f[18].uval == 0xa'u64
     check f[10].uval == 1'u64 and f[11].uval == 0'u64
-    check f[12].uval == 1'u64
+    check f[12].uval == 0x5'u64
 
   test "animation 15 body: spell head without a cast target":
     proc body(w: var CNWWriter) =

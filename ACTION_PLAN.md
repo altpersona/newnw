@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned, wire-verification pending) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5 — cast bodies + new flag blocks still wire-pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -808,6 +808,33 @@ Session log:
   animation bodies, wire-verify; then the remaining `G` panels; then
   72 h soak watch/gate (attempt 4, due 2027-01-01 ~05:31 EST),
   full-EE data refresh.
+- 2026-12-31 S46 (zai, segment #46) — M3.5 WP5 adopted #45's untested
+  tree (killed at the 120k context ceiling before it could commit; #45
+  wrote no log entry). #45 had run the wire-verification round S44
+  called for: a live capture sweep (`Saved/legacy-wp5/cap_live.nim` —
+  login, enter, walk the PC ~3 min against the stock server) that
+  dumped 118 GameObjUpdate frames, then two decode fixes from them:
+  animation 9's per-attack nibbles +0x78/+0x56 are 4-bit
+  WriteBYTE(v, 4) sites, not BOOLs (1-bit reads left 6 trailing bits
+  unconsumed, shifting every later command), and the animation tail's
+  count-overrun branch now reads the movement flag + speed float
+  before stopping (live frames carry counts like 16640 whose point
+  payload is sized by server path state). #46 verified both fixes
+  against the frames before committing: rebuilt the HEAD decoder
+  side-by-side — on caplive_79 it stops "bit buffer not consumed
+  exactly: 6 bits left" and on caplive_81 "truncated: CNW message
+  body overflow" with wrong damage/bool values after the nibble site,
+  while the new decode completes both frames; 111/118 frames parse
+  whole (gaps: 5× item base 47 model type unknown, 1× create body
+  object type 10, 1× the tail-overrun stop). Diagnostic frames copied
+  from the ephemeral /tmp into `Saved/legacy-wp5/caplive_*.bin`
+  (79/81 anim 9; 99 tail overrun; 14 item-47; 62 create-10). Version
+  0.32.5, 322/322. Progress stays 33/39 WPs (~85%). Next: wire-verify
+  the cast bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks
+  (0x10, 0x200, 0x20000–0x1000000) by triggering them live; item
+  ModelType 47 and create object type 10 are new gaps on live bytes;
+  then the remaining `G` panels; then 72 h soak watch/gate (attempt
+  4, due 2027-01-01 ~05:31 EST), full-EE data refresh.
 
 ## 2. Proposed source layout
 

@@ -1,6 +1,6 @@
 # DEV_NOTES — newnw
 
-_Last updated: 2026-12-29_
+_Last updated: 2026-12-31_
 
 ## What this is
 A ground-up replacement runtime for Neverwinter Nights (2002 / Aurora Engine):
@@ -1147,3 +1147,47 @@ tests. No work package closed (M3.5 WP5 stays open).
   it), full-EE data refresh. Disassembly tools unchanged:
   `Saved/legacy-wp5/scratch/dis.py`, `cutframe.py`; stock docker
   `legacy-wp5` still up.
+
+## Handoff (2026-12-31, segment #46)
+
+Segment #46 adopted #45's unfinished work (killed at the 120k context
+ceiling before it could commit; #45 wrote no log entry) and landed it
+as 0.32.5. `nim c -r tests/all.nim` exit 0, 322 tests. No work package
+closed (M3.5 WP5 stays open).
+
+- **What #45 did:** ran the wire-verification round S44's handoff
+  called for — `Saved/legacy-wp5/cap_live.nim` logs into the stock
+  server (127.0.0.1:5122, user p06player), enters, and walks the PC
+  on an expanding grid for ~3 min, dumping every GameObjUpdate frame
+  to /tmp/caplive_N.bin. 118 frames captured 05:51–05:54 EST. Then it
+  fixed two decode defects the frames exposed and rewrote two tests;
+  the kill hit before commit.
+- **Landed (0.32.5):** (1) animation 9's per-attack nibbles +0x78 and
+  +0x56 are 4-bit WriteBYTE(v, 4) sites (`atk.nibble78`/`atk.nibble56`),
+  not BOOLs — 1-bit reads left 6 trailing bits unconsumed and shifted
+  every later command. (2) The animation tail's count-overrun branch
+  (count > `MaxAnimationPaths`) now reads the movement flag + speed
+  float before stopping: the writer sizes the point payload by server
+  path state, which a passive observer cannot reproduce (live frames
+  carry e.g. count 16640, caplive_99).
+- **#46 verification (before committing):** rebuilt the HEAD decoder
+  side-by-side from `git archive` and diffed field dumps. Old decode:
+  caplive_79 stops "bit buffer not consumed exactly: 6 bits left",
+  caplive_81 "truncated: CNW message body overflow", with wrong
+  damage/bool values after the nibble site. New decode: both frames
+  `complete: true`; 111/118 frames parse whole (5× "item base 47
+  model type unknown", 1× "create body for object type 10 not
+  decoded", 1× the new tail-overrun stop). The 16640-tail change is
+  the one branch the sweep exercises.
+- **Frames preserved:** /tmp dies on reboot, so the diagnostic frames
+  were copied to `Saved/legacy-wp5/caplive_{79,81,99,14,62}.bin`
+  (anim 9 ×2, tail overrun, item ModelType 47 gap, create type 10
+  gap). The full set lives in /tmp only.
+- **Next:** wire-verify the cast bodies (anims 15–20/0x3d) and the
+  0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
+  them live — cap_live's sweep near hostiles triggered only anim 9;
+  spell casts need a cast key or a scripted caster. Item ModelType 47
+  and create object type 10 are new gaps on live bytes worth
+  decoding. Then the remaining `G` panels; then 72 h soak watch/gate
+  (attempt 4, `newnw-soak72` 0.31.1, due 2027-01-01 ~05:31 EST — do
+  not rebuild `bin/newnw` over it), full-EE data refresh.

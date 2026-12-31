@@ -297,15 +297,28 @@ open decisions). Execution plan: ACTION_PLAN.md.
   synthetic round-trip tests (a bare head leaves the 1-byte bit
   buffer, so animation 9's count lands a field before the attack
   entries truncate, the cast bodies truncate at the first DWORD).
-  **Next:** capture live frames exercising the new flags (0x10, 0x200,
-  0x20000–0x1000000) and the animation bodies (9, 15–20, 0x3d) from
-  the stock server and wire-verify the transcription; then the
-  remaining `G` panels. Read
-  the stock writer's disassembly first (`Saved/legacy-wp5/scratch/
-  dis.py` gives annotated dumps; `cutframe.py` cuts frames after a
-  command); `capdec.py` "NEAR" parses are permissive, so check layouts
-  with the Nim parser against live bytes. Details:
-  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #42/#44.
+  **Done (0.32.5):** wire verification from 118 live frames (session
+  #45's `cap_live.nim` login-and-sweep against the stock server,
+  adopted): animation 9's per-attack nibbles +0x78/+0x56 are 4-bit
+  WriteBYTE(v, 4) sites, not BOOLs — the 1-bit reads left 6 trailing
+  bits unconsumed (old decode on caplive_79: "bit buffer not consumed
+  exactly: 6 bits left"; caplive_81: body overflow, wrong damage/bool
+  values after the site); with 4-bit reads both frames decode whole
+  and 111/118 frames parse complete. The animation tail's count
+  overrun (caplive_99 carries count 16640) now reads the movement
+  flag + speed float before stopping — the point payload is sized by
+  server path state, unknowable to a passive observer. Frames kept:
+  `Saved/legacy-wp5/caplive_*.bin` (79/81 anim 9; 99 tail overrun;
+  14 item ModelType 47 gap; 62 create object type 10 gap).
+  **Next:** wire-verify the cast bodies (anims 15–20/0x3d) and the
+  0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
+  them live (combat/spell near hostiles; the sweep harness is
+  `Saved/legacy-wp5/cap_live.nim`); item ModelType 47 and create
+  object type 10 are new live-byte gaps; then the remaining `G`
+  panels. Check layouts with the Nim parser against live bytes
+  (`Saved/legacy-wp5/scratch/dump_cap.nim`; `capdec.py` "NEAR" parses
+  are permissive). Details: `formats/legacy-protocol.md` WP5,
+  `DEV_NOTES.md` handoff #44/#46.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

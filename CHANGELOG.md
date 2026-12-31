@@ -1,5 +1,23 @@
 # CHANGELOG — newnw
 
+## 0.32.5 — 2026-12-31
+- M3.5 WP5 (work package still open). Adopted session #45's wire-verification
+  round (killed at the context ceiling before it could commit): a live
+  capture sweep (`Saved/legacy-wp5/cap_live.nim` — login, enter, walk the
+  PC ~3 min against the stock server) produced 118 GameObjUpdate frames;
+  two decode defects fell out and were fixed. Animation 9's per-attack
+  nibbles +0x78/+0x56 are 4-bit `WriteBYTE(v, 4)` sites, not BOOLs — the
+  1-bit reads left 6 trailing bits unconsumed and shifted every later
+  command (old decode: caplive_79 stops "bit buffer not consumed exactly:
+  6 bits left", caplive_81 overruns the message body; new decode: both
+  frames complete, 111/118 parse whole). The animation tail's
+  count-overrun branch now reads the movement flag + speed float before
+  stopping — live frames carry counts like 16640 whose point payload is
+  sized by server path state, unknowable to a passive observer.
+  Diagnostic frames kept at `Saved/legacy-wp5/caplive_*.bin` (79/81 anim
+  9; 99 tail overrun; 14 item ModelType 47 gap; 62 create type 10 gap).
+  322/322.
+
 ## 0.32.4 — 2026-12-31
 - M3.5 WP5 (work package still open). Adopted session #43's work (killed
   at the context ceiling before its tests ran): the animation bodies
