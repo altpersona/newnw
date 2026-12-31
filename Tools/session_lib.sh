@@ -24,7 +24,7 @@ SESSION_MIN_ROOM="${SESSION_MIN_ROOM:-300}"      # credits needed before the win
 SESSION_MAX_S="${SESSION_MAX_S:-10800}"          # the wrapper ends a session at +3 h
 SESSION_KILL_PCT="${SESSION_KILL_PCT:-150}"      # ... or at this % of its allowance
 SESSION_GAP_S="${SESSION_GAP_S:-300}"            # next check this long after a session ends
-SESSION_CONTEXT_MAX="${SESSION_CONTEXT_MAX:-120000}"  # kill a session past this context (tokens)
+SESSION_CONTEXT_MAX="${SESSION_CONTEXT_MAX:-200000}"  # kill a session past this context (tokens). 200k since 2026-12-31: the zai lane is glm-5.3-flash (verified 1M window, z.ai docs) and auto-compact never fires under the 1M-shaped lane, so the old 120k ceiling killed every session ~10 min in, before its first commit (sessions #53-#56, 0 commits, ~245 credits)
 SESSION_POLL_S="${SESSION_POLL_S:-60}"           # how often the wrapper looks at a running session
 OCGO_POLL_S="${OCGO_POLL_S:-20}"             # OpenCode Go sessions are polled this often instead: with "Use balance" on, a request past a usage limit is pay-as-you-go
 SESSION_STALL_RUNS="${SESSION_STALL_RUNS:-3}"    # this many failed sessions in a row stop the chain
@@ -40,6 +40,7 @@ CG_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CG_STATE="${CG_STATE_FILE:-$CG_ROOT/Saved/segment.state}"
 CG_LOCK="${CG_LOCK_DIR:-$CG_ROOT/Saved/segment.lock}"
 CG_LOG="${CG_LOG_FILE:-$CG_ROOT/Saved/segment_runs.log}"
+CG_OCGO_OFF="$CG_ROOT/Tools/ocgo_off"            # exists = hold the Go pool closed (rm to re-enable; user, 2026-12-31: service dead for now)
 CG_LEASE_S="${SEGMENT_LEASE_S:-12600}"           # 3.5 h, as Tools/segment_gate.sh
 CHAIN_PREFIX=newnw-next                      # transient chain timers: newnw-next-<epoch>.timer
 BACKSTOP=newnw-sessions                      # Tools/newnw-sessions.{timer,service}
@@ -195,6 +196,10 @@ go_summary() {
 go_status() {
   local m; m="${CG_GO_METERS-$(go_meters)}"
   GO_OPEN=0; GO_NEXT=0; GO_WHY=""; GO_SUMMARY=""
+  if [ -f "$CG_OCGO_OFF" ]; then
+    GO_WHY="pool held closed: Tools/ocgo_off ($(head -1 "$CG_OCGO_OFF" 2>/dev/null || echo 'user order'))"
+    GO_NEXT=$(( $(now) + 3600 )); return 0
+  fi
   if [ -z "$m" ]; then
     GO_WHY="meters unreadable"; GO_NEXT=$(( $(now) + OCGO_UNKNOWN_WAIT_S )); return 0
   fi
@@ -219,6 +224,7 @@ go_status() {
 # cannot be read; the caller tolerates one such poll, not two), nothing when it may go on.
 go_bad() {
   local m st pct rst; m="${CG_GO_METERS-$(go_meters)}"
+  [ -f "$CG_OCGO_OFF" ] && { echo "pool held closed: Tools/ocgo_off"; return 0; }
   if [ -z "$m" ]; then echo unreadable; return 0; fi
   while IFS=$'\t' read -r st pct rst; do
     case "$pct" in ''|*[!0-9]*) echo "usage meter unreadable ($st $pct)"; return 0 ;; esac

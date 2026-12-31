@@ -1270,10 +1270,21 @@ landed it as 0.32.7.
   license field yet exits 0 — a false-green trap in the same class as
   0.32.5's stale-binary incident. Gate on `nim c --run tests/all.nim`
   exit code and grep for `[FAILED]`; never on `nimble test`.
-- **Next:** the door's post-orientation block layout — read
-  `WriteGameObjUpdate_UpdateObject`'s flag switch for the door path
-  against caplive_62's remaining bytes; then wire-verify the cast
+- **Next:** the door's post-orientation block layout. Budget note
+  (2026-12-31, after #53–#56 all died at the old 120k ceiling with 0
+  commits): the ceiling is now 200k (glm-5.3-flash lane, verified 1M
+  window), but the disassembly dumps are the context eaters — do NOT
+  read `scratch/uobj_full.txt` (2621 lines) or `cur.txt`/`cnl.txt`
+  whole. First action: grep the dump for the flag-switch region that
+  guards the door path, extract just that region (a few hundred lines)
+  into `scratch/door_u.txt` with `sed -n`, and work from the slice.
+  `objdump -d --start-address/--stop-address` on
+  `wp5bin/nwserver` around `WriteGameObjUpdate_UpdateObject` (5c7510)
+  beats paging the pre-dumped file. Then wire-verify the cast
   bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks (0x10, 0x200,
   0x20000–0x1000000) live; then remaining `G` panels; then 72 h soak
   watch (attempt 4, `newnw-soak72` 0.31.1, due 2027-01-01 ~05:31 EST —
   do not rebuild `bin/newnw` over it).
+- **OCGO pool held closed (2026-12-31, user):** OpenCode Go is dead
+  for now; `Tools/ocgo_off` makes `go_status` keep the pool shut even
+  when meters recover. Delete that file when the service is back.
