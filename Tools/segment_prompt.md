@@ -46,11 +46,12 @@ when needed). Global rules and the machine rules apply in full.
   current step and stop).
 - Budgets are enforced by `Tools/session_run.sh`; when it ends the session,
   wrap up cleanly.
-- Keep context lean: use `grep`, `head`, `tail`, `--hints:off`; don't paste
-  whole logs. Cost per request climbs steeply with context (a 260k-context
-  segment billed ~1,100 credits in 29 minutes); wrap up well before the
-  wrapper's 800k hard kill. The wrapper also ends the session when the repo's
-  window room drops under reserve or the quota verdict leaves GO — when it
+- Context is not a budget axis: the lane window is ~1M tokens — use as much
+  as the work enables (cheap habits still apply: `grep`, `head`, `tail`,
+  `--hints:off`, don't paste whole logs). The wrapper's 800k ceiling is only
+  a failsafe near the hard-fail zone. The budgets that matter are the
+  session allowance and the repo window room: the wrapper ends the session
+  when room drops under reserve or the quota verdict leaves GO — when it
   does, wrap up cleanly.
 - Same error three times: stop, document the blocker in the handoff.
 - Never ask the user to decide routine technical choices; make the call,

@@ -156,7 +156,10 @@ separates one segment's end from the next check/start.
   (<99%, session allowance 0.6% of monthly, killed at 99%).
 - **Budgets:** same knobs as cyber_game: repo pacing 1,700 credits per 5-hour
   window (wrap-up verdict at 75%), Z.ai session budget 800 credits capped at
-  the window room, context kill 800k. Mid-session pacing (added 2026-12-31):
+  the window room. Context is deliberately NOT one of the budgets (user,
+  2026-12-31): the lane window is ~1M tokens, use it as the work enables;
+  `SESSION_CONTEXT_MAX` (800k) is only a failsafe near the hard-fail zone.
+  Mid-session pacing (added 2026-12-31):
   the wrapper re-reads `zai_quota.sh --machine` every poll and ends the
   session when the verdict leaves GO (weekly mark, window spent, peak start)
   or ROOM drops under `SESSION_MIN_ROOM` (300) — the shared window is
