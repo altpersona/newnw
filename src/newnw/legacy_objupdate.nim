@@ -83,6 +83,9 @@ const
   ## resref-pair counts); sanity bounds.
   MaxUpdateEntries* = 256
   MaxUpdateResRefs* = 256
+  ## Animation 9's attack entries: the stock writer scans only the combat
+  ## round's last three attacks; a sanity bound.
+  MaxAnimAttacks* = 3
   AppNames* = 0x0400'u32
   AppEquipList* = 0x0100'u32
   AppInventory* = 0x0200'u32
@@ -488,6 +491,56 @@ proc readQuickbarPanel(r: var CNWReader; c: var ObjCommand) =
     c.put("qb.itemdata", uint64(r.readByte()))
     c.put("qb.uses", uint64(r.readWord()))
 
+proc readAnimationBody(r: var CNWReader; c: var ObjCommand; anim: uint16) =
+  ## The animation bodies `WriteGameObjUpdate_UpdateObject` (0x5c7510)
+  ## adds after the animation word (0x5c87f0): animation 9 sends the
+  ## combat round's trailing same-type attacks' landing data; animations
+  ## 15-20 and 0x3d send the spell being cast, and 17-20/0x3d add the
+  ## cast target — an object id, or a point when there is none.
+  if anim == 9:
+    # 0x5c9f11: the writer scans the round's last three attacks for ones
+    # whose type byte matches the final attack's and sends each match.
+    let count = int(r.readUnsigned(2))
+    c.put("anim.attackCount", uint64(count))
+    if count > MaxAnimAttacks:
+      gap("animation attack count " & $count & " out of range")
+    for i in 0 ..< count:
+      # Per CNWSCombatAttackData entry (0x5c9fd0): target, three raw
+      # WORDs (+0xa, +0xc, +0x2), one bit (+0x78), a raw WORD (+0x7a),
+      # GetTotalDamage as 9 bits, two BOOLs (+0x5c, +0x68), one bit
+      # (+0x56).
+      c.put("atk.target", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      c.put("atk.wordA", uint64(r.readWord()))
+      c.put("atk.wordC", uint64(r.readWord()))
+      c.put("atk.word2", uint64(r.readWord()))
+      c.put("atk.bit78", uint64(r.readUnsigned(1)))
+      c.put("atk.word7a", uint64(r.readWord()))
+      c.put("atk.damage", uint64(r.readUnsigned(9)))
+      c.put("atk.bool5c", r.readBool())
+      c.put("atk.bool68", r.readBool())
+      c.put("atk.bit56", uint64(r.readUnsigned(1)))
+  else:
+    # 0x5c952e: DWORD +0x210 (spell id), OBJECTIDServer +0x810, then a
+    # BOOL from +0x225 bit 4 forced by the caster's spell-level feats.
+    c.put("cast.spell210", uint64(r.readDword()))
+    c.put("cast.oid810", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    c.put("cast.225bit4", r.readBool())
+    # 0x5c881b: animations 17-20 and 0x3d add the cast target (0x5c882e):
+    # byte 1 with an OBJECTIDServer +0x20c, byte 2 with three raw FLOATs
+    # (+0x200/+0x204/+0x208) when the target is gone; then DWORD +0x218.
+    if anim >= 17 or anim == 0x3d:
+      let kind = r.readByte()
+      c.put("cast.targetKind", uint64(kind))
+      if kind == 1:
+        c.put("cast.target20c",
+            uint64(r.readDword() and not ObjectIdListTypeFlag))
+      elif kind == 2:
+        for n in ["cast.x200", "cast.y204", "cast.z208"]:
+          c.put(n, r.readFloat())
+      else:
+        gap("cast target kind " & $kind & " not decoded")
+      c.put("cast.dword218", uint64(r.readDword()))
+
 proc parseCommand(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
                   classes: openArray[ClassLayout];
@@ -671,7 +724,7 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
       c.put("anim.wordA", uint64(anim))
       # The looping talk, sit and conjure animations add their own data.
       if anim == 9 or anim == 0x3d or (anim >= 15 and anim <= 20):
-        gap("animation " & $anim & " body not decoded")
+        readAnimationBody(r, c, anim)
     if (c.flags and UpdCreatureAnimation) != 0:
       readAnimationTail(r, c)
     if (c.flags and UpdLoopingVfx) != 0:

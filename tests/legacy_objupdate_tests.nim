@@ -648,15 +648,24 @@ suite "GameObjUpdate creature update flags":
     check u.stopReason == "animation path count 4097 out of range"
     check u.commands[0].fields.len == 4
 
-  test "talk, sit and conjure animations stop before their own data":
-    for anim in [9'u16, 15'u16, 17'u16, 20'u16, 0x3d'u16]:
+  test "talk, sit and conjure animations read their own bodies; a bare head truncates":
+    for anim in [15'u16, 17'u16, 20'u16, 0x3d'u16]:
       proc body(w: var CNWWriter) =
         w.writeFloat(1.0'f32)
         w.writeWord(anim)
       let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
       check not u.complete
-      check u.stopReason == "animation " & $anim & " body not decoded"
+      check u.stopReason.startsWith("truncated:")
       check u.commands[0].fields.len == 2
+    # animation 9's 2-bit count reads from the trailing bit buffer, so it
+    # lands a field before the attack entries hit the truncation.
+    proc body9(w: var CNWWriter) =
+      w.writeFloat(1.0'f32)
+      w.writeWord(9'u16)
+    let u9 = parseGameObjUpdate(command(UpdCreatureAnimation, body9))
+    check not u9.complete
+    check u9.stopReason.startsWith("truncated:")
+    check u9.commands[0].fields.len == 3
     for anim in [14'u16, 21'u16]:
       proc body(w: var CNWWriter) =
         w.writeFloat(1.0'f32)
@@ -947,6 +956,109 @@ suite "GameObjUpdate creature update flags":
     check f[38].uval == 0x2ab'u64 and f[39].uval == 0x1c3'u64
     check f[40].ival == 11'i64 and f[43].ival == 14'i64
     check f[44].uval == 3'u64 and f[44].name == "assoc.state"
+
+  test "animation 9 body: the combat round's trailing same-type attacks":
+    ## `WriteGameObjUpdate_UpdateObject` 0x5c9f11: a 2-bit count (the
+    ## writer scans only the round's last three attacks), then per attack
+    ## the target, three raw WORDs, a bit, a WORD, 9-bit total damage,
+    ## two BOOLs and a bit. No capture carries animation 9; the shape is
+    ## pinned by disassembly and an emulation of the writer's count byte.
+    proc body(w: var CNWWriter) =
+      w.writeFloat(2.5'f32)
+      w.writeWord(9'u16)
+      w.writeUnsigned(2'u64, 2)         # anim.attackCount
+      for i in 0'u32 .. 1'u32:
+        w.writeObjectIdServer(0x80000ab0'u32 + i)
+        w.writeWord(1'u16)              # atk.wordA (+0xa)
+        w.writeWord(2'u16)              # atk.wordC (+0xc)
+        w.writeWord(3'u16)              # atk.word2 (+0x2)
+        w.writeUnsigned(1'u64, 1)       # atk.bit78
+        w.writeWord(4'u16)              # atk.word7a
+        w.writeUnsigned(21'u64, 9)      # atk.damage
+        w.writeBool(true)               # atk.bool5c
+        w.writeBool(false)              # atk.bool68
+        w.writeUnsigned(1'u64, 1)       # atk.bit56
+      w.writeByte(0'u8)                 # tail
+      w.writeWord(0'u16)
+    let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands[0].decoded
+    let f = u.commands[0].fields
+    check names(f) == ["anim.float", "anim.wordA", "anim.attackCount",
+                       "atk.target", "atk.wordA", "atk.wordC", "atk.word2",
+                       "atk.bit78", "atk.word7a", "atk.damage", "atk.bool5c",
+                       "atk.bool68", "atk.bit56",
+                       "atk.target", "atk.wordA", "atk.wordC", "atk.word2",
+                       "atk.bit78", "atk.word7a", "atk.damage", "atk.bool5c",
+                       "atk.bool68", "atk.bit56",
+                       "anim.byte", "anim.wordB"]
+    check f[3].uval == 0xab0'u64 and f[13].uval == 0xab1'u64
+    check f[9].uval == 21'u64 and f[19].uval == 21'u64
+    check f[10].uval == 1'u64 and f[11].uval == 0'u64
+    check f[12].uval == 1'u64
+
+  test "animation 15 body: spell head without a cast target":
+    proc body(w: var CNWWriter) =
+      w.writeFloat(1.0'f32)
+      w.writeWord(15'u16)
+      w.writeDword(42'u32)              # cast.spell210
+      w.writeObjectIdServer(0x80000333'u32)
+      w.writeBool(true)                 # cast.225bit4
+      w.writeByte(0'u8)                 # tail
+      w.writeWord(0'u16)
+    let u = parseGameObjUpdate(command(UpdCreatureAnimation, body))
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check names(f) == ["anim.float", "anim.wordA", "cast.spell210",
+                       "cast.oid810", "cast.225bit4", "anim.byte", "anim.wordB"]
+    check f[2].uval == 42'u64 and f[3].uval == 0x333'u64
+    check f[4].uval == 1'u64
+
+  test "animations 18 and 0x3d: cast target as object or point":
+    proc objTarget(w: var CNWWriter) =
+      w.writeFloat(1.0'f32)
+      w.writeWord(18'u16)
+      w.writeDword(7'u32)               # cast.spell210
+      w.writeObjectIdServer(0x80000444'u32)
+      w.writeBool(false)                # cast.225bit4
+      w.writeByte(1'u8)                 # cast.targetKind: object
+      w.writeObjectIdServer(0x80000555'u32)
+      w.writeDword(9'u32)               # cast.dword218
+      w.writeByte(0'u8)                 # tail
+      w.writeWord(0'u16)
+    let a = parseGameObjUpdate(command(UpdCreatureAnimation, objTarget))
+    check a.complete
+    check a.stopReason == ""
+    check names(a.commands[0].fields) == ["anim.float", "anim.wordA",
+        "cast.spell210", "cast.oid810", "cast.225bit4", "cast.targetKind",
+        "cast.target20c", "cast.dword218", "anim.byte", "anim.wordB"]
+    check a.commands[0].fields[6].uval == 0x555'u64
+    check a.commands[0].fields[7].uval == 9'u64
+    proc pointTarget(w: var CNWWriter) =
+      w.writeFloat(1.0'f32)
+      w.writeWord(0x3d'u16)
+      w.writeDword(7'u32)               # cast.spell210
+      w.writeObjectIdServer(0x80000444'u32)
+      w.writeBool(true)                 # cast.225bit4
+      w.writeByte(2'u8)                 # cast.targetKind: point
+      w.writeFloat(1.0'f32)
+      w.writeFloat(2.0'f32)
+      w.writeFloat(3.0'f32)
+      w.writeDword(11'u32)              # cast.dword218
+      w.writeByte(0'u8)                 # tail
+      w.writeWord(0'u16)
+    let b = parseGameObjUpdate(command(UpdCreatureAnimation, pointTarget))
+    check b.complete
+    check b.stopReason == ""
+    check names(b.commands[0].fields) == ["anim.float", "anim.wordA",
+        "cast.spell210", "cast.oid810", "cast.225bit4", "cast.targetKind",
+        "cast.x200", "cast.y204", "cast.z208", "cast.dword218",
+        "anim.byte", "anim.wordB"]
+    let bf = b.commands[0].fields
+    check bf[6].fval == 1.0'f32 and bf[8].fval == 3.0'f32
+    check bf[9].uval == 11'u64
 
   test "creature update flags outside the decoded set stop by name":
     for (flags, reason) in [(0x02000000'u32, "0x02000000"),

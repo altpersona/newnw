@@ -284,15 +284,28 @@ open decisions). Execution plan: ACTION_PLAN.md.
   pointer was stale — cap_3 is the already-tested capAutoMapWhole, and
   no capture carries the new flags, so those decodes are pinned by a
   synthetic round-trip test, not wire-verified.
+  **Done (0.32.4):** the animation bodies after the animation word
+  (session #43's transcription from the stock writer
+  WriteGameObjUpdate_UpdateObject 0x5c7510, adopted after its
+  context-ceiling kill): animation 9 sends the combat round's trailing
+  same-type attacks (2-bit count, bound `MaxAnimAttacks` 3; per
+  attack target id, three raw WORDs, a bit, a WORD, 9-bit damage,
+  two BOOLs, a bit); animations 15–20/0x3d send the spell cast (spell
+  id +0x210, caster id +0x810, spell-level-feat BOOL; 17–20/0x3d add
+  the cast target — kind byte 1 = object id, 2 = three floats, then
+  DWORD +0x218). No capture carries these animations; pinned by
+  synthetic round-trip tests (a bare head leaves the 1-byte bit
+  buffer, so animation 9's count lands a field before the attack
+  entries truncate, the cast bodies truncate at the first DWORD).
   **Next:** capture live frames exercising the new flags (0x10, 0x200,
-  0x20000–0x1000000) from the stock server and wire-verify the
-  transcription; then the remaining `G` panels, then the animations
-  9, 15–20, 0x3d bodies. Read
+  0x20000–0x1000000) and the animation bodies (9, 15–20, 0x3d) from
+  the stock server and wire-verify the transcription; then the
+  remaining `G` panels. Read
   the stock writer's disassembly first (`Saved/legacy-wp5/scratch/
   dis.py` gives annotated dumps; `cutframe.py` cuts frames after a
   command); `capdec.py` "NEAR" parses are permissive, so check layouts
   with the Nim parser against live bytes. Details:
-  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #40/#42.
+  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #42/#44.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

@@ -786,6 +786,28 @@ Session log:
   with the new flags and wire-verify; then the remaining `G` panels;
   then the animations 9, 15–20, 0x3d bodies; then 72 h soak watch/gate
   (attempt 4, due 2027-01-01 ~05:31 EST), full-EE data refresh.
+- 2026-12-31 S44 (zai, segment #44) — M3.5 WP5 adopted #43's untested
+  tree (killed at the 120k context ceiling before its tests ran; #43
+  wrote no log entry). #43 had added `readAnimationBody`: animation 9
+  sends the combat round's trailing same-type attacks (2-bit count,
+  bound `MaxAnimAttacks` 3; per attack target id, three raw WORDs, a
+  bit, a WORD, 9-bit GetTotalDamage, two BOOLs, a bit) and
+  animations 15–20/0x3d send the spell cast (spell id +0x210, caster
+  id +0x810, spell-level-feat BOOL +0x225 bit 4; animations
+  17–20/0x3d add the cast target — kind byte 1 = an object id, kind 2
+  = three floats, then DWORD +0x218), transcribed from the stock
+  writer (0x5c7510/0x5c87f0/0x5c952e/0x5c881b/0x5c9f11/0x5c9fd0).
+  One test fix: a bare animation head still carries the writer's
+  1-byte bit buffer, so animation 9's 2-bit count lands a field (3)
+  before the attack entries truncate while the cast bodies truncate
+  at the first DWORD (2) — the adoption asserted 2 for all five
+  animations. No capture carries these animations; pinned by
+  synthetic round-trip tests. +3 tests → 322/322. Version 0.32.4.
+  Progress stays 33/39 WPs (~85%). Next: capture live frames
+  exercising the new flags (0x10, 0x200, 0x20000–0x1000000) and the
+  animation bodies, wire-verify; then the remaining `G` panels; then
+  72 h soak watch/gate (attempt 4, due 2027-01-01 ~05:31 EST),
+  full-EE data refresh.
 
 ## 2. Proposed source layout
 

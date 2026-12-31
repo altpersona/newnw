@@ -1,5 +1,24 @@
 # CHANGELOG — newnw
 
+## 0.32.4 — 2026-12-31
+- M3.5 WP5 (work package still open). Adopted session #43's work (killed
+  at the context ceiling before its tests ran): the animation bodies
+  `readAnimationBody` — animation 9 sends the combat round's trailing
+  same-type attacks (2-bit count, bounded by `MaxAnimAttacks` 3; per
+  attack: target id, three raw WORDs, a bit, a WORD, 9-bit total
+  damage, two BOOLs, a bit), animations 15–20/0x3d send the cast
+  (spell id +0x210, caster id +0x810, spell-level-feat BOOL +0x225
+  bit 4; animations 17–20/0x3d add the cast target: kind byte 1 = an
+  object id, kind 2 = three floats when the target is gone, then
+  DWORD +0x218). Transcribed from the stock writer
+  (WriteGameObjUpdate_UpdateObject 0x5c7510/0x5c87f0/0x5c952e/
+  0x5c881b/0x5c9f11/0x5c9fd0). Fixed the adoption's truncation test:
+  a bare head still leaves the writer's 1-byte bit buffer, so
+  animation 9's 2-bit count lands a field (3) before the attack
+  entries truncate, while the cast bodies truncate at the first
+  DWORD (2). No capture carries these animations; pinned by synthetic
+  round-trip tests. +3 tests → 322/322.
+
 ## 0.32.3 — 2026-12-31
 - M3.5 WP5 (work package still open). Adopted session #41's work (killed
   at the context ceiling before its tests ran): creature-update flag

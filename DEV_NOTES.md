@@ -1106,3 +1106,44 @@ closed (M3.5 WP5 stays open).
   docker `legacy-wp5` still up. Scratch this segment: generated cap_3
   const rows with the gen_cap.py pattern (not needed — cap_3 already
   in tests as capAutoMapWhole).
+
+## Handoff (2026-12-31, segment #44)
+
+Segment #44 adopted #43's unfinished work (killed at the 120k context
+ceiling before its tests ran — 1 test failing; #43 wrote no log entry)
+and landed it. Tree at 0.32.4; `nim c -r tests/all.nim` exit 0, 322
+tests. No work package closed (M3.5 WP5 stays open).
+
+- **Landed (0.32.4):** #43's `readAnimationBody` — the bodies the
+  stock writer (WriteGameObjUpdate_UpdateObject 0x5c7510) adds after
+  the animation word (0x5c87f0): animation 9 sends the combat round's
+  trailing same-type attacks (0x5c9f11 scans the round's last three
+  attacks; 2-bit count bounded by `MaxAnimAttacks` 3; per attack
+  0x5c9fd0: target id, three raw WORDs +0xa/+0xc/+0x2, bit +0x78,
+  WORD +0x7a, 9-bit GetTotalDamage, BOOLs +0x5c/+0x68, bit +0x56);
+  animations 15–20/0x3d send the cast (0x5c952e: spell id +0x210,
+  caster id +0x810, spell-level-feat BOOL +0x225 bit 4) and
+  17–20/0x3d add the cast target (0x5c881b/0x5c882e: kind byte 1 =
+  an object id +0x20c, kind 2 = three floats +0x200/+0x204/+0x208,
+  then DWORD +0x218).
+- **Fixed from #43:** its rewritten truncation test asserted 2 fields
+  for all five animations' bare heads. A bare head still carries the
+  writer's 1-byte bit buffer (`initCNWWriter` allocates it for the 3
+  creation bits), so animation 9's 2-bit count reads from that byte
+  and lands `anim.attackCount` (3 fields) before the attack entries
+  hit the truncation, while the cast bodies truncate at the first
+  DWORD (2 fields). The test now splits: anims 15/17/20/0x3d expect
+  2, animation 9 expects 3.
+- **Verification gap:** no capture carries animations 9/15–20/0x3d
+  (nor the 0.32.3 flag blocks); all new decodes are pinned by
+  synthetic round-trip tests, not wire-verified. Wire-verify by
+  capturing live frames from the stock server.
+- **Next:** capture live frames exercising the new flags (0x10,
+  0x200, 0x20000–0x1000000) and the animation bodies (9, 15–20,
+  0x3d) and wire-verify the transcriptions; then the remaining `G`
+  panels (ids unknown; the stock writer's panel switch is the place
+  to read); then 72 h soak watch/gate (attempt 4, `newnw-soak72`
+  0.31.1, due 2027-01-01 ~05:31 EST — do not rebuild `bin/newnw` over
+  it), full-EE data refresh. Disassembly tools unchanged:
+  `Saved/legacy-wp5/scratch/dis.py`, `cutframe.py`; stock docker
+  `legacy-wp5` still up.
