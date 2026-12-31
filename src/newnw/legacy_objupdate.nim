@@ -60,6 +60,8 @@ const
   MovementStateWithId* = 2'u8
   ## A moving creature's remaining path points; a sanity bound.
   MaxAnimationPaths* = 4096
+  ## A looping-visual-effect diff's changed effects; a sanity bound.
+  MaxLoopingVfx* = 256
   AppNames* = 0x0400'u32
   AppEquipList* = 0x0100'u32
   AppInventory* = 0x0200'u32
@@ -137,6 +139,13 @@ const
   ## Only the row verified on live frames is built in; pass more from the
   ## content DB (`baseitems`, column `ModelType`).
   KnownBaseModelTypes* = [BaseModelType(base: BaseItemArmor, modelType: 3'u8)]
+  ## visualeffects.2da rows whose `Type_FD` is B or P: `GetIsBeam` is true
+  ## for them and the wire carries a target id plus a type byte. Read off
+  ## the corpus DB on 2026-12-30; pass more from the content DB.
+  KnownBeamVfx* = [73'u16, 181, 210, 211, 212, 213, 214, 215, 216, 233,
+    245, 307, 308, 309, 310, 311, 312, 313, 357, 359, 444, 447, 482, 483,
+    484, 485, 503, 800, 853, 856, 1000, 1001, 1002, 1003, 1004, 1005,
+    1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013]
 
 type
   ClassLayout* = object
@@ -185,6 +194,28 @@ proc readRange(r: var CNWReader; c: var ObjCommand; name: string;
   let q = float32(int64(r.readUnsigned(width)))
   c.put(name, lo + q * (hi - lo) / float32((1'i64 shl width) - 1))
 
+proc readVisualTransformEntry(r: var CNWReader; c: var ObjCommand) =
+  ## One transform entry: the key again, an identity BOOL on the bit stream,
+  ## and when it is false ten sub-blocks — each a float and two ints, with
+  ## five more fields when the second int is nonzero (the writer's short
+  ## form stops after the two ints).
+  c.put("xform.entry.key", r.readInt())
+  let identity = r.readBool()
+  c.put("xform.identity", identity)
+  if identity:
+    return
+  for i in 0 ..< 10:
+    c.put("xform.f4", r.readFloat())
+    c.put("xform.i0", int64(r.readInt()))
+    let ic = r.readInt()
+    c.put("xform.ic", int64(ic))
+    if ic != 0:
+      c.put("xform.f8", r.readFloat())
+      c.put("xform.f10", r.readFloat())
+      c.put("xform.progress", r.readFloat())
+      c.put("xform.i18", int64(r.readInt()))
+      c.put("xform.i1c", int64(r.readInt()))
+
 proc readVisualTransform(r: var CNWReader; c: var ObjCommand) =
   ## `ObjectVisualTransformData::Write` (clients of build 8193.35+): the map
   ## size, its keys, the size again, then key + entry per element.
@@ -194,9 +225,13 @@ proc readVisualTransform(r: var CNWReader; c: var ObjCommand) =
   c.put("xform.count", count)
   for i in 0 ..< count:
     c.put("xform.key", r.readInt())
-  c.put("xform.countAgain", r.readInt())
-  if count > 0:
-    gap("visual transform entries (" & $count & ") not decoded")
+  let again = r.readInt()
+  c.put("xform.countAgain", again)
+  if again != count:
+    gap("visual transform count written twice differs: " & $count &
+        " then " & $again)
+  for i in 0 ..< count:
+    readVisualTransformEntry(r, c)
 
 proc modelTypeOf(modelTypes: openArray[BaseModelType]; base: uint32): int =
   for m in modelTypes:
@@ -385,9 +420,38 @@ proc readActionQueue(r: var CNWReader; c: var ObjCommand) =
         if action in QueueActionWithDword:
           c.put("queue.dword", uint64(r.readDword()))
 
+proc isBeamVfx(beamVfx: openArray[uint16]; id: uint16): bool =
+  for b in beamVfx:
+    if b == id:
+      return true
+  false
+
+proc readLoopingVfx(r: var CNWReader; c: var ObjCommand;
+                    beamVfx: openArray[uint16]) =
+  ## The creature's looping-visual-effect diff
+  ## (`WriteGameObjUpdate_UpdateObject` 0x5c8075): a count of changed
+  ## effects, then per effect an op letter, the effect id, a beam target
+  ## and type byte when the effect is a beam, and its visual transforms.
+  let count = int(r.readWord())
+  c.put("vfx.count", uint64(count))
+  if count > MaxLoopingVfx:
+    gap("looping vfx count " & $count & " out of range")
+  for i in 0 ..< count:
+    let op = r.readByte()
+    if op != byte('A') and op != byte('D'):
+      gap("looping vfx op 0x" & op.int64.toHex(2) & " not decoded")
+    c.put("vfx.op", $char(op))
+    let id = r.readWord()
+    c.put("vfx.id", uint64(id))
+    if isBeamVfx(beamVfx, id):
+      c.put("vfx.target", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      c.put("vfx.type", uint64(r.readByte()))
+    readVisualTransform(r, c)
+
 proc parseCommand(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
-                  classes: openArray[ClassLayout]) =
+                  classes: openArray[ClassLayout];
+                  beamVfx: openArray[uint16]) =
   case c.letter
   of LCreate:
     c.kind = ockCreate
@@ -524,8 +588,7 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     if (c.flags and UpdCreatureAnimation) != 0:
       readAnimationTail(r, c)
     if (c.flags and UpdLoopingVfx) != 0:
-      # A looping VFX count byte (WP5 creature flag table: 0x8 is a BYTE).
-      c.put("c.loopingvfx", uint64(r.readByte()))
+      readLoopingVfx(r, c, beamVfx)
     if (c.flags and UpdMovement) != 0:
       c.put("c.8cc", uint64(r.readWord()))
       let state = r.readByte()
@@ -709,7 +772,8 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
 
 proc parseGameObjUpdate*(msg: string;
                          modelTypes: openArray[BaseModelType] = KnownBaseModelTypes;
-                         classes: openArray[ClassLayout] = KnownClassLayouts): ObjUpdate =
+                         classes: openArray[ClassLayout] = KnownClassLayouts;
+                         beamVfx: openArray[uint16] = KnownBeamVfx): ObjUpdate =
   ## Decode a server `GameObjUpdate` (0x50/0x05/0x01) command stream.
   ## Raises `LegacyProtocolError` for any other message. An inventory slot
   ## add stops unless `modelTypes` has its base item, and a class sheet
@@ -723,7 +787,7 @@ proc parseGameObjUpdate*(msg: string;
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
     try:
-      parseCommand(r, c, modelTypes, classes)
+      parseCommand(r, c, modelTypes, classes, beamVfx)
       result.commands.add c
     except LayoutGap as e:
       c.decoded = false

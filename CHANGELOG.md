@@ -1,5 +1,18 @@
 # CHANGELOG — newnw
 
+## 0.32.1 — 2026-12-30
+- M3.5 WP5 (work package still open). Adopted session #38's work (killed
+  at the context ceiling before commit): the looping-visual-effect diff
+  body — per effect an op letter (`A`/`D`), the effect id, a beam target
+  id + type byte when the id is a `visualeffects.2da` Type B/P row
+  (`KnownBeamVfx`, read off the corpus DB), then the full
+  `ObjectVisualTransformData` (identity BOOL, per entry ten
+  float/int sub-blocks, short form stops after two ints). The captured
+  automap frame (`capAutoMapWhole`) now decodes whole: 2 commands,
+  `complete` — what read as a third command before was the 0x8 body
+  misparsed as commands. New bound `MaxLoopingVfx` (256); a doubled
+  count mismatch stops with a reason. +4 tests → 315/315.
+
 ## 0.32.0 — 2026-12-30
 - Session wrapper: context-ceiling kill (`SESSION_CONTEXT_MAX=120000`,
   `session_run.sh` ends a session past it via `session_usage.py

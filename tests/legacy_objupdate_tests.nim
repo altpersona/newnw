@@ -58,8 +58,8 @@ const
     "640000007e00"
   capAutoMapSightStats = "5005013e00000049ffffffff002a04000000060007000601070100000000040000" &
     "00ffffffff1d020080210200808c070080121109080808121109080808c7ed94"
-  ## The second frame as captured: a creature update whose flag 0x8 is not
-  ## decoded follows the player update.
+  ## The second frame as captured: the same player update followed by a
+  ## creature update whose flag 0x8 carries one looping visual effect.
   capAutoMapWhole = "500501d500000049ffffffff002a04000000060007000601070100000000040000" &
     "00ffffffff1d020080210200808c07008012110908080812110908080855058c07" &
     "008008000000010041b600010000000000000001000000000000000000803f0000" &
@@ -322,7 +322,7 @@ suite "GameObjUpdate command stream":
     check c.fields[4].kind == ofkBool and c.fields[4].uval == 1'u64
     check c.fields[5].kind == ofkUInt and c.fields[5].uval == 0x21D'u64
 
-  test "visual transform entries are read up to the undecoded entry record":
+  test "visual transform entries decode the identity bit and sub-blocks":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
     w.writeByte(byte('A'))
     w.writeByte(5'u8)
@@ -334,15 +334,51 @@ suite "GameObjUpdate command stream":
     w.writeInt(0x11'i32)
     w.writeInt(0x22'i32)
     w.writeInt(2'i32)
+    # Entry 0x11 is identity: one bit, no sub-blocks.
+    w.writeInt(0x11'i32)
+    w.writeBool(true)
+    # Entry 0x22 is not: ten sub-blocks, slot 0 nonzero in short form
+    # (second int 0 stops it after the float and two ints).
+    w.writeInt(0x22'i32)
+    w.writeBool(false)
+    w.writeFloat(1.5'f32)
+    w.writeInt(3'i32)
+    w.writeInt(0'i32)
+    for i in 0 ..< 9:
+      w.writeFloat(0.0'f32)
+      w.writeInt(0'i32)
+      w.writeInt(0'i32)
     let u = parseGameObjUpdate(w.finish())
-    check not u.complete
+    check u.complete
     check u.commands.len == 1
     let a = u.commands[0]
-    check a.kind == ockCreate and not a.decoded
-    check a.fields.len == 11
+    check a.kind == ockCreate and a.decoded
     check a.fields[8].ival == 0x11 and a.fields[9].ival == 0x22
-    check a.fields[10].ival == 2
-    check u.stopReason.contains("visual transform entries (2) not decoded")
+    check a.fields[11].name == "xform.entry.key" and a.fields[11].ival == 0x11
+    check a.fields[12].name == "xform.identity" and a.fields[12].uval == 1'u64
+    check a.fields[13].ival == 0x22
+    check a.fields[14].uval == 0'u64
+    check a.fields[15].name == "xform.f4" and a.fields[15].fval == 1.5'f32
+    check a.fields[16].name == "xform.i0" and a.fields[16].ival == 3
+    check a.fields[17].name == "xform.ic" and a.fields[17].ival == 0
+    check a.fields.len == 45
+
+  test "visual transform with mismatched second count stops":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('A'))
+    w.writeByte(5'u8)
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    for f in [72.0'f32, 8.0'f32, 5.0'f32, 0.0'f32, 1.0'f32, 0.0'f32]:
+      w.writeFloat(f)
+    w.writeWord(1'u16)
+    w.writeInt(2'i32)
+    w.writeInt(0x11'i32)
+    w.writeInt(0x22'i32)
+    w.writeInt(1'i32)
+    let u = parseGameObjUpdate(w.finish())
+    check not u.complete
+    check u.stopReason ==
+      "visual transform count written twice differs: 2 then 1"
 
   test "undecoded layouts stop the stream with a reason":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
@@ -935,17 +971,87 @@ suite "GameObjUpdate player update flags":
       c.fields[36].uval == 9'u64
     check c.fields[45].name == "stats.effective.cha" and c.fields[45].uval == 8'u64
 
-  test "live frame: the 0x8 creature update decodes, parse stops after it":
+  test "live frame: the 0x8 creature update decodes whole":
     let u = parseGameObjUpdate(fromHex(capAutoMapWhole))
-    check not u.complete
-    check u.commands.len == 3
+    check u.complete
+    check u.commands.len == 2
     check u.commands[0].decoded and u.commands[0].fields.len == 46
-    check u.commands[1].decoded
-    var hasVfx = false
-    for f in u.commands[1].fields:
-      if f.name == "c.loopingvfx": hasVfx = true
-    check hasVfx
-    check u.stopReason != ""   # the frame's trailing bytes are not commands
+    let c = u.commands[1]
+    check c.decoded and c.flags == 0x8'u32
+    var idx = -1
+    for i, f in c.fields:
+      if f.name == "vfx.id": idx = i
+    check idx > 0
+    check c.fields[idx - 2].name == "vfx.count" and c.fields[idx - 2].uval == 1'u64
+    check c.fields[idx - 1].name == "vfx.op" and c.fields[idx - 1].sval == "A"
+    check c.fields[idx].uval == 182'u64
+    check c.fields[idx + 1].name == "xform.count" and c.fields[idx + 1].ival == 1
+    check c.fields[idx + 4].name == "xform.entry.key" and c.fields[idx + 4].ival == 0
+    check c.fields[idx + 5].name == "xform.identity" and
+      c.fields[idx + 5].uval == 0'u64
+    # Slots 0, 1, 2 and 9 carry a 1.0 float; the rest are zero.
+    check c.fields[idx + 6].name == "xform.f4" and c.fields[idx + 6].fval == 1.0'f32
+    check c.fields[idx + 9].name == "xform.f4" and c.fields[idx + 9].fval == 1.0'f32
+    check c.fields[idx + 12].name == "xform.f4" and c.fields[idx + 12].fval == 1.0'f32
+    check c.fields[idx + 15].name == "xform.f4" and c.fields[idx + 15].fval == 0.0'f32
+    check c.fields[idx + 33].name == "xform.f4" and c.fields[idx + 33].fval == 1.0'f32
+    check c.fields.len == idx + 36
+
+  test "looping vfx beam entries carry a target and a type byte":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('U'))
+    w.writeByte(5'u8)
+    w.writeObjectIdServer(0x80000221'u32)
+    w.writeDword(UpdLoopingVfx)
+    w.writeWord(1'u16)
+    w.writeByte(byte('A'))
+    w.writeWord(73'u16)             # visualeffects.2da row 73: Type_FD B
+    w.writeObjectIdServer(0x80000444'u32)
+    w.writeByte(2'u8)
+    w.writeInt(0'i32)               # empty transform map
+    w.writeInt(0'i32)
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    let c = u.commands[0]
+    check c.decoded
+    var idx = -1
+    for i, f in c.fields:
+      if f.name == "vfx.id": idx = i
+    check idx > 0
+    check c.fields[idx + 1].name == "vfx.target" and
+      c.fields[idx + 1].uval == 0x444'u64
+    check c.fields[idx + 2].name == "vfx.type" and c.fields[idx + 2].uval == 2'u64
+
+  test "looping vfx delete entries read the same shape":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('U'))
+    w.writeByte(5'u8)
+    w.writeObjectIdServer(0x80000221'u32)
+    w.writeDword(UpdLoopingVfx)
+    w.writeWord(1'u16)
+    w.writeByte(byte('D'))
+    w.writeWord(182'u16)
+    w.writeInt(0'i32)
+    w.writeInt(0'i32)
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    let c = u.commands[0]
+    check c.decoded
+    var hasD = false
+    for f in c.fields:
+      if f.name == "vfx.op" and f.sval == "D": hasD = true
+    check hasD
+
+  test "looping vfx count above the bound stops":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('U'))
+    w.writeByte(5'u8)
+    w.writeObjectIdServer(0x80000221'u32)
+    w.writeDword(UpdLoopingVfx)
+    w.writeWord(257'u16)
+    let u = parseGameObjUpdate(w.finish())
+    check not u.complete
+    check u.stopReason == "looping vfx count 257 out of range"
 
   test "automap: every revealed tile, and the changed tile bytes":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)

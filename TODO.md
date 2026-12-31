@@ -258,17 +258,21 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `cap_3`'s `I` 0x2A00 decode exact; whole `cap_2` stops at the `G` GUI
   panel command, `cap_3` at the creature `U` 0x8. Flag 0x1's level-up
   tail is known but not decoded (not on live bytes).
-  **Next:** creature `U` flags — 0x8 is the looping visual effect diff
-  in `WriteGameObjUpdate_UpdateObject` (0x5c7510; block 0x5c77f2–0x5c8340,
-  writes at 0x5c8088, 0x5c80e3, 0x5c80f8, 0x5c812c, 0x5c82b6,
-  0x5c832d; `cap_3` carries it: 141 body bytes + one `BOOL`), then
-  0x10, 0x200, 0x20000 and up, then the `G` panel commands, then the
-  animations 9, 15–20, 0x3d bodies. Read the stock writer's
-  disassembly first (`Saved/legacy-wp5/scratch/dis.py` gives annotated
-  dumps; `cutframe.py` cuts frames after a command); `capdec.py` "NEAR"
-  parses are permissive, so check layouts with the Nim parser against
-  live bytes. Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #30/#31.
+  **Done (0.32.1):** the creature `U` 0x8 looping-visual-effect diff
+  body (session #38's work, adopted after its context-ceiling kill):
+  per effect an op letter (`A`/`D`), the effect id, a beam target id +
+  type byte when the id is a `visualeffects.2da` Type B/P row
+  (`KnownBeamVfx`), then the full `ObjectVisualTransformData` (identity
+  BOOL, per entry ten float/int sub-blocks, short form stops after two
+  ints). The captured automap frame now decodes whole (2 commands,
+  complete).
+  **Next:** creature `U` flags 0x10, 0x200, 0x20000 and up, then the
+  `G` panel commands, then the animations 9, 15–20, 0x3d bodies. Read
+  the stock writer's disassembly first (`Saved/legacy-wp5/scratch/
+  dis.py` gives annotated dumps; `cutframe.py` cuts frames after a
+  command); `capdec.py` "NEAR" parses are permissive, so check layouts
+  with the Nim parser against live bytes. Details:
+  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #30/#31.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
