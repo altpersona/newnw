@@ -35,6 +35,7 @@ const
   UpdPosition* = 0x00000001'u32
   UpdOrientation* = 0x00000002'u32
   UpdCreatureAnimation* = 0x00000004'u32
+  UpdLoopingVfx* = 0x00000008'u32
   UpdPortrait* = 0x00000020'u32
   UpdMovement* = 0x00000040'u32
   UpdRates* = 0x00000100'u32
@@ -47,9 +48,9 @@ const
   UpdName* = 0x00010000'u32
   ## Creature update flags `parseCommand` decodes (bodies for creatures).
   UpdCreatureKnown* = UpdPosition or UpdOrientation or UpdCreatureAnimation or
-      UpdPortrait or UpdMovement or UpdRates or UpdHitPoints or UpdName or
-      UpdPartyStatus or UpdDamageLevel or UpdSheet or UpdAssociate or
-      UpdCreatureFlag8000
+      UpdLoopingVfx or UpdPortrait or UpdMovement or UpdRates or
+      UpdHitPoints or UpdName or UpdPartyStatus or UpdDamageLevel or
+      UpdSheet or UpdAssociate or UpdCreatureFlag8000
 
   ## Portrait ids above the portrait table are followed by a resref.
   PortraitTableMax* = 0xfffd'u16
