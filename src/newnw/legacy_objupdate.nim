@@ -47,11 +47,24 @@ const
   UpdPartyStatus* = 0x00004000'u32
   UpdCreatureFlag8000* = 0x00008000'u32
   UpdName* = 0x00010000'u32
+  UpdAssociateState* = 0x00020000'u32
+  UpdTargetObject* = 0x00040000'u32
+  UpdFlag10* = 0x00000010'u32
+  UpdFlag200* = 0x00000200'u32
+  UpdFlag80000* = 0x00080000'u32
+  UpdVisualTransform* = 0x00100000'u32
+  UpdEntries* = 0x00200000'u32
+  UpdFlag400000* = 0x00400000'u32
+  UpdResRefs* = 0x00800000'u32
+  UpdResRefs2* = 0x01000000'u32
   ## Creature update flags `parseCommand` decodes (bodies for creatures).
   UpdCreatureKnown* = UpdPosition or UpdOrientation or UpdCreatureAnimation or
       UpdLoopingVfx or UpdPortrait or UpdMovement or UpdRates or
       UpdHitPoints or UpdName or UpdPartyStatus or UpdDamageLevel or
-      UpdSheet or UpdAssociate or UpdCreatureFlag8000
+      UpdSheet or UpdAssociate or UpdCreatureFlag8000 or
+      UpdAssociateState or UpdTargetObject or UpdFlag10 or UpdFlag200 or
+      UpdFlag80000 or UpdVisualTransform or UpdEntries or UpdFlag400000 or
+      UpdResRefs or UpdResRefs2
 
   ## Portrait ids above the portrait table are followed by a resref.
   PortraitTableMax* = 0xfffd'u16
@@ -66,6 +79,10 @@ const
   ## The quickbar panel's changed buttons: the stock writer walks 0x24
   ## buttons; a sanity bound.
   MaxQuickbarButtons* = 36
+  ## Update-flag entry lists (`U` 0x200000 count, 0x800000/0x1000000
+  ## resref-pair counts); sanity bounds.
+  MaxUpdateEntries* = 256
+  MaxUpdateResRefs* = 256
   AppNames* = 0x0400'u32
   AppEquipList* = 0x0100'u32
   AppInventory* = 0x0200'u32
@@ -594,6 +611,26 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
         c.put("orientationLocked", lock)
         if lock:
           c.put("lockTarget", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    if (c.flags and UpdVisualTransform) != 0:
+      # `ObjectVisualTransformData::Write` on the object at +0x2a8; a null
+      # pointer sends the static identity record.
+      readVisualTransform(r, c)
+    if (c.flags and UpdEntries) != 0:
+      # +0x2b0: `WORD` count, then per entry a kind byte, a kind-specific
+      # body (1: an INT; 2: four floats; others: nothing) and two strings.
+      c.put("ent.count", uint64(r.readWord()))
+      if c.fields[^1].uval > MaxUpdateEntries:
+        gap("update entry count " & $c.fields[^1].uval & " out of range")
+      for i in 0 ..< int(c.fields[^1].uval):
+        let kind = r.readByte()
+        c.put("ent.kind", uint64(kind))
+        if kind == 1:
+          c.put("ent.int", int64(r.readInt()))
+        elif kind == 2:
+          for n in 0 ..< 4:
+            c.put("ent.f" & $n, r.readFloat())
+        c.put("ent.strA", r.readCExoString())
+        c.put("ent.strB", r.readCExoString())
     if (c.flags and UpdPortrait) != 0:
       # A table id, or for creatures a sentinel saying the custom portrait
       # that follows is female (0xfffe) or male (0xffff).
@@ -601,6 +638,33 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
       c.put("portrait.id", uint64(portrait))
       if portrait > PortraitTableMax:
         c.put("portrait.resRef", r.readCResRef())
+    if (c.flags and UpdFlag400000) != 0:
+      # +0x24c: three floats and an INT (build 8193.14+); clients of build
+      # 8193.35+ get a BOOL, two INTs and a string after them. Older
+      # clients get nothing; the parser decodes the newest variant.
+      for n in ["c.24c", "c.250", "c.254"]:
+        c.put(n, r.readFloat())
+      c.put("c.258", int64(r.readInt()))
+      c.put("c.25c", r.readBool())
+      c.put("c.264", int64(r.readInt()))
+      c.put("c.268", int64(r.readInt()))
+      c.put("c.270", r.readCExoString())
+    if (c.flags and UpdResRefs) != 0:
+      # +0x2c0: a DWORD count, then per entry two resrefs (build 8193.14+).
+      c.put("res.count", uint64(r.readDword()))
+      if c.fields[^1].uval > MaxUpdateResRefs:
+        gap("update resref count " & $c.fields[^1].uval & " out of range")
+      for i in 0 ..< int(c.fields[^1].uval):
+        c.put("res.a", r.readCResRef())
+        c.put("res.b", r.readCResRef())
+    if (c.flags and UpdResRefs2) != 0:
+      # +0x2d0: the same shape, gated on build 8193.35+.
+      c.put("res2.count", uint64(r.readDword()))
+      if c.fields[^1].uval > MaxUpdateResRefs:
+        gap("update resref count " & $c.fields[^1].uval & " out of range")
+      for i in 0 ..< int(c.fields[^1].uval):
+        c.put("res2.a", r.readCResRef())
+        c.put("res2.b", r.readCResRef())
     if (c.flags and UpdCreatureAnimation) != 0:
       c.put("anim.float", r.readFloat())
       let anim = r.readWord()
@@ -612,6 +676,16 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
       readAnimationTail(r, c)
     if (c.flags and UpdLoopingVfx) != 0:
       readLoopingVfx(r, c, beamVfx)
+    if (c.flags and UpdFlag10) != 0:
+      # A transition lookup's result as one BOOL.
+      c.put("flag10.present", r.readBool())
+    if (c.flags and UpdFlag80000) != 0:
+      # A BOOL picking a localized (+0x300) or custom (+0x310) string,
+      # like the 0x10000 name block but one string only.
+      if r.readBool():
+        readLocString(r, c, "f80000.name")
+      else:
+        c.put("f80000.custom", r.readCExoString())
     if (c.flags and UpdMovement) != 0:
       c.put("c.8cc", uint64(r.readWord()))
       let state = r.readByte()
@@ -624,6 +698,14 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     if (c.flags and UpdRates) != 0:
       c.put("walkRate", r.readFloat())
       c.put("runRate", r.readFloat())
+    if (c.flags and UpdTargetObject) != 0:
+      # An object id from +0xa0.
+      c.put("target.id", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    if (c.flags and UpdFlag200) != 0:
+      # Two floats from +0xa4/+0xa8 truncated to 10-bit ints (one whole
+      # byte each plus two bits in the trailing bit buffer).
+      c.put("f200.a", uint64(r.readUnsigned(10)))
+      c.put("f200.b", uint64(r.readUnsigned(10)))
     if (c.flags and UpdHitPoints) != 0:
       c.put("hp.current", int64(r.readShort()))
       c.put("c.e4", int64(r.readShort()))
@@ -654,6 +736,9 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
       # Two literal true flags, then a module list membership test.
       for n in ["flag8000.a", "flag8000.b", "flag8000.c"]:
         c.put(n, r.readBool())
+    if (c.flags and UpdAssociateState) != 0:
+      # `ComputeLastUpdate_AssociateState` as a WORD.
+      c.put("assoc.state", uint64(r.readWord()))
     if (c.flags and UpdDamageLevel) != 0:
       c.put("damageLevel", uint64(r.readByte()))
     if (c.flags and UpdSheet) != 0:

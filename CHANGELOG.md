@@ -1,5 +1,23 @@
 # CHANGELOG — newnw
 
+## 0.32.3 — 2026-12-31
+- M3.5 WP5 (work package still open). Adopted session #41's work (killed
+  at the context ceiling before its tests ran): creature-update flag
+  decodes 0x10 (transition-lookup bool), 0x200 (two 10-bit fields),
+  0x20000 (associate-state word), 0x40000 (target object id), 0x80000
+  (localized-or-custom string), 0x100000 (visual transform), 0x200000
+  (+0x2b0 entry list), 0x400000 (+0x24c block, newest-client variant),
+  0x800000/0x1000000 (resref-pair lists) — transcribed from the stock
+  reader (5c8270) with sanity bounds `MaxUpdateEntries`/`MaxUpdateResRefs`
+  (256). Dropped #41's animation-tail reorder: two capture-verified tests
+  and the cap_2 decode pin the tail right after the animation head; the
+  reorder truncated cap_2. +1 round-trip test pinning the new blocks'
+  writer order; the two "undecoded flags stop" tests now use still-unknown
+  bits (0x2000000/0x4000000). All 8 captures decode whole. +1 test →
+  319/319. Verification gap: no capture exercises the new flags yet; the
+  decodes match the transcription, not wire-verified data — capture them
+  live when the stock harness allows.
+
 ## 0.32.2 — 2026-12-30
 - M3.5 WP5 (work package still open). Adopted session #39's work (killed
   at the context ceiling before commit): the `G` GUI-panel command

@@ -1060,3 +1060,49 @@ ceiling before its tests ran) and finished it. Tree at 0.32.2;
   2027-01-01 ~05:31 EST — do not rebuild `bin/newnw` over it), full-EE
   data refresh. Disassembly tools unchanged: `Saved/legacy-wp5/scratch/
   dis.py`, `cutframe.py`; stock docker `legacy-wp5` still up.
+
+## Handoff (2026-12-31, segment #42)
+
+Segment #42 adopted #41's unfinished work (killed at the 120k context
+ceiling with the tests unrun — 5 failures) and landed it. Tree at
+0.32.3; `nim c -r tests/all.nim` exit 0, 319 tests. No work package
+closed (M3.5 WP5 stays open).
+
+- **Landed (0.32.3):** session #41's transcription of the remaining
+  creature-`U` flag decodes from the stock reader (5c8270): 0x10
+  (transition-lookup BOOL), 0x200 (two 10-bit fields), 0x20000
+  (associate-state WORD), 0x40000 (target object id), 0x80000
+  (localized-or-custom string), 0x100000 (visual transform), 0x200000
+  (+0x2b0 entry list: WORD count, per entry kind byte + body + two
+  strings), 0x400000 (+0x24c block — parser decodes the 8193.35+
+  variant: 3 floats, INT, BOOL, 2 INTs, string), 0x800000/0x1000000
+  (resref-pair lists). Sanity bounds `MaxUpdateEntries`/
+  `MaxUpdateResRefs` (256). Every creature-`U` bit up to 0x1000000 is
+  now decoded; unknown bits start at 0x2000000.
+- **Dropped from #41:** its animation-tail reorder (tail moved after
+  the movement block, citing 5c8270). Two capture-verified tests
+  ("animation tail between the flag 0x40 halves; state with an object
+  id", "live frame: inventory slot add item record") and cap_2's
+  whole-frame decode pin the tail right after the animation head; the
+  reorder truncated cap_2. Empirical captures win over a disassembly
+  reading that was never run.
+- **Correction to handoff #40:** its "Next: creature `U` flags 0x10,
+  0x200, 0x20000 and up (cap_3's remaining body)" was stale — cap_3
+  *is* the already-tested capAutoMapWhole (I 0x2A00 + U 0x8, decodes
+  whole since 0.32.1), and no capture carries the new flags. The new
+  decodes are pinned by a synthetic round-trip test
+  ("update flags 0x100000 through 0x1000000 decode in writer order"),
+  not wire-verified. All 8 captures re-checked: decode complete.
+- **Next:** capture live frames that exercise the new flags (0x10,
+  0x200, 0x20000–0x1000000) from the stock server and wire-verify the
+  transcription (a creature with a visual transform or looping entries
+  may surface 0x200000; the +0x24c/+0x2b0/+0x2c0 blocks need the right
+  client build); then the remaining `G` panels (ids unknown; the stock
+  writer's panel switch is the place to read); then the animations 9,
+  15–20, 0x3d bodies; then 72 h soak watch/gate (attempt 4,
+  `newnw-soak72` 0.31.1, due 2027-01-01 ~05:31 EST — do not rebuild
+  `bin/newnw` over it), full-EE data refresh. Disassembly tools
+  unchanged: `Saved/legacy-wp5/scratch/dis.py`, `cutframe.py`; stock
+  docker `legacy-wp5` still up. Scratch this segment: generated cap_3
+  const rows with the gen_cap.py pattern (not needed — cap_3 already
+  in tests as capAutoMapWhole).

@@ -406,7 +406,7 @@ suite "GameObjUpdate command stream":
     w.writeByte(byte('U'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(0x80000221'u32)
-    w.writeDword(UpdDamageLevel or 0x20000'u32)
+    w.writeDword(UpdDamageLevel or 0x02000000'u32)
     w.writeByte(byte('D'))
     w.writeByte(5'u8)
     w.writeObjectIdServer(1'u32)
@@ -415,7 +415,7 @@ suite "GameObjUpdate command stream":
     check u.commands.len == 1
     check u.commands[0].kind == ockUpdate and not u.commands[0].decoded
     check u.commands[0].fields.len == 0
-    check u.stopReason == "update flags 0x00020000 not decoded"
+    check u.stopReason == "update flags 0x02000000 not decoded"
 
   test "quickbar panel: two changed buttons decode per the writer":
     proc body(w: var CNWWriter) =
@@ -868,15 +868,95 @@ suite "GameObjUpdate creature update flags":
     check f[4].ival == -1'i64
     check f[14].uval == 1'u64 and f[16].uval == 0'u64
 
+  test "update flags 0x100000 through 0x1000000 decode in writer order":
+    ## The adopted blocks from the stock creature-update reader (5c8270):
+    ## visual transform, the +0x2b0 entry list, the +0x24c block, the two
+    ## resref-pair lists, the flag 0x10 and 0x80000 strings, the target id,
+    ## the two 10-bit fields and the associate state word. No capture
+    ## carries these yet; the shapes pin the transcription.
+    proc body(w: var CNWWriter) =
+      w.writeInt(1'i32)               # xform.count
+      w.writeInt(7'i32)               # xform.key
+      w.writeInt(1'i32)               # xform.countAgain
+      w.writeInt(7'i32)               # xform.entry.key
+      w.writeBool(true)               # xform.identity
+      w.writeWord(1'u16)              # ent.count
+      w.writeByte(2'u8)               # ent.kind
+      for f in [1.0'f32, 2.0'f32, 3.0'f32, 4.0'f32]:
+        w.writeFloat(f)
+      w.writeCExoString("")
+      w.writeCExoString("hey")
+      w.writeWord(354'u16)            # portrait.id
+      w.writeFloat(1.0'f32)           # c.24c
+      w.writeFloat(2.0'f32)           # c.250
+      w.writeFloat(3.0'f32)           # c.254
+      w.writeInt(5'i32)               # c.258
+      w.writeBool(true)               # c.25c
+      w.writeInt(6'i32)               # c.264
+      w.writeInt(7'i32)               # c.268
+      w.writeCExoString("q")          # c.270
+      w.writeDword(1'u32)             # res.count
+      w.writeCResRef("aa")
+      w.writeCResRef("bb")
+      w.writeDword(1'u32)             # res2.count
+      w.writeCResRef("cc")
+      w.writeCResRef("dd")
+      w.writeBool(true)               # flag10.present
+      w.writeBool(false)              # f80000 picks the custom string
+      w.writeCExoString("plot")
+      w.writeWord(4'u16)              # c.8cc
+      w.writeByte(1'u8)               # c.8ce: no object id follows
+      w.writeWord(0'u16)              # c.8d8
+      w.writeByte(0'u8)               # reaction
+      w.writeBool(false)              # c.6f8
+      w.writeFloat(2.0'f32)
+      w.writeFloat(4.0'f32)
+      w.writeObjectIdServer(0x800000ab'u32)
+      w.writeUnsigned(0x2ab'u64, 10)  # f200.a
+      w.writeUnsigned(0x1c3'u64, 10)  # f200.b
+      for s in [11'i16, 12'i16, 13'i16, 14'i16]:
+        w.writeShort(s)
+      w.writeWord(3'u16)              # assoc.state
+      w.writeByte(1'u8)               # damageLevel
+    let flags = UpdVisualTransform or UpdEntries or UpdPortrait or
+                UpdFlag400000 or UpdResRefs or UpdResRefs2 or UpdFlag10 or
+                UpdFlag80000 or UpdMovement or UpdRates or UpdTargetObject or
+                UpdFlag200 or UpdHitPoints or UpdAssociateState or
+                UpdDamageLevel
+    let u = parseGameObjUpdate(command(flags, body))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands[0].decoded
+    let f = u.commands[0].fields
+    check names(f) == ["xform.count", "xform.key", "xform.countAgain",
+                       "xform.entry.key", "xform.identity",
+                       "ent.count", "ent.kind", "ent.f0", "ent.f1", "ent.f2",
+                       "ent.f3", "ent.strA", "ent.strB",
+                       "portrait.id",
+                       "c.24c", "c.250", "c.254", "c.258", "c.25c", "c.264",
+                       "c.268", "c.270",
+                       "res.count", "res.a", "res.b",
+                       "res2.count", "res2.a", "res2.b",
+                       "flag10.present", "f80000.custom",
+                       "c.8cc", "c.8ce", "c.8d8", "reaction", "c.6f8",
+                       "walkRate", "runRate", "target.id", "f200.a", "f200.b",
+                       "hp.current", "c.e4", "c.e8", "hp.max",
+                       "assoc.state", "damageLevel"]
+    check f[7].fval == 1.0'f32 and f[12].sval == "hey"
+    check f[37].name == "target.id" and f[37].uval == 0xab'u64
+    check f[38].uval == 0x2ab'u64 and f[39].uval == 0x1c3'u64
+    check f[40].ival == 11'i64 and f[43].ival == 14'i64
+    check f[44].uval == 3'u64 and f[44].name == "assoc.state"
+
   test "creature update flags outside the decoded set stop by name":
-    for (flags, reason) in [(0x10'u32, "0x00000010"),
-                            (0x20000'u32, "0x00020000")]:
+    for (flags, reason) in [(0x02000000'u32, "0x02000000"),
+                            (0x04000000'u32, "0x04000000")]:
       let u = parseGameObjUpdate(command(flags, proc (w: var CNWWriter) = discard))
       check not u.complete
       check u.stopReason == "update flags " & reason & " not decoded"
-    let mixed = parseGameObjUpdate(command(UpdPortrait or 0x100000'u32,
+    let mixed = parseGameObjUpdate(command(UpdPortrait or 0x02000000'u32,
                                            proc (w: var CNWWriter) = discard))
-    check mixed.stopReason == "update flags 0x00100000 not decoded"
+    check mixed.stopReason == "update flags 0x02000000 not decoded"
     let other = parseGameObjUpdate(command(UpdPortrait,
                                            proc (w: var CNWWriter) = discard, typ = 9'u8))
     check other.stopReason == "update flags 0x00000020 not decoded"

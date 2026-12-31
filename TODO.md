@@ -274,14 +274,25 @@ open decisions). Execution plan: ACTION_PLAN.md.
   remaining active-property uses. Class 19 joined `KnownClassLayouts`
   (sheet entry ends at the level byte). The whole cap_2 frame now
   decodes `complete` (6 commands). Other panel ids stop with a reason.
-  **Next:** creature `U` flags 0x10, 0x200, 0x20000 and up (cap_3's
-  remaining body), then the remaining `G` panels, then the animations
+  **Done (0.32.3):** creature `U` flags 0x10, 0x200, 0x20000, 0x40000,
+  0x80000, 0x100000, 0x200000, 0x400000, 0x800000, 0x1000000 (session
+  #41's transcription from the stock reader 5c8270, adopted; its
+  animation-tail reorder was dropped — two capture-verified tests pin
+  the tail right after the animation head). Every flag bit up to
+  0x1000000 is now decoded; unknown bits start at 0x2000000. All 8
+  captures decode whole. Note: handoff #40's "cap_3's remaining body"
+  pointer was stale — cap_3 is the already-tested capAutoMapWhole, and
+  no capture carries the new flags, so those decodes are pinned by a
+  synthetic round-trip test, not wire-verified.
+  **Next:** capture live frames exercising the new flags (0x10, 0x200,
+  0x20000–0x1000000) from the stock server and wire-verify the
+  transcription; then the remaining `G` panels, then the animations
   9, 15–20, 0x3d bodies. Read
   the stock writer's disassembly first (`Saved/legacy-wp5/scratch/
   dis.py` gives annotated dumps; `cutframe.py` cuts frames after a
   command); `capdec.py` "NEAR" parses are permissive, so check layouts
   with the Nim parser against live bytes. Details:
-  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #30/#31.
+  `formats/legacy-protocol.md` WP5, `DEV_NOTES.md` handoff #40/#42.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

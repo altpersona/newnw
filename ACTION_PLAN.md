@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned, wire-verification pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -760,6 +760,32 @@ Session log:
   panels, then the animations 9, 15–20, 0x3d bodies; then 72 h soak
   watch/gate (attempt 4, due 2027-01-01 ~05:31 EST), full-EE data
   refresh.
+
+- 2026-12-31 S42 (zai, segment #42) — M3.5 WP5 adopted #41's untested
+  tree (killed at the 120k context ceiling with 5 test failures); no WP
+  closed. #41 had transcribed the remaining creature-`U` flag decodes
+  from the stock reader (5c8270): 0x10 (transition-lookup BOOL),
+  0x200 (two 10-bit fields), 0x20000 (associate-state WORD), 0x40000
+  (target object id), 0x80000 (localized-or-custom string), 0x100000
+  (visual transform), 0x200000 (+0x2b0 entry list), 0x400000 (+0x24c
+  block, newest-client variant), 0x800000/0x1000000 (resref-pair
+  lists), plus a reorder of the animation tail after the movement
+  block. #42 adopted the decodes and dropped the reorder: two
+  capture-verified tests ("animation tail between the flag 0x40
+  halves", "inventory slot add item record") and cap_2's whole-frame
+  decode pin the tail right after the animation head — the reorder
+  truncated cap_2. The two "undecoded flags stop" tests now use
+  still-unknown bits (0x2000000/0x4000000); every creature-U bit up to
+  0x1000000 is decoded, with sanity bounds `MaxUpdateEntries`/
+  `MaxUpdateResRefs` (256). Added one round-trip test pinning the new
+  blocks' writer order. All 8 captures decode whole; +1 test → 319/319.
+  Version 0.32.3. Progress stays 33/39 WPs (~85%). Correction: handoff
+  #40's "cap_3's remaining body" pointer was stale — cap_3 is the
+  already-tested capAutoMapWhole and no capture carries the new flags,
+  so they are transcription-pinned only. Next: capture live frames
+  with the new flags and wire-verify; then the remaining `G` panels;
+  then the animations 9, 15–20, 0x3d bodies; then 72 h soak watch/gate
+  (attempt 4, due 2027-01-01 ~05:31 EST), full-EE data refresh.
 
 ## 2. Proposed source layout
 
