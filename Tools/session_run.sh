@@ -145,7 +145,7 @@ run_session() {
       [ -n "$allowance" ] || allowance=$SESSION_BUDGET
       allowance=$(awk -v a="$allowance" -v r="${room:-0}" 'BEGIN { if (a > r) a = r; printf "%.0f", a }')
       before=$(pool_counter zai)
-      desc="Claude Code through the claude-glm lane on the Z.ai Coding Plan (model chosen by the lane proxy)"; unit=credits
+      desc="Claude Code through the claude-glm lane (GLM-5.3-Flash via the local rewrite proxy) on the Z.ai Coding Plan"; unit=credits
       budget="$allowance credits; the 5-hour window resets at $(fmt_t "${wreset:-0}")" ;;
     ocgo)
       go_status; [ "$GO_OPEN" = 1 ] || { echo "refused: OpenCode Go closed: $GO_WHY"; exit 1; }
@@ -183,7 +183,7 @@ run_session() {
     echo "## Wrapper note for this session (Tools/session_run.sh)"
     echo "- Pool: $POOL: $desc. Session $seq, started $(fmt_t "$start")."
     echo "- Allowance: $budget. \`Tools/zai_quota.sh\` prints this session's spend and its pool's limits."
-    echo "- The wrapper ends this session $(( SESSION_MAX_S / 60 )) min after its start or at ${SESSION_KILL_PCT}% of the allowance, so start no new item after $(( SESSION_MAX_S / 60 - SESSION_MAX_S / 360 )) min."
+    echo "- The wrapper ends this session $(( SESSION_MAX_S / 60 )) min after its start, at ${SESSION_KILL_PCT}% of the allowance, when the repo's window room drops under $SESSION_MIN_ROOM credits, when the quota verdict leaves GO (weekly mark, window spent, peak hours), so start no new item after $(( SESSION_MAX_S / 60 - SESSION_MAX_S / 360 )) min."
     echo "- \`Saved/segment.lock\` is yours: \`Tools/segment_gate.sh\` answers GO to it. You are the only writer in this tree."
     echo "$note"
     echo "- Finish by following \"Wrap up\" in the prompt above: write the handoff and the PROGRESS.md entry, commit, remove the lock, then stop. The next session starts two minutes later, so stopping on a wrap-up trigger hands the work on."
@@ -219,6 +219,18 @@ run_session() {
       c=$(jq -r '.sess_credits // 0' <<< "$u" 2>/dev/null) || c=0
       if awk -v c="${c:-0}" -v a="$allowance" -v k="$SESSION_KILL_PCT" 'BEGIN { exit !(100 * c >= a * k) }'; then
         killed="credits: $c of $allowance"; break
+      fi
+      # pacing: the 5-hour window and the week are shared with the whole repo,
+      # so watch their room too, not just this session's own spend. A quota
+      # fetch that fails or does not parse is skipped, not treated as zero.
+      m=$("$TOOLS/zai_quota.sh" --machine 2>/dev/null) || m=""
+      if [ -n "$m" ]; then
+        proom=$(sed -n 's/^ROOM=//p' <<< "$m" | tail -1); verdict=$(sed -n 's/^VERDICT=//p' <<< "$m" | tail -1)
+        case "$proom" in ''|*[!0-9]*) proom="" ;; esac
+        if [ -n "$proom" ]; then
+          if [ -n "$verdict" ] && [ "$verdict" != GO ]; then killed="pacing: $verdict (repo window room $proom)"; break; fi
+          if [ "$proom" -lt "$SESSION_MIN_ROOM" ]; then killed="pacing: repo window room $proom under the $SESSION_MIN_ROOM reserve"; break; fi
+        fi
       fi
     else
       u=$(python3 "$TOOLS/session_usage.py" --root "$CG_ROOT" --session "$sid" 2>/dev/null) || u="{}"

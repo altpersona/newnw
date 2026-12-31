@@ -150,9 +150,15 @@ separates one segment's end from the next check/start.
   Z.ai is closed/at peak, gated by Go's monthly/rolling/weekly usage meters
   (<99%, session allowance 0.6% of monthly, killed at 99%).
 - **Budgets:** same knobs as cyber_game: repo pacing 1,700 credits per 5-hour
-  window, Z.ai session budget 1,000 credits (wrap-up at 75% of window),
-  context handoff ~100k; `Tools/segment_prompt.md` is the standing prompt
-  (M2 next, tests/version/docs/commit/push per segment, no .22, no money).
+  window (wrap-up verdict at 75%), Z.ai session budget 800 credits capped at
+  the window room, context kill 800k. Mid-session pacing (added 2026-12-31):
+  the wrapper re-reads `zai_quota.sh --machine` every poll and ends the
+  session when the verdict leaves GO (weekly mark, window spent, peak start)
+  or ROOM drops under `SESSION_MIN_ROOM` (300) — the shared window is
+  protected during a segment, not only at launch (segment #31 burned the
+  window to 57 credits because only session-local spend was watched).
+  `Tools/segment_prompt.md` is the standing prompt (tests/version/docs/
+  commit/push per segment, no .22, no money).
 - **Chain:** `Tools/session_chain.sh --check|--arm|--status`;
   `--arm` installs the hourly backstop `newnw-sessions.timer`
   (`Tools/newnw-sessions.{timer,service}` → `~/.config/systemd/user/`) and

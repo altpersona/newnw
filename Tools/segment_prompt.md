@@ -19,11 +19,10 @@ when needed). Global rules and the machine rules apply in full.
 
 ## What to work on
 1. Next unchecked work package in `TODO.md` / `ACTION_PLAN.md`, in order.
-   M1 is complete; M2 (d20 sim core: M2.1 world/time, M2.2 characters/classes,
-   M2.3 combat, M2.4 effects, M2.5 items/inventory, M2.6 script bridge +
-   save/BIC, M2.7 space/pathfinding, M2.8 interaction, M2.9 oracle stats) is
-   the current track. Parallel open items: P0.6 legacy protocol spike, full-EE
-   data refresh for V0.
+   M1/M2/M3 are complete; the current track is M3.5 WP5 (legacy live-frame
+   decode) — time-boxed: reverse-engineering dead ends get one look, a stop
+   reason pinned in a test counts as progress — then the user-visible path:
+   the full-EE data refresh for V0, then the V0 viewer.
 2. Finish one work package completely before the next: verified by tests or
    direct inspection, committed, docs synced. Add new tests for new behavior.
 3. Do not re-open finished work packages.
@@ -48,9 +47,11 @@ when needed). Global rules and the machine rules apply in full.
 - Budgets are enforced by `Tools/session_run.sh`; when it ends the session,
   wrap up cleanly.
 - Keep context lean: use `grep`, `head`, `tail`, `--hints:off`; don't paste
-  whole logs. Hand off at ~100k context — the wrapper kills the session at
-  120k tokens, and cost per request climbs steeply past 100k (a 260k-context
-  segment billed ~1,100 credits in 29 minutes).
+  whole logs. Cost per request climbs steeply with context (a 260k-context
+  segment billed ~1,100 credits in 29 minutes); wrap up well before the
+  wrapper's 800k hard kill. The wrapper also ends the session when the repo's
+  window room drops under reserve or the quota verdict leaves GO — when it
+  does, wrap up cleanly.
 - Same error three times: stop, document the blocker in the handoff.
 - Never ask the user to decide routine technical choices; make the call,
   record it in `TODO.md` under a short note if it is reversible and
