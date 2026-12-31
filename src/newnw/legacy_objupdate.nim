@@ -26,6 +26,7 @@ const
   LGuiPanel* = 0x47'u8
 
   GouTypeCreature* = 5'u8
+  GouTypeItem* = 6'u8
   GouTypeDoor* = 10'u8
 
   ## `baseitems.2da` row the stock item state writer singles out.
@@ -163,9 +164,16 @@ type
 
 const
   ## Only rows verified on live frames are built in; pass more from the
-  ## content DB (`baseitems`, column `ModelType`).
+  ## content DB (`baseitems`, column `ModelType`). 46 magicwand and 199
+  ## craft_magicrod come from the DB, wire-checked on the 2026-12-31
+  ## enter frames (19 amulet, 24 miscsmall, 52 ring are ModelType 0).
   KnownBaseModelTypes* = [BaseModelType(base: BaseItemArmor, modelType: 3'u8),
-    BaseModelType(base: 47'u32, modelType: 2'u8)]
+    BaseModelType(base: 47'u32, modelType: 2'u8),
+    BaseModelType(base: 46'u32, modelType: 2'u8),
+    BaseModelType(base: 199'u32, modelType: 2'u8),
+    BaseModelType(base: 19'u32, modelType: 0'u8),
+    BaseModelType(base: 24'u32, modelType: 0'u8),
+    BaseModelType(base: 52'u32, modelType: 0'u8)]
   ## visualeffects.2da rows whose `Type_FD` is B or P: `GetIsBeam` is true
   ## for them and the wire carries a target id plus a type byte. Read off
   ## the corpus DB on 2026-12-30; pass more from the content DB.
@@ -187,8 +195,10 @@ const
   ## Only the classes on live frames are built in (no extra bytes); pass
   ## more (school/domain flags) from the content DB. Class 19 verified on
   ## the cap_2 frame 2026-12-30: its sheet entry ends at the level byte.
+  ## Class 20 (commoner) verified bare on the caplive enter frames
+  ## 2026-12-31: with a bare entry both frames decode to their exact end.
   KnownClassLayouts* = [ClassLayout(cls: 0'u8), ClassLayout(cls: 14'u8),
-    ClassLayout(cls: 19'u8)]
+    ClassLayout(cls: 19'u8), ClassLayout(cls: 20'u8)]
 
 type
   LayoutGap* = object of CatchableError
@@ -323,8 +333,11 @@ proc readItemState(r: var CNWReader; c: var ObjCommand; base: uint32) =
   let count = int(r.readByte())
   c.put("item.props.count", uint64(count))
   for i in 0 ..< count:
+    # `GetActiveProperty` writes +0x0/+0x2/+0x6 as WORDs and +0x9 as a
+    # BYTE (writer 5a2a08-5a2a7b) — four fields per prop, seven bytes.
     c.put("item.prop.word0", uint64(r.readWord()))
     c.put("item.prop.word2", uint64(r.readWord()))
+    c.put("item.prop.word6", uint64(r.readWord()))
     c.put("item.prop.byte9", uint64(r.readByte()))
   c.put("item.byte348", uint64(r.readByte()))
   let literal = r.readByte()
@@ -555,7 +568,7 @@ proc readAnimationBody(r: var CNWReader; c: var ObjCommand; anim: uint16) =
         gap("cast target kind " & $kind & " not decoded")
       c.put("cast.dword218", uint64(r.readDword()))
 
-proc parseCommand(r: var CNWReader; c: var ObjCommand;
+proc parseCommand*(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
                   classes: openArray[ClassLayout];
                   beamVfx: openArray[uint16]) =
@@ -594,6 +607,12 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
         c.put(n, r.readFloat())
       c.put("tailWord", uint64(r.readWord()))
       readVisualTransform(r, c)
+    of GouTypeItem:
+      # `CreateNewLastUpdateObject` item branch 5cc06b: nothing between the
+      # id and the appearance; the body is AddItemAppearanceToMessage then
+      # AddActiveItemPropertiesToMessage — the same shape as the P
+      # inventory 'A' slot.
+      readItemState(r, c, readItemAppearance(r, c, modelTypes))
     else:
       gap("create body for object type " & $c.objType & " not decoded")
   of LAppearance:

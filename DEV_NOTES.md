@@ -1338,3 +1338,78 @@ ceiling, no commit) and landed it as 0.32.8 after finishing the decode.
   two-stream (raw body reads advance `bodyPos`, sub-byte reads pull
   from the trailing bit region at msg offset `mainEnd` —
   `initCNWReader`); suite 326 OK exit 0 at 0.32.8.
+
+## Handoff (2026-12-31, segment #60)
+
+Segment #60 found #59's work fully committed AND documented (0.32.8 +
+its session log; the wrapper's "did not wrap up" was wrong) — nothing
+to adopt. It ran the WP5 wire-verification round the handoff asked for
+and landed the decodes the frames exposed as 0.32.9. Suite 328 OK
+exit 0. WP5 stays open; 33/39 WPs.
+
+- **What #60 did:** two live capture sweeps against the stock server
+  (127.0.0.1:5122, PRC8_Tester; the 72 h soak is on 127.0.0.1:54519,
+  untouched): `Saved/legacy-wp5/cast_bait.nim` (31 frames,
+  oscillating legs around the goblin-encounter point) and
+  `cast_bait2.nim` (13 frames, long arrival legs + holds at goblin
+  boss / encounter point / tackle dummy / ghoul / beetles). Goal was
+  cast frames (anims 15–20/0x3d) — **none captured**: the module's
+  only casters are the goblin cleric-3s of the NW_GOBLINGRP encounter
+  (checked every area's git + blueprints via prc8.sqlite: everything
+  else is melee or plot), encounters spawn once per module load and
+  all static hostiles died in earlier sessions' sweeps, and the PC
+  delldavis is a barbarian-1 (BIC parsed from the server vault) with
+  no spells to cast. The frames still landed three wire findings.
+- **Landed (0.32.9):** (1) class 20 = commoner, bare in the class
+  sheet like 14/19 — the bait enter frames (shopkeep, Mr Ethereal)
+  stopped on it before; now in `KnownClassLayouts` and cast_1 decodes
+  whole (6 commands). (2) The standalone `A` item create (type 6)
+  decodes — body is exactly the P-slot 'A' shape: AddItemAppearanceTo-
+  Message + AddActiveItemPropertiesToMessage with nothing between the
+  id and the appearance (writer CreateNewLastUpdateObject 5cc06b →
+  5cc09a). (3) Active-item props are FOUR fields (WORD +0x0/+0x2/
+  +0x6, BYTE +0x9; writer loop 5a2a08–5a2a7b) = 7 bytes — the old
+  5-byte shape was what blocked every frame and had been masked by
+  empty transforms; caplive_14's P-slot morningstars (props count 0)
+  never exercised it. (4) ModelType rows added: 46 magicwand and 199
+  craft_magicrod are 2, 19 amulet / 24 miscsmall / 52 ring are 0 —
+  baseitems.2da row column 8 is ModelType (the header labels are
+  shifted by the row-id column; armor 16 → 3 and morningstar 47 → 2
+  stay wire-verified). Two live frames are pinned as tests:
+  capCast1Enter (class-20 sheet, whole frame) and capCast3Item (item
+  body fields incl. the four-field props, then the follow-up item `U`
+  with complement header 0xFFFFFFF0 — the pinned stop).
+- **Open, in order:** the item `U` complement header (doors'
+  0xFFFFFFF7 is the same style; the writer is UpdateLastUpdateObject
+  5cab40 — the creature-path WriteGameObjUpdate_UpdateObject returns
+  early for non-creatures at 5c7b1a); the six trailing bits of
+  caplive_62; the 0x80000 clear-BOOL variant. The cast bodies
+  (15–20/0x3d) and the 0.32.3 flag blocks STILL have no live bytes —
+  the route in is the client attack input, transcribed but NOT
+  implemented: `HandlePlayerToServerInputMessage` (6655b0) minor 0x02
+  = attack (one `ReadOBJECTIDServer` → `AddAttackActions(target, 0,
+  1, 0)`), minor 0x23 = talent on object (DWORD spell id, BYTE,
+  BYTE, FLOAT ×3). Encounters need a module reload to re-arm (server
+  restart or `-reloadwhenempty`), so attacking works only on a live
+  encounter — or write the attack input and hit the tackle dummy if
+  one respawns. Then remaining `G` panels; then the 72 h soak watch
+  (attempt 4, due 2027-01-01 ~05:31 EST — do not rebuild bin/newnw
+  over it) and the full-EE data refresh.
+- **Method notes:** baseitems.2da via `newnw dump twoda baseitems` —
+  the ModelType column is row column 8, NOT the header's position;
+  class-sheet flags: the writer tests rules-table +0x4f4 (domains) /
+  +0x4f8 (school) but `LoadClassInfo` never writes them directly, so
+  deriving layouts from the wire (try bare, the frame end arbitrates)
+  is cheaper than chasing the rules loader. Bait runs: the server
+  vault remembers the PC's last position (bait-2 spawned inside the
+  spent encounter point); 3 s legs never finish a walk — use one long
+  leg to arrive, then short hold legs. Encounters are one-shot per
+  module load: the tackle dummy (0x78C, fresh + hostile) spawned only
+  when its zone was entered for the first time that run. The scratch
+  trace harness is `Saved/legacy-wp5/scratch/trace_item.nim` (needs
+  the exported `parseCommand`); a failed `find`-whole-FS and the
+  container's /proc/1/mem (ptrace-blocked) both dead-end — don't
+  retry them for g_pRules reads.
+- **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
+  exit code + grep for `[FAILED]` (never `nimble test`); the reader is
+  two-stream; suite 328 OK exit 0 at 0.32.9.

@@ -343,16 +343,37 @@ open decisions). Execution plan: ACTION_PLAN.md.
   "gone" bit: 4 gone, 17 other-area); six trailing bit-buffer bits
   stay unexplained and pin the stop reason. Still 116/118 frames
   whole.
-  **Next:** the six trailing bits and the 0x80000 clear-BOOL variant;
-  then wire-verify the cast bodies (anims 15–20/0x3d) and
-  the 0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
-  them live (combat/spell near hostiles; the sweep harness is
-  `Saved/legacy-wp5/cap_live.nim`); then the remaining `G`
-  panels. Check layouts with the Nim parser against live bytes
-  (`Saved/legacy-wp5/scratch/dump_cap.nim`,
-  `scratch/dump_door.nim`; `capdec.py` "NEAR" parses
-  are permissive). Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59.
+  **Done (0.32.9):** two live bait runs (session #60,
+  `Saved/legacy-wp5/cast_bait{,2}.nim`) hunting combat/spell frames —
+  the module's casters never fired (goblin cleric-3s are the only
+  spell source; every encounter/static hostile is spent or dead and
+  the PC delldavis is a level-1 barbarian with no spells), but the
+  frames still landed three wire fixes: class 20 (commoner) is bare in
+  the class sheet — the bait enter frames decode whole with it in
+  `KnownClassLayouts`; the standalone `A` item create (type 6) decodes
+  (same body as the P-slot 'A': AddItemAppearance + AddActiveItem-
+  Properties, nothing between the id and the appearance) with active
+  props in the writer's four-field shape (WORD +0x0/+0x2/+0x6, BYTE
+  +0x9) — five bytes per prop was the old wrong shape; ModelType
+  table extended (46/199 → 2, 19/24/52 → 0, from baseitems.2da col 8
+  — the header column list is shifted, row column 8 is ModelType).
+  Two live frames pinned as tests (capCast1Enter complete; capCast3
+  item body + the follow-up `U` complement header 0xFFFFFFF0 stop).
+  Suite 328 OK exit 0.
+  **Next:** the item `U` complement header (0xFFFFFFF0) — doors
+  (0xFFFFFFF7) share the style; find the writer (UpdateLastUpdateObject
+  5cab40 path, not the creature WriteGameObjUpdate_UpdateObject) and
+  decode the ~0xC body; then the six trailing bits and the 0x80000
+  clear-BOOL variant; the cast bodies (anims 15–20/0x3d) and the
+  0.32.3 flag blocks still need a live trigger — attacking works only
+  with the client attack input (input minor 0x02: `ReadOBJECTIDServer`
+  then `AddAttackActions`; talent minor 0x23: DWORD spell, BYTE,
+  BYTE, 3 floats — transcribed 2026-12-31 from
+  `HandlePlayerToServerInputMessage` 6655b0, not implemented); then
+  remaining `G` panels; then 72 h soak watch (attempt 4, due
+  2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it), full-EE
+  data refresh. Details: `formats/legacy-protocol.md` WP5,
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

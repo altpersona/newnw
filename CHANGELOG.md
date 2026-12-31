@@ -1,5 +1,30 @@
 # CHANGELOG — newnw
 
+## 0.32.9 — 2026-12-31
+- M3.5 WP5 (work package still open). Two live bait runs against the stock
+  server (Saved/legacy-wp5/cast_bait.nim, cast_bait2.nim — capture dirs
+  scratch/cast/, scratch/cast2/) to provoke combat and spell frames; the
+  module's only casters (goblin cleric-3s in the NW_GOBLINGRP encounter,
+  area001) never fired — every encounter and static hostile is spent or
+  dead, and the PC (delldavis, barbarian 1) has no spells. The runs still
+  produced three wire findings:
+  - Class 20 (commoner — Mr Ethereal, the shopkeep) is bare in the class
+    sheet like 14/19; with the entry in KnownClassLayouts the bait enter
+    frames decode whole (cast_1: 6 commands complete).
+  - The standalone `A` item create (type 6) decodes: body = the same
+    AddItemAppearanceToMessage + AddActiveItemPropertiesToMessage shape as
+    the P-slot 'A' slot (writer 5cc06b/5cc09a write nothing between the id
+    and the appearance). Active-item properties are four fields per prop —
+    WORDs at +0x0/+0x2/+0x6 and a BYTE at +0x9 (writer 5a2a08-5a2a7b); the
+    old five-byte shape misaligned every later field. ModelType table
+    extended from baseitems.2da: 46 magicwand + 199 craft_magicrod are 2,
+    19 amulet + 24 miscsmall + 52 ring are 0; wire-checked on the bait
+    frames (cast_3 decodes to its exact end).
+  - The `U` that follows a standalone item create uses a complement-style
+    header (0xFFFFFFF0) like doors — not decoded yet; that stop reason is
+    pinned in the new live-frame test.
+- `parseCommand` exported for the scratch harnesses.
+
 ## 0.32.8 — 2026-12-31
 - M3.5 WP5 (work package still open). Adopted session #58's unfinished work
   (no commit) and finished the door-update decode it had started. The 0x2

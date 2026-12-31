@@ -79,6 +79,12 @@ const
   ## commands (type 6 and 9 objects torn down by the transition); six
   ## trailing bit-buffer bits stay unexplained.
   capLiveDoor = "500501f80000005505ffffffff01000000480dc012d212410a18020080f30000000000000000000000e51400001600550a18020080f7fffffffc057017d51538000000000000000000002e02000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000000803f1600e514000044063402008044062a02008044062b02008044062902008044062c02008044062502008044063302008044062802008044062602008044063202008044062d02008044062702008044063102008044062e02008044062f02008044063002008044063502008044062402008044091b02008044091a0200804409190200807e8e3c78000000"
+  ## Bait-run enter frame (2026-12-31): Mr Ethereal's create + appearance
+  ## + full update with the class 20 (commoner) sheet; decodes whole.
+  capCast1Enter = "500501570200005505ffffffff004400000b000c0000000b0049ffffffffffd50d0014000000d7000000ff59d25f00080000ffffffffffffffffffffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003a00410300410400412000412d00412e0041c20041020141250141410441ed0841a40941440b41520b41670b41280c41570d41fc0f41ff0f418b10414b1441dd1e41de1e41df1e41e11e41e21e41e31e41e41e41e51e41e61e41e81e41e91e41ea1e41ed1e41ee1e41ef1e41f31e41f41e41f51e41f71e41f91e41fa1e41fb1e41fc1e41021f41031f41041f41071f41081f41091f410a1f410b1f410d1f411c00416f0042470c42480c426b0c4221010700250101a40964520b64fc0f64ff0f648b10644b14640000004751020201cd070080ff01000301d2070080ff01004105210200809d889742f1364a410000a040000000000000803f0000000000000000000000000000500521020080ffff0b0000004d7220457468657265616c00000000dd00000000000000000000000000000000001300000000000000000000000000000000000000000000000000000000000000000000000000007600ffffffff0005440000007f02000000440000007f01000000440000007f20000000440000007f10000000440000007f4000000055052102008067390000981def04d2120081000000803f0000000000ffff0000000000c0da4400c05a45000600000000000000000000320032000114010000007f00009e130001"
+  ## Bait-run frame (2026-12-31): a standalone `A` item create (base 199)
+  ## followed by its `U` with the complement-style header 0xFFFFFFF3.
+  capCast3Item = "500501ea010000410635020080c70000000b000b000b000000000000000000000d000000526f64206f66204368616e67655ede0000010000000000000000000000020f0015050a00000f00d0000a000003ff0303000000000000550635020080f3ffffff7b1bf601d212e100000000000000000000ffff00000000000000000000000000000000000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000d000000526f64206f66204368616e67654106310200804b000000010000000000000000000f000000446565706572204461726b6e657373000000000100000000000000000000000000ff0000000000000000550631020080f3ffffff141cf3028616e100000000000000000000ffff00000000000000000000000000000000000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000f000000446565706572204461726b6e65737341062e02008024000000050000000000000000000a6301008b6001000100000000000000000000000000ff000000000000000055062e020080f3ffffff221bfe01d212e100000000000000000000ffff00000000000000000000000000000000000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000a6301007430650819a58392"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -151,6 +157,7 @@ proc itemState(w: var CNWWriter; localizedName: bool; props: int) =
   for i in 1 .. props:
     w.writeWord(uint16(10 * i))
     w.writeWord(uint16(10 * i + 1))
+    w.writeWord(uint16(10 * i + 2))
     w.writeByte(i.uint8)
   w.writeByte(0)
   w.writeByte(0xff)
@@ -1406,12 +1413,67 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check f[b + 4].name == "item.hasLocalizedName" and f[b + 4].uval == 0
     check f[b + 5].name == "item.customName" and f[b + 5].sval == "cloak"
     check f[b + 15].name == "item.props.count" and f[b + 15].uval == 2
-    check f[b + 16].uval == 10'u64 and f[b + 17].uval == 11'u64 and f[b + 18].uval == 1'u64
-    check f[b + 19].uval == 20'u64 and f[b + 21].uval == 2'u64
+    check f[b + 16].uval == 10'u64 and f[b + 17].uval == 11'u64 and
+      f[b + 18].uval == 12'u64 and f[b + 19].uval == 1'u64
+    check f[b + 20].uval == 20'u64 and f[b + 23].uval == 2'u64
     check f[^9].name == "item.literal"
     let v = parseGameObjUpdate(slotAdd(item))
     check not v.complete
     check v.stopReason == "item base 4 model type unknown"
+
+  test "live frame: class 20 (commoner) sheet is bare; the enter stream decodes whole":
+    ## caplive enter frame (2026-12-31 bait run): the shopkeep's class
+    ## sheet carries class 20, level 1 — the writer emits no extra bytes
+    ## for commoners, and with the bare entry the whole frame decodes.
+    let u = parseGameObjUpdate(fromHex(capCast1Enter))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 6
+    var sheet: ObjCommand
+    for c in u.commands:
+      if fieldIndex(c.fields, "class.count") >= 0:
+        sheet = c
+    check sheet.kind == ockUpdate and sheet.decoded
+    check sheet.objType == GouTypeCreature and sheet.id == 0x221'u32
+    let i = fieldIndex(sheet.fields, "class.count")
+    check sheet.fields[i].uval == 1'u64
+    check sheet.fields[i + 1].name == "class.id" and sheet.fields[i + 1].uval == 20'u64
+    check sheet.fields[i + 2].name == "class.level" and sheet.fields[i + 2].uval == 1'u64
+    check fieldIndex(sheet.fields, "class.school") < 0
+    check fieldIndex(sheet.fields, "class.domain1") < 0
+
+  test "live frame: the A item create body and its four-field props":
+    ## Standalone `A` type-6 create (2026-12-31 bait run): base item 199
+    ## (craft_magicrod, ModelType 2) — three model words, byte45a, an
+    ## empty transform, the localized name "Rod of Change" and two props
+    ## in the writer's four-field shape (WORDs +0x0/+0x2/+0x6, BYTE +0x9;
+    ## 5a2a08-5a2a7b). The record decodes to its exact end; the following
+    ## item `U` uses a complement-style header the parser does not read.
+    let u = parseGameObjUpdate(fromHex(capCast3Item))
+    check not u.complete
+    check u.stopReason == "update flags 0xFFFFFFF0 not decoded"
+    check u.commands.len == 2
+    let it = u.commands[0]
+    check it.kind == ockCreate and it.decoded and it.objType == GouTypeItem
+    check it.id == 0x235'u32
+    let f = it.fields
+    check f[0].name == "item.base" and f[0].uval == 199'u64
+    check f[1].name == "item.model" and f[1].uval == 11'u64
+    check f[4].name == "item.byte45a" and f[4].uval == 0'u64
+    check f[5].name == "xform.count" and f[5].uval == 0'u64
+    check f[7].name == "item.hasLocalizedName" and f[7].uval == 1'u64
+    check f[8].sval == "Rod of Change"
+    check f[9].name == "item.flag358" and f[9].uval == 1'u64
+    check f[10].name == "item.cost" and f[10].uval == 56926'u64
+    check fieldIndex(f, "item.props.count") == 18
+    check f[19].name == "item.prop.word0" and f[19].uval == 15'u64
+    check f[21].name == "item.prop.word6" and f[21].uval == 10'u64
+    check f[22].name == "item.prop.byte9" and f[22].uval == 0'u64
+    check f[27].name == "item.byte348"
+    check f[28].name == "item.literal" and f[28].uval == 255'u64
+    let it2 = u.commands[1]
+    check it2.kind == ockUpdate and not it2.decoded
+    check it2.objType == GouTypeItem and it2.id == 0x235'u32
 
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =

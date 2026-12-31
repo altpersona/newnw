@@ -886,6 +886,36 @@ Session log:
   (15–20/0x3d) and the 0.32.3 flag blocks live; then remaining `G`
   panels; then 72 h soak watch (attempt 4, due 2027-01-01 ~05:31 EST —
   do not rebuild bin/newnw over it), full-EE data refresh.
+- 2026-12-31 S60 (zai, segment #60) — M3.5 WP5 live-bait segment. #59's
+  tree was already committed AND documented (0.32.8 + its session log) —
+  nothing to adopt. Ran two capture sweeps hunting cast/combat frames:
+  `Saved/legacy-wp5/cast_bait.nim` (oscillating legs) and
+  `cast_bait2.nim` (long arrival legs + holds at the goblin boss, the
+  goblin-encounter point, the tackle dummy, ghoul, beetles; captures in
+  scratch/cast{,2}/). No cast animations: the module's only casters are
+  the goblin cleric-3s of NW_GOBLINGRP (blueprint-verified: everything
+  else in area001 is melee/plot), every encounter is spent per module
+  load and all static hostiles are dead after days of sessions, and the
+  PC (delldavis, barbarian 1 — BIC-parsed) has no spells, so the talent
+  input can't cast either. The 31+13 frames still produced: class 20
+  (commoner) bare in the sheet (cast_1 whole); the standalone `A` item
+  create body = the P-slot shape (AddItemAppearance + AddActiveItem-
+  Properties) with FOUR-field props (WORD +0x0/+0x2/+0x6, BYTE +0x9 —
+  the old 5-byte shape was the bug that blocked every frame);
+  ModelType 46/199 = 2 and 19/24/52 = 0 from baseitems.2da (column 8
+  is ModelType; the header labels are shifted). The follow-up item `U`
+  uses a complement header (0xFFFFFFF0, door-style ~0xF) — next decode
+  target, writer = UpdateLastUpdateObject 5cab40, not the creature
+  update writer. Also transcribed but unimplemented: the client attack
+  input (input minor 0x02, one ReadOBJECTIDServer → AddAttackActions)
+  and the talent input (minor 0x23: DWORD spell, BYTE, BYTE, 3 floats)
+  from HandlePlayerToServerInputMessage 6655b0 — that is the route to
+  live combat frames once the encounters reset (server restart or a
+  fresh area). Suite 328 OK exit 0, version 0.32.9. Progress stays
+  33/39 WPs (~85%). Next: the item `U` complement header; then the six
+  trailing bits + 0x80000 variant; cast bodies/0.32.3 flags still need
+  a live trigger; remaining `G` panels; 72 h soak watch (due 2027-01-01
+  ~05:31 EST — do not rebuild bin/newnw over it), full-EE data refresh.
 
 ## 2. Proposed source layout
 
