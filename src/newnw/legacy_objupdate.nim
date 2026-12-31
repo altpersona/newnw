@@ -523,6 +523,9 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
         gap("animation " & $anim & " body not decoded")
     if (c.flags and UpdCreatureAnimation) != 0:
       readAnimationTail(r, c)
+    if (c.flags and UpdLoopingVfx) != 0:
+      # A looping VFX count byte (WP5 creature flag table: 0x8 is a BYTE).
+      c.put("c.loopingvfx", uint64(r.readByte()))
     if (c.flags and UpdMovement) != 0:
       c.put("c.8cc", uint64(r.readWord()))
       let state = r.readByte()

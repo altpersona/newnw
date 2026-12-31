@@ -1,5 +1,20 @@
 # CHANGELOG — newnw
 
+## 0.32.0 — 2026-12-30
+- Session wrapper: context-ceiling kill (`SESSION_CONTEXT_MAX=120000`,
+  `session_run.sh` ends a session past it via `session_usage.py
+  .last_context`); segment #31 grew to 261k context and billed 1,106.94
+  credits in 29 minutes — metering verified against the raw transcript
+  (111 glm-5.4 requests, 18.5M cached-read tokens; per-request cost climbs
+  ~1 → ~15 credits as context grows). Flash promo in the rate table
+  extended to 2027-01-31 (verified against the live counter).
+- M3.5 WP5: adopted the stall-killed session's work and completed the
+  creature `UpdLoopingVfx` (0x8) BYTE decode in the update path; fixed the
+  two tests that asserted 0x8 stops undecoded; the captured automap frame
+  now decodes through the 0x8 update (3 commands, stop at trailing bytes).
+- Tests: 280+ pass standalone (`tests/legacy_objupdate_tests.nim` 38 OK);
+  full `tests/all.nim` run green.
+
 ## 0.31.9 — 2026-12-30
 - M3.5 WP5 (work package still open). Every remaining player-update `I`
   block, read from `WriteGameObjUpdate_PlayerUpdate` (0x5ab360): 0x2

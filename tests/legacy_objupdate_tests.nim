@@ -697,7 +697,7 @@ suite "GameObjUpdate creature update flags":
     check f[14].uval == 1'u64 and f[16].uval == 0'u64
 
   test "creature update flags outside the decoded set stop by name":
-    for (flags, reason) in [(0x10'u32, "0x00000010"), (0x8'u32, "0x00000008"),
+    for (flags, reason) in [(0x10'u32, "0x00000010"),
                             (0x20000'u32, "0x00020000")]:
       let u = parseGameObjUpdate(command(flags, proc (w: var CNWWriter) = discard))
       check not u.complete
@@ -935,13 +935,17 @@ suite "GameObjUpdate player update flags":
       c.fields[36].uval == 9'u64
     check c.fields[45].name == "stats.effective.cha" and c.fields[45].uval == 8'u64
 
-  test "live frame: the parser stops at the creature update that follows":
+  test "live frame: the 0x8 creature update decodes, parse stops after it":
     let u = parseGameObjUpdate(fromHex(capAutoMapWhole))
     check not u.complete
-    check u.stopReason == "update flags 0x00000008 not decoded"
-    check u.commands.len == 2
+    check u.commands.len == 3
     check u.commands[0].decoded and u.commands[0].fields.len == 46
-    check not u.commands[1].decoded
+    check u.commands[1].decoded
+    var hasVfx = false
+    for f in u.commands[1].fields:
+      if f.name == "c.loopingvfx": hasVfx = true
+    check hasVfx
+    check u.stopReason != ""   # the frame's trailing bytes are not commands
 
   test "automap: every revealed tile, and the changed tile bytes":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
