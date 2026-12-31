@@ -1191,3 +1191,49 @@ closed (M3.5 WP5 stays open).
   decoding. Then the remaining `G` panels; then 72 h soak watch/gate
   (attempt 4, `newnw-soak72` 0.31.1, due 2027-01-01 ~05:31 EST — do
   not rebuild `bin/newnw` over it), full-EE data refresh.
+
+## Handoff (2026-12-31, segment #48)
+
+Segment #48 adopted #47's unfinished work (killed at the 120k context
+ceiling; no commit, no tests) and landed it as 0.32.6.
+`nim c -r tests/all.nim` exit 0, 326 tests. No work package closed
+(M3.5 WP5 stays open).
+
+- **What #47 did:** transcribed the create-command door body (type 10)
+  from `CreateNewLastUpdateObject` + `AddDoorAppearanceToMessage`
+  (5a2560) into `parseCommand`: state dword (a second dword when state
+  is 0), the visual-transform record, the +0x510 name-variant bool
+  (1: localized name; 0: raw CExoString), then faction mismatch, the
+  +0xd8 word, three object bools, and the transition bool. Added
+  `item.byte45a` after the three model words of ModelType 2 item
+  records, base item 47 (doors) to `KnownBaseModelTypes` as ModelType
+  2, and class 14 to `KnownClassLayouts` (bare; entry ends at the
+  level byte).
+- **#48 wire verification:** the disassembly confirms the transition
+  bool is the body's final byte (5cc20e writes it, then jumps to the
+  join — nothing follows). On the preserved live frames: the five
+  item-47 frames (caplive_14 included) and the door frame caplive_62
+  now parse through the new bodies with the stream advancing exactly
+  to the next command boundary — 116/118 whole, up from 111/118.
+  Remaining stops: caplive_62's follow-up door update carries flags
+  0xFFFFFFF4 (the next decode target; its bytes are the wire
+  evidence), and caplive_99's documented tail overrun.
+- **0.32.5's suite was broken:** the two animation test failures that
+  surfaced reproduce at HEAD — 0.32.5 was verified against a stale
+  binary. Both are index typos in tests, not decoder bugs: the
+  count-overrun test expected 6 fields where a flag-false overrun
+  yields 5, and the animation-9 test checked the +0x78 nibble at
+  fields 8/18 where it sits at 7/17 (fields 8/18 are atk.word7a = 4).
+  Fixed both, updated the modelType-2 synthetic test for the new
+  byte, and added four tests: both door-body variants, class 14, and
+  caplive_62 embedded as hex (pins the door decode and the 0xFFFFFFF4
+  gap). Lesson: run the suite fresh (no `--run` reuse) before
+  claiming green — the sweep binary and the test binary are separate
+  builds.
+- **Next:** decode update flags 0xFFFFFFF4 (caplive_62's tail; the
+  stock writer's update switch is the source); then wire-verify the
+  cast bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks (0x10,
+  0x200, 0x20000–0x1000000) by triggering them live; then remaining
+  `G` panels; then 72 h soak watch/gate (attempt 4, `newnw-soak72`
+  0.31.1, due 2027-01-01 ~05:31 EST — do not rebuild `bin/newnw` over
+  it), full-EE data refresh.

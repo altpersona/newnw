@@ -728,17 +728,33 @@ reads `A P U`.
   `ModelType` (`baseitems.2da`; the byte at base-item +0x16): 0 →
   `WORD` model, 1 → `WORD` model + 6 × `BYTE` colours, 2 → 3 × `WORD`
   model, 3 → 19 × `WORD` part + 6 × `BYTE` colour + 19 × 6 × `BYTE`
-  layered colour; the visual-transform record; then, only for base
+  layered colour; ModelType 2 ends with one extra `BYTE` (+0x45a;
+  0.32.6, live-verified: the five item-47 frames stop without it, parse
+  whole with it); the visual-transform record; then, only for base
   item 16 (armor), `SHORT`; `BOOL` localized name — true:
   `CExoLocString`, false: `CExoString` custom name; `BOOL`; `DWORD`
   cost; `DWORD`; `BOOL` ×4; for build 8193.36.2+ `INT` +
   `CExoString`; `BYTE n` + n × (`WORD`, `WORD`, `BYTE`) active
   properties; `BYTE`; literal `BYTE` 255; 8 × `BYTE`. Only `ModelType`
   3 is on live bytes. The parser takes a base → `ModelType` table
-  (`KnownBaseModelTypes`: armor only) and stops on an unknown base.
+  (`KnownBaseModelTypes`: armor 16 as ModelType 3, doors 47 as
+  ModelType 2 — 0.32.6) and stops on an unknown base.
   Live: base 16, parts 6, 6, 16, 16, 4, 4, 17, 50, 0, 1, 1, 1, 1, 1,
   0, 0, 1, 1, 0; colours 0x0B, 0x0F, 0x0B, 3, 2, 0x0B; layered 255;
   strref 12902; cost 1; no properties.
+- `A` door (10, 0.32.6, live-verified on caplive_62; writer
+  `CreateNewLastUpdateObject` + `AddDoorAppearanceToMessage` 5a2560):
+  `DWORD` animation state (+ a second `DWORD` only when the state is
+  0), the visual-transform record, `BOOL` name variant (+0x510) —
+  true: localized name (`CExoLocString`), false: raw `CExoString`
+  (the link target); then `BOOL` reputation mismatch (`GetReputation`
+  compared against 0x59), `WORD` +0xd8, `BOOL` ×3 (+0x41c/+0x420/
+  +0xfc), and `BOOL` has-transition (+0x3c8 set, or its
+  `LookupTarget` resolves) — which ends the body (5cc20e writes it
+  and jumps to the join). Live: state 243, empty transform,
+  strRef 5349, mismatch 1, word 22, bools 0/0/0, transition 1. The
+  follow-up door `U` in the same frame stops at flags 0xFFFFFFF4
+  (undecoded).
 - `U` creature flags (0.31.6, live-verified: `cap_0`'s own-PC `U`
   0x3967 parses byte- and bit-exact; read from
   `WriteGameObjUpdate_UpdateObject` 0x5c7510), in emission order after

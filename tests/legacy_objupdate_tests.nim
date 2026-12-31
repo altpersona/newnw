@@ -67,6 +67,12 @@ const
     "000000000000000000000000000000000000000000000000000000000000000000" &
     "000000000000000000000000000000000000000000000000000000000000000000" &
     "0000000000803f0000000000000000e7ed94"
+  ## A live frame (caplive_62, 2026-12-31): an area-transition door's
+  ## create body — state, empty transform, localized name by strRef,
+  ## faction mismatch, the +0xd8 word, three object bools, the
+  ## transition bool — followed by a door update with flags no frame
+  ## exercises yet.
+  capLiveDoor = "500501f80000005505ffffffff01000000480dc012d212410a18020080f30000000000000000000000e51400001600550a18020080f7fffffffc057017d51538000000000000000000002e02000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000000803f1600e514000044063402008044062a02008044062b02008044062902008044062c02008044062502008044063302008044062802008044062602008044063202008044062d02008044062702008044063102008044062e02008044062f02008044063002008044063502008044062402008044091b02008044091a0200804409190200807e8e3c78000000"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -94,6 +100,10 @@ proc fieldIndex(f: seq[ObjField]; name: string): int =
     if x.name == name:
       return i
   -1
+
+proc names(f: seq[ObjField]): seq[string] =
+  for x in f:
+    result.add x.name
 
 proc slotAdd(item: proc (w: var CNWWriter)): string =
   ## A creature appearance command with one inventory slot add whose item
@@ -417,6 +427,95 @@ suite "GameObjUpdate command stream":
     check u.commands[0].fields.len == 0
     check u.stopReason == "update flags 0x02000000 not decoded"
 
+  test "door create body: named variant, empty transform":
+    # `CreateNewLastUpdateObject` door branch + `AddDoorAppearanceToMessage`
+    # (5a2560): state dword, the transform record, then the +0x510 variant
+    # bool — 1: localized name; 0: raw CExoString. The variants rejoin for
+    # the faction bool, the +0xd8 word, three object bools and the
+    # transition bool, which ends the body (5cc20e jumps to the join).
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('A'))
+    w.writeByte(10'u8)
+    w.writeObjectIdServer(0x00000218'u32)
+    w.writeDword(1'u32)               # door.animState
+    w.writeInt(0'i32)                 # xform.count
+    w.writeInt(0'i32)                 # xform.countAgain
+    w.writeBool(true)                 # door.hasLocName
+    w.writeCExoLocString(CExoLocString(text: "Door"))
+    w.writeBool(false)                # door.factionMismatch
+    w.writeWord(7'u16)                # door.wordD8
+    w.writeBool(true)                 # door.bool41c
+    w.writeBool(false)                # door.bool420
+    w.writeBool(true)                 # door.boolFc
+    w.writeBool(false)                # door.hasTransition
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 1
+    let d = u.commands[0]
+    check d.kind == ockCreate and d.objType == GouTypeDoor
+    check d.id == 0x218'u32
+    check names(d.fields) == ["door.animState", "xform.count", "xform.countAgain",
+                              "door.hasLocName", "door.name", "door.factionMismatch",
+                              "door.wordD8", "door.bool41c", "door.bool420",
+                              "door.boolFc", "door.hasTransition"]
+    check d.fields[0].uval == 1'u64
+    check d.fields[4].kind == ofkLocString and d.fields[4].sval == "Door"
+    check d.fields[6].uval == 7'u64
+    check d.fields[7].uval == 1'u64 and d.fields[9].uval == 1'u64
+
+  test "door create body: state-zero variant carries a second state and a raw string":
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('A'))
+    w.writeByte(10'u8)
+    w.writeObjectIdServer(0x00000219'u32)
+    w.writeDword(0'u32)               # door.animState
+    w.writeDword(2'u32)               # door.animState2 (only when state is 0)
+    w.writeInt(0'i32)
+    w.writeInt(0'i32)
+    w.writeBool(false)                # door.hasLocName
+    w.writeCExoString("ld_door_01")   # door.linkTo
+    w.writeBool(true)                 # door.factionMismatch
+    w.writeWord(0'u16)
+    w.writeBool(false)
+    w.writeBool(false)
+    w.writeBool(false)
+    w.writeBool(true)                 # door.hasTransition — final byte
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.stopReason == ""
+    let d = u.commands[0]
+    check d.kind == ockCreate and d.objType == GouTypeDoor
+    check names(d.fields) == ["door.animState", "door.animState2", "xform.count",
+                              "xform.countAgain", "door.hasLocName", "door.linkTo",
+                              "door.factionMismatch", "door.wordD8",
+                              "door.bool41c", "door.bool420", "door.boolFc",
+                              "door.hasTransition"]
+    check d.fields[0].uval == 0'u64 and d.fields[1].uval == 2'u64
+    check d.fields[5].sval == "ld_door_01"
+    check d.fields[6].uval == 1'u64
+
+  test "live frame: caplive_62 door create decodes, its update stops at 0xFFFFFFF4":
+    let u = parseGameObjUpdate(fromHex(capLiveDoor))
+    check not u.complete
+    check u.stopReason == "update flags 0xFFFFFFF4 not decoded"
+    check u.commands.len == 3
+    check u.commands[0].kind == ockUpdate and u.commands[0].decoded
+    let d = u.commands[1]
+    check d.kind == ockCreate and d.decoded and d.objType == GouTypeDoor
+    check d.id == 0x218'u32
+    check names(d.fields) == ["door.animState", "xform.count", "xform.countAgain",
+                              "door.hasLocName", "door.name.strRef",
+                              "door.factionMismatch", "door.wordD8",
+                              "door.bool41c", "door.bool420", "door.boolFc",
+                              "door.hasTransition"]
+    check d.fields[0].uval == 243'u64
+    check d.fields[4].uval == 5349'u64
+    check d.fields[5].uval == 1'u64 and d.fields[6].uval == 22'u64
+    check d.fields[10].uval == 1'u64
+    check u.commands[2].kind == ockUpdate and not u.commands[2].decoded
+    check u.commands[2].objType == GouTypeDoor and u.commands[2].id == 0x218'u32
+
   test "quickbar panel: two changed buttons decode per the writer":
     proc body(w: var CNWWriter) =
       w.writeByte(byte('G'))
@@ -558,10 +657,6 @@ proc command(flags: uint32; body: proc (w: var CNWWriter);
   body(w)
   w.finish()
 
-proc names(f: seq[ObjField]): seq[string] =
-  for x in f:
-    result.add x.name
-
 suite "GameObjUpdate creature update flags":
   test "portrait: a table id alone, a custom id with its resref":
     for (id, resRef) in [(354'u16, ""), (PortraitCustomFemale, "po_hu_f_01_"),
@@ -650,7 +745,7 @@ suite "GameObjUpdate creature update flags":
     check not u.complete
     check u.stopReason ==
         "animation path count 4097 exceeds 4096; the point payload is sized by server path state"
-    check u.commands[0].fields.len == 6
+    check u.commands[0].fields.len == 5
 
   test "talk, sit and conjure animations read their own bodies; a bare head truncates":
     for anim in [15'u16, 17'u16, 20'u16, 0x3d'u16]:
@@ -740,6 +835,28 @@ suite "GameObjUpdate creature update flags":
     check not u.complete
     check u.stopReason == "class 9 is not in the class layout table"
     check u.commands[0].fields[^1].name == "class.level"
+
+  test "class sheet: class 14 ends at the level byte":
+    # Class 14 joined the default table (0.32.6): a bare layout, no school
+    # or domain bytes — like class 19 on cap_2.
+    proc body(w: var CNWWriter) =
+      w.writeWord(0'u16)
+      w.writeCExoString("")
+      w.writeCExoString("")
+      w.writeByte(0'u8)
+      w.writeShort(0'i16)
+      w.writeShort(0'i16)
+      w.writeBool(false)
+      w.writeBool(false)
+      w.writeByte(1'u8)               # class.count
+      w.writeByte(14'u8)              # class.id
+      w.writeByte(3'u8)               # class.level
+    let u = parseGameObjUpdate(command(UpdSheet, body))
+    check u.complete
+    check u.stopReason == ""
+    let f = u.commands[0].fields
+    check f[^1].name == "class.level" and f[^1].uval == 3'u64
+    check f[^2].uval == 14'u64
 
   test "flag 0x8000 comes before the damage level, sheet and associate blocks":
     proc body(w: var CNWWriter) =
@@ -1000,7 +1117,7 @@ suite "GameObjUpdate creature update flags":
                        "anim.byte", "anim.wordB"]
     check f[3].uval == 0xab0'u64 and f[13].uval == 0xab1'u64
     check f[9].uval == 21'u64 and f[19].uval == 21'u64
-    check f[8].uval == 0xa'u64 and f[18].uval == 0xa'u64
+    check f[7].uval == 0xa'u64 and f[17].uval == 0xa'u64
     check f[10].uval == 1'u64 and f[11].uval == 0'u64
     check f[12].uval == 0x5'u64
 
@@ -1205,6 +1322,8 @@ test "inventory slot add: a cut-off item record is reported as truncated":
           w.writeWord(uint16(7 + i))
         for i in 1 .. colors:
           w.writeByte(i.uint8)
+        if modelType == 2:
+          w.writeByte(0x5a'u8)          # item.byte45a, wire-verified on caplive_14
         itemState(w, localizedName = true, props = 0)
       let u = parseGameObjUpdate(slotAdd(item), table)
       check u.complete
@@ -1216,7 +1335,11 @@ test "inventory slot add: a cut-off item record is reported as truncated":
       check f[b + words].name == "item.model"
       if colors > 0:
         check f[b + 2].name == "item.color" and f[b + 7].uval == 6'u64
-      check f.len == b + 1 + words + colors + 24
+      if modelType == 2:
+        check f[b + 1 + words].name == "item.byte45a" and
+          f[b + 1 + words].uval == 0x5a'u64
+      check f.len == b + 1 + words + colors + 24 +
+        (if modelType == 2: 1 else: 0)
 
   test "item record: custom name, properties and an unknown model type":
     proc item(w: var CNWWriter) =

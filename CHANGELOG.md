@@ -1,5 +1,32 @@
 # CHANGELOG — newnw
 
+## 0.32.6 — 2026-12-31
+- M3.5 WP5 (work package still open). Adopted session #47's unfinished work
+  (killed at the context ceiling before it committed): the create-command
+  door body (type 10) decodes per `CreateNewLastUpdateObject` +
+  `AddDoorAppearanceToMessage` (5a2560) — state dword (a second when state
+  is 0), the visual-transform record, the +0x510 name-variant bool
+  (localized name or raw CExoString), then faction mismatch, the +0xd8
+  word, three object bools and the transition bool, which ends the body.
+  Item records with ModelType 2 gained the `item.byte45a` byte after the
+  three model words, and base item 47 (doors) joined the model-type table
+  as ModelType 2; class 14 joined the default class layouts (bare, ends at
+  the level byte).
+- Wire-verified on the preserved live frames: the five item-47 frames
+  (caplive_14 included) and the door frame caplive_62 now parse through the
+  new bodies with the stream advancing exactly to the next command —
+  116/118 frames whole, up from 111/118. The two remaining stops: caplive_62's
+  follow-up door update carries flags 0xFFFFFFF4 (not exercised anywhere
+  yet — next decode target), and caplive_99's known tail-overrun stop.
+- Fixed two index typos in tests committed with 0.32.5 (that suite never
+  actually ran green — it was verified against a stale binary): the
+  count-overrun test expected 6 fields where a flag-false overrun yields 5,
+  and the animation-9 test checked the +0x78 nibble at field 8 where it
+  sits at field 7 (field 8 is atk.word7a). New synthetic round-trip tests
+  for both door-body variants, class 14, and the modelType-2 byte; the
+  caplive_62 hex is embedded as a live-frame test pinning the door decode
+  and the new 0xFFFFFFF4 gap. Suite: 326 tests, exit 0.
+
 ## 0.32.5 — 2026-12-31
 - M3.5 WP5 (work package still open). Adopted session #45's wire-verification
   round (killed at the context ceiling before it could commit): a live

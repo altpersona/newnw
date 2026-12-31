@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5 — cast bodies + new flag blocks still wire-pending) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6 — 116/118 live frames whole — cast bodies, new flag blocks, and the door-update flags 0xFFFFFFF4 still wire-pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -835,6 +835,34 @@ Session log:
   ModelType 47 and create object type 10 are new gaps on live bytes;
   then the remaining `G` panels; then 72 h soak watch/gate (attempt
   4, due 2027-01-01 ~05:31 EST), full-EE data refresh.
+- 2026-12-31 S48 (zai, segment #48) — M3.5 WP5 adopted #47's uncommitted
+  tree (killed at the 120k context ceiling; no log entry, no tests). #47
+  had transcribed the create-command door body (type 10) from
+  `CreateNewLastUpdateObject` + `AddDoorAppearanceToMessage` (5a2560):
+  state dword (a second when state is 0), visual-transform record, the
+  +0x510 name-variant bool (localized name or raw CExoString), then
+  faction mismatch, +0xd8 word, three object bools, transition bool —
+  which disassembly shows is the body's final byte (5cc20e jumps to the
+  join), so nothing follows it. It also added `item.byte45a` to ModelType
+  2 item records, base item 47 as ModelType 2, and class 14 as a bare
+  class layout. #48 wire-verified the lot on the preserved frames: the
+  five item-47 frames (caplive_14) and the door frame (caplive_62) now
+  parse through the new bodies with the stream advancing exactly to the
+  next command — 116/118 whole, up from 111/118. Remaining stops:
+  caplive_62's follow-up door update has flags 0xFFFFFFF4 (next decode
+  target), caplive_99's documented tail overrun. Also found 0.32.5's
+  suite was committed broken (verified against a stale binary): two
+  index typos in tests fixed (count-overrun expects 5 fields not 6;
+  anim-9 nibble78 at field 7 not 8), the modelType-2 synthetic test
+  gained the byte, and four new tests landed (both door variants, class
+  14, caplive_62 as a live-frame hex test pinning the door decode and
+  the 0xFFFFFFF4 gap). Version 0.32.6, 326 tests exit 0. Progress stays
+  33/39 WPs (~85%). Next: decode the door-update flags 0xFFFFFFF4
+  (caplive_62's tail is the wire evidence; the stock writer's update
+  switch has the answer); then wire-verify cast bodies (15–20/0x3d) and
+  the 0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
+  them live; then remaining `G` panels; then 72 h soak watch/gate
+  (attempt 4, due 2027-01-01 ~05:31 EST), full-EE data refresh.
 
 ## 2. Proposed source layout
 

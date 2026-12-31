@@ -26,6 +26,7 @@ const
   LGuiPanel* = 0x47'u8
 
   GouTypeCreature* = 5'u8
+  GouTypeDoor* = 10'u8
 
   ## `baseitems.2da` row the stock item state writer singles out.
   BaseItemArmor* = 16'u32
@@ -161,9 +162,10 @@ type
     modelType*: uint8
 
 const
-  ## Only the row verified on live frames is built in; pass more from the
+  ## Only rows verified on live frames are built in; pass more from the
   ## content DB (`baseitems`, column `ModelType`).
-  KnownBaseModelTypes* = [BaseModelType(base: BaseItemArmor, modelType: 3'u8)]
+  KnownBaseModelTypes* = [BaseModelType(base: BaseItemArmor, modelType: 3'u8),
+    BaseModelType(base: 47'u32, modelType: 2'u8)]
   ## visualeffects.2da rows whose `Type_FD` is B or P: `GetIsBeam` is true
   ## for them and the wire carries a target id plus a type byte. Read off
   ## the corpus DB on 2026-12-30; pass more from the content DB.
@@ -185,7 +187,8 @@ const
   ## Only the classes on live frames are built in (no extra bytes); pass
   ## more (school/domain flags) from the content DB. Class 19 verified on
   ## the cap_2 frame 2026-12-30: its sheet entry ends at the level byte.
-  KnownClassLayouts* = [ClassLayout(cls: 0'u8), ClassLayout(cls: 19'u8)]
+  KnownClassLayouts* = [ClassLayout(cls: 0'u8), ClassLayout(cls: 14'u8),
+    ClassLayout(cls: 19'u8)]
 
 type
   LayoutGap* = object of CatchableError
@@ -283,6 +286,7 @@ proc readItemAppearance(r: var CNWReader; c: var ObjCommand;
   of 2:
     for i in 0 ..< 3:
       c.put("item.model", uint64(r.readWord()))
+    c.put("item.byte45a", uint64(r.readByte()))
   of 3:
     for i in 0 ..< 19:
       c.put("item.part", uint64(r.readWord()))
@@ -560,12 +564,38 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     c.kind = ockCreate
     c.objType = r.readByte()
     c.id = r.readDword() and not ObjectIdListTypeFlag
-    if c.objType != GouTypeCreature:
+    case c.objType
+    of GouTypeDoor:
+      # `CreateNewLastUpdateObject` door branch + `AddDoorAppearanceToMessage`
+      # 5a2560: state DWORD (a second DWORD when the state is 0), the
+      # transform record, then the literal BOOL splits the two +0x510
+      # variants — 1: the door's localized name; 0: a raw CExoString.
+      let state = r.readDword()
+      c.put("door.animState", uint64(state))
+      if state == 0:
+        c.put("door.animState2", uint64(r.readDword()))
+      readVisualTransform(r, c)
+      let named = r.readBool()
+      c.put("door.hasLocName", named)
+      if named:
+        readLocString(r, c, "door.name")
+      else:
+        c.put("door.linkTo", r.readCExoString())
+      # the two variants rejoin: faction mismatch, animation WORD, three
+      # object BOOLs, then has-transition (+0x3c8 or a resolvable target)
+      c.put("door.factionMismatch", r.readBool())
+      c.put("door.wordD8", uint64(r.readWord()))
+      for n in ["door.bool41c", "door.bool420", "door.boolFc"]:
+        c.put(n, r.readBool())
+      c.put("door.hasTransition", r.readBool())
+    of GouTypeCreature:
+      # the creature branch only: the other types carry no position block
+      for n in ["pos.x", "pos.y", "pos.z", "orient.x", "orient.y", "orient.z"]:
+        c.put(n, r.readFloat())
+      c.put("tailWord", uint64(r.readWord()))
+      readVisualTransform(r, c)
+    else:
       gap("create body for object type " & $c.objType & " not decoded")
-    for n in ["pos.x", "pos.y", "pos.z", "orient.x", "orient.y", "orient.z"]:
-      c.put(n, r.readFloat())
-    c.put("tailWord", uint64(r.readWord()))
-    readVisualTransform(r, c)
   of LAppearance:
     c.kind = ockAppearance
     c.objType = r.readByte()

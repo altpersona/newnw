@@ -310,15 +310,26 @@ open decisions). Execution plan: ACTION_PLAN.md.
   server path state, unknowable to a passive observer. Frames kept:
   `Saved/legacy-wp5/caplive_*.bin` (79/81 anim 9; 99 tail overrun;
   14 item ModelType 47 gap; 62 create object type 10 gap).
-  **Next:** wire-verify the cast bodies (anims 15–20/0x3d) and the
-  0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
+  **Done (0.32.6):** adopted #47's uncommitted decodes and wire-verified
+  them on the preserved frames: the `A` door body (type 10 — state
+  dword + optional second, transform, +0x510 name variant, faction
+  mismatch, +0xd8 word, three object bools, transition bool which ends
+  the body), `item.byte45a` on ModelType 2 records with base item 47
+  as ModelType 2, and class 14 as a bare class layout. The five
+  item-47 frames (caplive_14) and the door frame (caplive_62) parse
+  through the new bodies to the exact next-command boundary — 116/118
+  frames whole, up from 111/118. Also fixed two index typos in 0.32.5's
+  tests (that suite never ran green: stale-binary verification).
+  **Next:** the door update in caplive_62's tail stops at flags
+  0xFFFFFFF4 — decode that flag word (stock writer's update switch is
+  the source); then wire-verify the cast bodies (anims 15–20/0x3d) and
+  the 0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
   them live (combat/spell near hostiles; the sweep harness is
-  `Saved/legacy-wp5/cap_live.nim`); item ModelType 47 and create
-  object type 10 are new live-byte gaps; then the remaining `G`
+  `Saved/legacy-wp5/cap_live.nim`); then the remaining `G`
   panels. Check layouts with the Nim parser against live bytes
   (`Saved/legacy-wp5/scratch/dump_cap.nim`; `capdec.py` "NEAR" parses
   are permissive). Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #44/#46.
+  `DEV_NOTES.md` handoff #46/#48.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
