@@ -1,5 +1,21 @@
 # CHANGELOG — newnw
 
+## 0.32.2 — 2026-12-30
+- M3.5 WP5 (work package still open). Adopted session #39's work (killed
+  at the context ceiling before commit): the `G` GUI-panel command
+  (0x47) — the `Q` quickbar panel decodes per
+  `WriteGameObjUpdate_UpdateQuickbarItemUseCount` (0x5a6e40): changed
+  button count (sanity bound `MaxQuickbarButtons`, 36), then per button
+  slot, object type, item id, the raw low byte of the button's +0x50
+  field, and the item's remaining active-property uses. Other panel ids
+  stop with a reason. Class 19 joined `KnownClassLayouts` (sheet entry
+  ends at the level byte — verified on the tackle dummy of the cap_2
+  frame); unknown-class gap message reworded. The whole cap_2 frame
+  (618 bytes, own-PC 0x4400, 0xD5FF player update, quickbar panel,
+  tackle dummy create/appearance/update) now decodes `complete` —
+  session #39's hand-pasted hex for it was corrupt (7 bytes dropped);
+  regenerated from `cap_2.bin`. +3 tests → 318/318.
+
 ## 0.32.1 — 2026-12-30
 - M3.5 WP5 (work package still open). Adopted session #38's work (killed
   at the context ceiling before commit): the looping-visual-effect diff

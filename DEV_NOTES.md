@@ -1024,3 +1024,39 @@ closed (M3.5 WP5 stays open). No uncommitted work in the tree.
 - Stock server docker `legacy-wp5` is still up; keep it until WP5 is
   verified. Soak attempt #4 (`newnw-soak72`, 0.31.1) is unchanged; do
   not rebuild `bin/newnw` over it.
+
+## Handoff (2026-12-30, segment #40)
+
+Segment #40 adopted #39's unfinished work (killed at the 123k context
+ceiling before its tests ran) and finished it. Tree at 0.32.2;
+`nim c -r tests/all.nim` exit 0, 318 tests. No work package closed
+(M3.5 WP5 stays open).
+
+- **Landed (0.32.2):** the `G` GUI-panel command (0x47, #39's
+  transcription of `WriteGameObjUpdate_UpdateQuickbarItemUseCount`,
+  0x5a6e40): panel byte `Q` quickbar — changed-button count (sanity
+  bound `MaxQuickbarButtons` 36; the stock writer walks 0x24), then per
+  button slot, object type, item id, the raw low byte of the button's
+  +0x50 field, and the item's remaining active-property uses. Other
+  panel ids stop with "GUI panel 0xNN not decoded". Class 19 joined
+  `KnownClassLayouts` (sheet entry ends at the level byte; verified on
+  cap_2's tackle dummy). Whole `cap_2` (618 bytes) now decodes
+  `complete`, 6 commands: own-PC `U` 0x4400, `I` 0xD5FF (179 fields),
+  quickbar panel (slots 2/3 → items 0x774/0x779, one use left each),
+  tackle dummy `C`/`P`/`U` (class 19 level 2).
+- **#39's `capGuiPanelsWhole` hex was corrupt** — hand-pasting 618
+  bytes dropped 7 around offset 131, so the own-PC party block read
+  into the player update and the frame truncated. Regenerated straight
+  from `Saved/legacy-wp5/cap_2.bin` and verified byte-equal. Lesson:
+  never hand-paste capture hex into tests; generate the rows from the
+  raw file (scratch scripts from this segment: `gen_cap.py` produces
+  const rows, `check_const.py` compares a const against the raw
+  capture).
+- **Next:** creature `U` flags 0x10, 0x200, 0x20000 and up (cap_3's
+  remaining body — its `I` 0x2A00 already decodes exact), then the
+  remaining `G` panels (ids unknown; the stock writer's panel switch is
+  the place to read), then the animations 9, 15–20, 0x3d bodies; then
+  72 h soak watch/gate (attempt 4, `newnw-soak72` 0.31.1, due
+  2027-01-01 ~05:31 EST — do not rebuild `bin/newnw` over it), full-EE
+  data refresh. Disassembly tools unchanged: `Saved/legacy-wp5/scratch/
+  dis.py`, `cutframe.py`; stock docker `legacy-wp5` still up.

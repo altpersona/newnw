@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -734,6 +734,32 @@ Session log:
   watch/gate (attempt 4, 0.31.1, due 2027-01-01 ~05:31 EST), full-EE
   data refresh. #31's method note: at most one disassembly-transcription
   agent per segment — three took the segment 218 → 1088 credits.
+
+- 2026-12-30 S38+S39 (zai, segments #38/#39, adopted and committed by
+  #40) — M3.5 WP5 the `G` GUI-panel command (0x47); no WP closed. #38
+  decoded the creature `U` 0x8 looping-VFX body (committed as 0.32.0/
+  0.32.1); #39 then transcribed `WriteGameObjUpdate_UpdateQuickbarItemUseCount`
+  (0x5a6e40) — panel byte `Q`, changed-button count (sanity bound
+  `MaxQuickbarButtons` 36; the stock writer walks 0x24), then per
+  button the slot, object type, item id, the raw low byte of the
+  button's +0x50 field, and the item's remaining active-property uses —
+  and added class 19 to `KnownClassLayouts` (its sheet entry ends at
+  the level byte; the tackle dummy has no school/domains), but was
+  killed at the 123k context ceiling before its whole-frame test
+  passed. #40 adopted the tree: fixed the compile error in the second
+  quickbar test, found the hand-pasted `capGuiPanelsWhole` hex corrupt
+  (7 bytes dropped around offset 131 — it diverged from `cap_2.bin`
+  and the party block ran into the player update), regenerated it from
+  the raw capture, and completed the test. The whole 618-byte cap_2
+  frame now decodes `complete`: own-PC `U` 0x4400, `I` 0xD5FF (179
+  fields), quickbar panel (slots 2/3 → items 0x774/0x779), tackle
+  dummy `C`/`P`/`U` (class 19 level 2). Unknown panel ids stop with a
+  reason. +3 tests → 318/318. Version 0.32.2. Progress stays 33/39
+  WPs (~85%). Next: M3.5 WP5 — creature `U` flags 0x10, 0x200,
+  0x20000 and up (cap_3's remaining body), then the remaining `G`
+  panels, then the animations 9, 15–20, 0x3d bodies; then 72 h soak
+  watch/gate (attempt 4, due 2027-01-01 ~05:31 EST), full-EE data
+  refresh.
 
 ## 2. Proposed source layout
 

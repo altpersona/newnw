@@ -266,8 +266,17 @@ open decisions). Execution plan: ACTION_PLAN.md.
   BOOL, per entry ten float/int sub-blocks, short form stops after two
   ints). The captured automap frame now decodes whole (2 commands,
   complete).
-  **Next:** creature `U` flags 0x10, 0x200, 0x20000 and up, then the
-  `G` panel commands, then the animations 9, 15–20, 0x3d bodies. Read
+  **Done (0.32.2):** the `G` GUI-panel command (0x47) with the `Q`
+  quickbar panel (session #39's work, adopted after its context-ceiling
+  kill; its hand-pasted cap_2 hex was corrupt — regenerated from
+  `cap_2.bin`): changed-button count (bound 36), then per button slot,
+  object type, item id, the raw +0x50 low byte, and the item's
+  remaining active-property uses. Class 19 joined `KnownClassLayouts`
+  (sheet entry ends at the level byte). The whole cap_2 frame now
+  decodes `complete` (6 commands). Other panel ids stop with a reason.
+  **Next:** creature `U` flags 0x10, 0x200, 0x20000 and up (cap_3's
+  remaining body), then the remaining `G` panels, then the animations
+  9, 15–20, 0x3d bodies. Read
   the stock writer's disassembly first (`Saved/legacy-wp5/scratch/
   dis.py` gives annotated dumps; `cutframe.py` cuts frames after a
   command); `capdec.py` "NEAR" parses are permissive, so check layouts

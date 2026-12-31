@@ -23,6 +23,7 @@ const
   LUpdate* = 0x55'u8
   LDestroy* = 0x44'u8
   LPlayerUpdate* = 0x49'u8
+  LGuiPanel* = 0x47'u8
 
   GouTypeCreature* = 5'u8
 
@@ -62,6 +63,9 @@ const
   MaxAnimationPaths* = 4096
   ## A looping-visual-effect diff's changed effects; a sanity bound.
   MaxLoopingVfx* = 256
+  ## The quickbar panel's changed buttons: the stock writer walks 0x24
+  ## buttons; a sanity bound.
+  MaxQuickbarButtons* = 36
   AppNames* = 0x0400'u32
   AppEquipList* = 0x0100'u32
   AppInventory* = 0x0200'u32
@@ -113,7 +117,8 @@ type
     sval*: string       ## ofkString, ofkLocString
 
   ObjCommandKind* = enum
-    ockCreate, ockAppearance, ockUpdate, ockDestroy, ockPlayerUpdate, ockUnknown
+    ockCreate, ockAppearance, ockUpdate, ockDestroy, ockPlayerUpdate,
+    ockGuiPanel, ockUnknown
 
   ObjCommand* = object
     kind*: ObjCommandKind
@@ -157,8 +162,10 @@ type
     domains*: bool
 
 const
-  ## Only the class on the live frame is built in (no extra bytes).
-  KnownClassLayouts* = [ClassLayout(cls: 0'u8)]
+  ## Only the classes on live frames are built in (no extra bytes); pass
+  ## more (school/domain flags) from the content DB. Class 19 verified on
+  ## the cap_2 frame 2026-12-30: its sheet entry ends at the level byte.
+  KnownClassLayouts* = [ClassLayout(cls: 0'u8), ClassLayout(cls: 19'u8)]
 
 type
   LayoutGap* = object of CatchableError
@@ -329,7 +336,7 @@ proc readSheet(r: var CNWReader; c: var ObjCommand;
     c.put("class.level", uint64(r.readByte()))
     let layout = classLayoutOf(classes, cls)
     if layout < 0:
-      gap("class " & $cls & " extra bytes unknown")
+      gap("class " & $cls & " is not in the class layout table")
     if classes[layout].spellcaster:
       c.put("class.school", uint64(r.readByte()))
     if classes[layout].domains:
@@ -447,6 +454,22 @@ proc readLoopingVfx(r: var CNWReader; c: var ObjCommand;
       c.put("vfx.target", uint64(r.readDword() and not ObjectIdListTypeFlag))
       c.put("vfx.type", uint64(r.readByte()))
     readVisualTransform(r, c)
+
+proc readQuickbarPanel(r: var CNWReader; c: var ObjCommand) =
+  ## `WriteGameObjUpdate_UpdateQuickbarItemUseCount` (0x5a6e40): a count of
+  ## changed buttons (the writer walks 0x24), then per button the slot,
+  ## its object type, the item's id, the raw low byte of the button's
+  ## +0x50 field, and the item's remaining active-property uses.
+  let count = int(r.readByte())
+  c.put("qb.count", uint64(count))
+  if count > MaxQuickbarButtons:
+    gap("quickbar count " & $count & " out of range")
+  for i in 0 ..< count:
+    c.put("qb.slot", uint64(r.readByte()))
+    c.put("qb.objtype", uint64(r.readByte()))
+    c.put("qb.item", uint64(r.readDword() and not ObjectIdListTypeFlag))
+    c.put("qb.itemdata", uint64(r.readByte()))
+    c.put("qb.uses", uint64(r.readWord()))
 
 proc parseCommand(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
@@ -649,6 +672,15 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
     # The stock writer ends every destroy with one flag: the object is gone,
     # or is in another area than the player's.
     c.put("gone", r.readBool())
+  of LGuiPanel:
+    c.kind = ockGuiPanel
+    let panel = r.readByte()
+    case panel
+    of 'Q'.byte:
+      c.put("g.panel", "Q")
+      readQuickbarPanel(r, c)
+    else:
+      gap("GUI panel 0x" & panel.int64.toHex(2) & " not decoded")
   of LPlayerUpdate:
     c.kind = ockPlayerUpdate
     c.id = r.readDword() and not ObjectIdListTypeFlag

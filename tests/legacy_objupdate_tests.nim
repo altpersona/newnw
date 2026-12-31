@@ -67,6 +67,27 @@ const
     "000000000000000000000000000000000000000000000000000000000000000000" &
     "000000000000000000000000000000000000000000000000000000000000000000" &
     "0000000000803f0000000000000000e7ed94"
+  ## The whole second capture as captured: the own-PC update, the player
+  ## update, the quickbar GUI panel, the tackle dummy's create, appearance
+  ## and full update (class 19 sheet entry without school or domains).
+  capGuiPanelsWhole = "500501660200005505ffffffff004400000b000c0000000b0049ffffffffffd50d001400" &
+    "0000d8000000ff59d25f00080000ffffffffffffffffffffffff00000000000000000000" &
+    "000000000000000000000000000000000000000000000000000000000000000000000000" &
+    "0000000000000000000000000000000000000000000000003a0041030041040041200041" &
+    "2d00412e0041c20041020141250141410441ed0841a40941440b41520b41670b41280c41" &
+    "570d41fc0f41ff0f418b10414b1441dd1e41de1e41df1e41e11e41e21e41e31e41e41e41" &
+    "e51e41e61e41e81e41e91e41ea1e41ed1e41ee1e41ef1e41f31e41f41e41f51e41f71e41" &
+    "f91e41fa1e41fb1e41fc1e41021f41031f41041f41071f41081f41091f410a1f410b1f41" &
+    "0d1f411c00416f0042470c42480c426b0c4221010700250101a40964520b64fc0f64ff0f" &
+    "648b10644b1464000000475102020174070080ff0100030179070080ff010041058c0700" &
+    "80681b1f42bd5586410000a0400000803f00000000000000000000000000000000000050" &
+    "058c070080ffff1a0000005461636b6c652044756d6d792028436f6c6420496d6d756e65" &
+    "2900000000c30000000000cd000000cd0000000000000013000000000000000000000000" &
+    "00000000000000000000000000000000000000000000000000006d00ffffffff00054400" &
+    "00007f02000000440000007f01000000440000007f20000000440000007f100000004400" &
+    "00007f4000000055058c07008067390000890f8f06d212a862010000803f0000000000fd" &
+    "ff000000020000000000000000000600000000000000000000000032000113020000007f" &
+    "00009e13600c"
 
 proc fieldIndex(f: seq[ObjField]; name: string): int =
   for i, x in f:
@@ -396,6 +417,121 @@ suite "GameObjUpdate command stream":
     check u.commands[0].fields.len == 0
     check u.stopReason == "update flags 0x00020000 not decoded"
 
+  test "quickbar panel: two changed buttons decode per the writer":
+    proc body(w: var CNWWriter) =
+      w.writeByte(byte('G'))
+      w.writeByte(byte('Q'))
+      w.writeByte(2'u8)
+      w.writeByte(2'u8)               # quickbar slot
+      w.writeByte(1'u8)               # button object type: item
+      w.writeObjectIdServer(0x80000774'u32)
+      w.writeByte(0xff'u8)            # raw low byte of the button's +0x50
+      w.writeWord(1'u16)              # uses left
+      w.writeByte(3'u8)
+      w.writeByte(1'u8)
+      w.writeObjectIdServer(0x80000779'u32)
+      w.writeByte(0xff'u8)
+      w.writeWord(1'u16)
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('A'))
+    w.writeByte(5'u8)
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    for f in [72.0'f32, 8.0'f32, 5.0'f32, 0.0'f32, 1.0'f32, 0.0'f32]:
+      w.writeFloat(f)
+    w.writeWord(0'u16)
+    w.writeInt(0'i32)
+    w.writeInt(0'i32)
+    body(w)
+    let u = parseGameObjUpdate(w.finish())
+    check u.complete
+    check u.commands.len == 2
+    let g = u.commands[1]
+    check g.kind == ockGuiPanel and g.decoded
+    let c = fieldIndex(g.fields, "qb.count")
+    check c > 0
+    check g.fields[c - 1].name == "g.panel" and g.fields[c - 1].sval == "Q"
+    check g.fields[c].uval == 2'u64
+    check g.fields[c + 1].name == "qb.slot" and g.fields[c + 1].uval == 2'u64
+    check g.fields[c + 2].name == "qb.objtype" and g.fields[c + 2].uval == 1'u64
+    check g.fields[c + 3].name == "qb.item" and g.fields[c + 3].uval == 0x774'u64
+    check g.fields[c + 4].name == "qb.itemdata" and g.fields[c + 4].uval == 0xff'u64
+    check g.fields[c + 5].name == "qb.uses" and g.fields[c + 5].uval == 1'u64
+    check g.fields[c + 6].name == "qb.slot" and g.fields[c + 6].uval == 3'u64
+    check g.fields[c + 8].name == "qb.item" and g.fields[c + 8].uval == 0x779'u64
+
+  test "quickbar count above the bound and other panels stop":
+    proc body(w: var CNWWriter; count: uint8; panel: uint8) =
+      w.writeByte(byte('G'))
+      w.writeByte(panel)
+      w.writeByte(count)
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('A'))
+    w.writeByte(5'u8)
+    w.writeObjectIdServer(0x7FFFFFFF'u32)
+    for f in [72.0'f32, 8.0'f32, 5.0'f32, 0.0'f32, 1.0'f32, 0.0'f32]:
+      w.writeFloat(f)
+    w.writeWord(0'u16)
+    w.writeInt(0'i32)
+    w.writeInt(0'i32)
+    w.writeByte(byte('G'))
+    w.writeByte(byte('Q'))
+    w.writeByte(37'u8)
+    let u = parseGameObjUpdate(w.finish())
+    check not u.complete
+    check u.stopReason == "quickbar count 37 out of range"
+    var v = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    v.writeByte(byte('A'))
+    v.writeByte(5'u8)
+    v.writeObjectIdServer(0x7FFFFFFF'u32)
+    for f in [72.0'f32, 8.0'f32, 5.0'f32, 0.0'f32, 1.0'f32, 0.0'f32]:
+      v.writeFloat(f)
+    v.writeWord(0'u16)
+    v.writeInt(0'i32)
+    v.writeInt(0'i32)
+    body(v, 1'u8, byte('S'))
+    let x = parseGameObjUpdate(v.finish())
+    check not x.complete
+    check x.stopReason == "GUI panel 0x53 not decoded"
+
+  test "live frame: cap_2 decodes whole through the quickbar panel":
+    ## The whole second capture: the own PC's hit-point/party update, the
+    ## first full player update, the quickbar GUI panel, and the tackle
+    ## dummy's create, appearance and full update (a class 19 sheet entry
+    ## ends at the level byte: no school or domains).
+    let u = parseGameObjUpdate(fromHex(capGuiPanelsWhole))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 6
+    check u.commands[0].kind == ockUpdate and u.commands[0].decoded
+    check u.commands[0].flags == 0x4400'u32
+    let p = u.commands[1]
+    check p.kind == ockPlayerUpdate and p.decoded and p.flags == 0xD5FF'u32
+    check p.fields.len == 179
+    let g = u.commands[2]
+    check g.kind == ockGuiPanel and g.decoded
+    let q = fieldIndex(g.fields, "qb.count")
+    check q > 0 and g.fields[q].uval == 2'u64
+    check g.fields[q - 1].sval == "Q"
+    check g.fields[q + 1].uval == 2'u64 and g.fields[q + 2].uval == 1'u64 and
+      g.fields[q + 3].uval == 0x774'u64
+    check g.fields[q + 6].uval == 3'u64 and g.fields[q + 8].uval == 0x779'u64
+    check g.fields.len == q + 11
+    let k = u.commands[3]
+    check k.kind == ockCreate and k.decoded
+    check k.fields[0].fval > 39.7'f32 and k.fields[0].fval < 39.8'f32
+    let a = u.commands[4]
+    check a.kind == ockAppearance and a.decoded
+    check fieldIndex(a.fields, "firstName") > 0
+    check a.fields[1].sval == "Tackle Dummy (Cold Immune)"
+    check a.fields[36].name == "inventory.count" and a.fields[36].uval == 5'u64
+    let d = u.commands[5]
+    check d.kind == ockUpdate and d.decoded
+    let cls = fieldIndex(d.fields, "class.id")
+    check cls > 0 and d.fields[cls].uval == 19'u64
+    check d.fields[cls + 1].name == "class.level" and
+      d.fields[cls + 1].uval == 2'u64
+    check d.fields[^1].name == "takesCommands"
+
   test "rejects other messages and truncated commands":
     expect LegacyProtocolError:
       discard parseGameObjUpdate("wrong")
@@ -589,7 +725,7 @@ suite "GameObjUpdate creature update flags":
       w.writeByte(1'u8)
     let u = parseGameObjUpdate(command(UpdSheet, body))
     check not u.complete
-    check u.stopReason == "class 9 extra bytes unknown"
+    check u.stopReason == "class 9 is not in the class layout table"
     check u.commands[0].fields[^1].name == "class.level"
 
   test "flag 0x8000 comes before the damage level, sheet and associate blocks":
