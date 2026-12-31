@@ -916,6 +916,33 @@ Session log:
   trailing bits + 0x80000 variant; cast bodies/0.32.3 flags still need
   a live trigger; remaining `G` panels; 72 h soak watch (due 2027-01-01
   ~05:31 EST — do not rebuild bin/newnw over it), full-EE data refresh.
+- 2026-12-31 S61 (zai, segment #61) — M3.5 WP5 item-update segment.
+  Adopted #60's uncommitted work: the tree held the full 0.32.9 change
+  (docs consistent, suite verified 328 OK) minus the commit — landed as
+  60618af after stripping a dead debug hex-dump loop from
+  readVisualTransform. Then the item `U`: the writer is
+  WriteGameObjUpdate_UpdateObject 5c7510's non-creature walk (returns for
+  non-creatures at 5c7b1a — #60's UpdateLastUpdateObject 5cab40 lead was
+  the last-update cache updater, not the wire writer). Items join doors
+  in the complement-header carve-out; the 0x80000 name block for items is
+  clear BOOL + custom-name CExoString (5c8f8f); items send no movement
+  block (the *0x78 transition-link gate is null on the live frames —
+  vtable slots resolved via the new scratch vslots.py, unicorn-free);
+  ModelType 36 (gloves) and 75 (spellscroll) = 0 from the corpus DB. The
+  first item create+update pair and the second create decode byte-exact
+  (pinned in the live-frame test); the frame stops at the second `U` —
+  its raw prefix fits the facing orientation path but the parser's vector
+  bit reads set, a one-bit writer variance inside the MT-0/custom-name
+  create that shifts the bit stream from the second update on (the
+  transform guard trips on the portrait bytes). Unimplemented writer
+  variants found on the way: the 0x80000 *0xa0-null path (5c8a0b/5c9eb3)
+  and the locstring-with-text body of WriteCExoLocStringServer 543bb0 —
+  the next session's first target. Suite 328 OK exit 0, version 0.32.10.
+  Progress stays 33/39 WPs (~85%). Next: the one-bit variance, then the
+  six trailing bits + 0x80000 door variant; cast bodies/0.32.3 flags
+  still need a live trigger; remaining `G` panels; 72 h soak watch (due
+  2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it), full-EE
+  data refresh.
 
 ## 2. Proposed source layout
 

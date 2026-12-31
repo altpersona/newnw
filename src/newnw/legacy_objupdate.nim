@@ -173,7 +173,9 @@ const
     BaseModelType(base: 199'u32, modelType: 2'u8),
     BaseModelType(base: 19'u32, modelType: 0'u8),
     BaseModelType(base: 24'u32, modelType: 0'u8),
-    BaseModelType(base: 52'u32, modelType: 0'u8)]
+    BaseModelType(base: 52'u32, modelType: 0'u8),
+    BaseModelType(base: 36'u32, modelType: 0'u8),
+    BaseModelType(base: 75'u32, modelType: 0'u8)]
   ## visualeffects.2da rows whose `Type_FD` is B or P: `GetIsBeam` is true
   ## for them and the wire carries a target id plus a type byte. Read off
   ## the corpus DB on 2026-12-30; pass more from the content DB.
@@ -698,12 +700,13 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
     c.id = r.readDword() and not ObjectIdListTypeFlag
     c.flags = r.readDword()
     let creature = c.objType == GouTypeCreature
-    # Doors header their update with a complement-style dword the live
-    # server fills wholesale (caplive_62: 0xFFFFFFF7 — every bit but 0x8
-    # set) while the writer's door walk emits only a subset of blocks, so
-    # the header carries bits with no body; the per-block decodes guard
-    # the door body instead of the header check.
-    if c.objType != GouTypeDoor:
+    # Doors and items header their update with a complement-style dword
+    # the live server fills wholesale (caplive_62: 0xFFFFFFF7 — every bit
+    # but 0x8 set; capCast3 0.32.9: 0xFFFFFFF3 — bits 0x4/0x8 clear) while
+    # the writer's non-creature walk emits only a subset of blocks, so the
+    # header carries bits with no body; the per-block decodes guard the
+    # body instead of the header check.
+    if c.objType != GouTypeDoor and c.objType != GouTypeItem:
       let supported = if creature: UpdCreatureKnown
                       else: UpdPosition or UpdOrientation
       if (c.flags and not supported) != 0:
@@ -806,19 +809,25 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
     if (c.flags and UpdFlag80000) != 0:
       # A set BOOL picks the localized name via the shared locstring shape
       # (BOOL + bit + strRef dword); a clear BOOL is followed by one DWORD
-      # on the live wire (caplive_62 2026-12-31: 0 then 5349, the door's
-      # own strRef) — not the CExoString the writer's custom-name paths
-      # (5c9eb3/5ca384) suggest. Revisit with a custom-named capture.
+      # on the live wire for doors (caplive_62 2026-12-31: 0 then 5349, the
+      # door's own strRef — the writer's *0xa0-null path), and by the
+      # custom name CExoString for items (capCast3 0.32.9: writer
+      # 5c8f8f writes BOOL 0 + the +0x310/+0x318 string).
       if r.readBool():
         readLocString(r, c, "f80000.name")
+      elif c.objType == GouTypeItem:
+        c.put("f80000.customName", r.readCExoString())
       else:
         c.put("f80000.ref", uint64(r.readDword()))
     if (c.flags and UpdMovement) != 0:
+      # Items gate the block on their transition-link getter (writer *0x78
+      # at 5c7dc8); on the live item frames it is null and sends nothing
+      # (capCast3 2026-12-31: the name is the body's last field).
       if c.objType == GouTypeDoor:
         # The writer's door path sends only the +0x460-style BOOL here —
         # no path state, reaction or movement id (single-bit run, type 10).
         c.put("movement.bool460", r.readBool())
-      else:
+      elif c.objType != GouTypeItem:
         c.put("c.8cc", uint64(r.readWord()))
         let state = r.readByte()
         c.put("c.8ce", uint64(state))

@@ -1,5 +1,29 @@
 # CHANGELOG — newnw
 
+## 0.32.10 — 2026-12-31
+- M3.5 WP5 (work package still open). The standalone item `U` (complement
+  header 0xFFFFFFF3, writer `WriteGameObjUpdate_UpdateObject` 5c7510's
+  non-creature walk, which returns for non-creatures at 5c7b1a) decodes for
+  the first time — wire-verified on the bait-run frame's first item update
+  (A create + U, byte-exact to the next command):
+  - Items join doors in the complement-header carve-out (their header
+    carries bits with no body; the per-block decodes guard the body).
+  - The 0x80000 name block for items: a clear BOOL is followed by the
+    custom-name `CExoString` (writer 5c8f8f writes BOOL 0 + the +0x310/
+    +0x318 string), not the door's DWORD variant.
+  - Items send no movement block on the live wire (the writer gates it on
+    the transition-link getter *0x78, null for these items).
+  - ModelType table extended from baseitems.2da: 36 gloves and 75
+    spellscroll are 0 (wire-checked: the second create decodes whole).
+- The frame still pins at the second item `U`: its raw prefix fits the
+  facing orientation path, but the parser's vector bit reads set — a
+  one-bit writer variance inside the scroll's create (hasLoc 0/MT-0 shape)
+  that shifts the bit stream from the second update on; the transform
+  count-then-then-again guard trips on the portrait bytes. Two writer
+  variants remain unimplemented: the 0x80000 *0xa0-null path (5c8a0b) and
+  the locstring-with-text body of `WriteCExoLocStringServer` (543bb0).
+  The pinned stop and the decoded fields are in the live-frame test.
+
 ## 0.32.9 — 2026-12-31
 - M3.5 WP5 (work package still open). Two live bait runs against the stock
   server (Saved/legacy-wp5/cast_bait.nim, cast_bait2.nim — capture dirs

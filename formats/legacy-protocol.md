@@ -753,17 +753,37 @@ reads `A P U`.
   `LookupTarget` resolves) — which ends the body (5cc20e writes it
   and jumps to the join). Live: state 243, empty transform,
   strRef 5349, mismatch 1, word 22, bools 0/0/0, transition 1.
-- `U` door header (0.32.7, live-verified on caplive_62): doors header
-  their update with a complement-style word the server fills wholesale —
-  live 0xFFFFFFF7 (every bit but 0x8) while the door walk emits only a
-  subset of blocks, so the header check is skipped for doors and the
-  per-block decodes guard the body. The 0x2 orientation block for doors
-  carries the creatures' orientation-lock `BOOL` + target id like for
-  creatures (live: locked 1, target 0). Decoded so far: position, facing,
-  lock (live: 15.32, 60.0, ~9.0, 89.9); the body then diverges from the
-  creature-shaped visual-transform block — the reader's count guard trips
-  (0 then 36569088). The door's post-orientation block layout is the open
-  gap (caplive_62's remaining bytes are the wire evidence).
+- `U` door header (0.32.7/0.32.8, live-verified on caplive_62): doors
+  header their update with a complement-style word the server fills
+  wholesale — live 0xFFFFFFF7 (every bit but 0x8) while the door walk
+  emits only a subset of blocks, so the header check is skipped for
+  doors and the per-block decodes guard the body. The 0x2 orientation
+  block for doors is the facing form (no lock: the lock target getter
+  is null for doors — 0.32.8 corrected 0.32.7's guess). The walk decodes
+  every block to the writer's door-walk end (5c7e01 returns for
+  non-creatures): position, facing 89.9, transform 0/0, entries 0,
+  portrait 558, the +0x24c block (-1.0f sentinels), resref lists, the
+  animation head (1.0f, word 22 — flag 0x4 is set for doors), the
+  transition bool (1), the 0x80000 block (clear BOOL + a strRef dword,
+  5349) and the movement bool (0). Six trailing bit-buffer bits remain
+  unexplained.
+- `U` item (0.32.10, live-verified on the bait-run frame's first item
+  update): items header with the same complement style — live
+  0xFFFFFFF3 (bits 0x4 creature-animation and 0x8 looping-vfx clear,
+  the rest set) — and join doors in the header carve-out. The body is
+  `WriteGameObjUpdate_UpdateObject` 5c7510's non-creature walk (the
+  function returns for non-creatures at 5c7b1a), in writer order:
+  position (x/y WORD + z 18-bit), facing (12-bit), transform, entries,
+  portrait (`WORD`; items send 0xFFFF + a 16-byte resref), the +0x24c
+  block, resref lists, the transition bool, the 0x80000 name — items
+  take the custom-name variant (clear BOOL + `CExoString`, writer
+  5c8f8f) — and no movement block (the writer's *0x78 transition-link
+  gate is null for ground items). Live: "Rod of Change" decodes
+  byte-exact to the next command. Open: the frame's second `U` reads a
+  set vector bit where the raw fits facing — a one-bit writer variance
+  inside the second (MT-0, custom-name) create; and the *0xa0-null
+  0x80000 path (5c8a0b/5c9eb3) plus the locstring-with-text body of
+  `WriteCExoLocStringServer` 543bb0 are unimplemented.
 - `U` creature flags (0.31.6, live-verified: `cap_0`'s own-PC `U`
   0x3967 parses byte- and bit-exact; read from
   `WriteGameObjUpdate_UpdateObject` 0x5c7510), in emission order after

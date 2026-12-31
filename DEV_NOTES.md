@@ -1426,4 +1426,67 @@ exit 0. WP5 stays open; 33/39 WPs.
   retry them for g_pRules reads.
 - **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
   exit code + grep for `[FAILED]` (never `nimble test`); the reader is
-  two-stream; suite 328 OK exit 0 at 0.32.9.
+  two-stream; suite 328 OK exit 0 at 0.32.10.
+
+## Handoff (2026-12-31, segment #61)
+
+Segment #61 adopted #60's uncommitted 0.32.9 work (verified 328 OK,
+stripped a dead debug hex-dump loop, committed as 60618af) and decoded
+the standalone item `U` — landed as 0.32.10. Suite 328 OK exit 0. WP5
+stays open; 33/39 WPs.
+
+- **What #61 did:** verified + committed #60's tree (its wrapper note
+  "did not wrap up" was right this time — the work was complete but
+  uncommitted). Then the item `U` decode, all from the writer's
+  disassembly (`objdump` on `wp5bin/nwserver`; `/tmp/wp5_text.asm`
+  regenerated, 2.27M lines) plus the wire trace
+  (`Saved/legacy-wp5/scratch/trace_bits.nim` — a trace_item variant that
+  also prints body/bit positions per command; `bitdump.nim` prints the
+  trailing bit buffer; `vslots.py` resolves vtable slots straight from
+  the ELF with the +0x10 RTTI offset, no unicorn needed).
+- **Landed (0.32.10):** the item `U` (complement header 0xFFFFFFF3 —
+  bits 0x4 creature-anim + 0x8 looping-vfx clear, everything else set)
+  decodes: items join doors in the header carve-out; the body is
+  5c7510's non-creature walk — position, facing, transform, entries,
+  portrait (0xFFFF + 16-byte resref for items), the +0x24c block,
+  resref lists, flag10, the 0x80000 name (items: clear BOOL + the
+  custom-name CExoString, writer 5c8f8f), and NO movement block (the
+  writer's *0x78 = AsNWSItem-virtual gate is null for these ground
+  items). ModelType 36 (gloves) and 75 (spellscroll) = 0 from the
+  corpus DB (`twoda_cells`, sheet_id 11, col labels — not row columns).
+  The first create+update pair and the second create decode byte-exact;
+  pinned in the live-frame test (capCast3Item: 4 commands, stop at the
+  second `U`'s transform guard).
+- **The open blocker — a one-bit writer variance.** The second item
+  `U`'s raw prefix fits the FACING orientation path (the FF FF portrait
+  pins it: any vector-float width collides with the portrait bytes),
+  but the parser's vector bit reads set. Bit-ledger across the frame:
+  A1 = 7 bits and U1 = 10 bits are PROVEN aligned (U1's customName is a
+  real len-13 string); the writer's A2 (base 75, ModelType 0, custom
+  name, 0 props) writes 7 bits where the parser consumes 6 — every
+  writer site in AddItemAppearanceToMessage/AddActiveItemPropertiesTo-
+  Message was checked against the parser and accounts for only 6.
+  Candidate: an unimplemented 0x80000 variant — the *0xa0-null path
+  (5c8a0b → 5c9eb3, which reads the name len at +0x430 and plausibly
+  writes BOOL + BOOL + DWORD + the name bytes) or the locstring-with-
+  text body of WriteCExoLocStringServer 543bb0 (per-language BOOL +
+  optional CExoString, then a BOOL + 1-bit BYTE + DWORD tail). NOTE:
+  the byte-length arithmetic shifts with the bit drift, so hand-mapping
+  raw offsets is unreliable — trust the trace's per-command bit counts
+  (trace_bits.nim) and the frame-end bit total (64 bits here).
+  Also unresolved from this frame: whether items' orientation can ever
+  be the vector form on the wire (all three live item U's are
+  facing-shaped in the raw).
+- **Next, in order:** (1) the one-bit variance above; (2) the six
+  trailing bits of caplive_62 and the 0x80000 clear-BOOL door variant;
+  (3) the cast bodies (15–20/0x3d) and the 0.32.3 flag blocks — still
+  need a live trigger: implement the client attack input (minor 0x02:
+  `ReadOBJECTIDServer` → `AddAttackActions`; talent minor 0x23: DWORD
+  spell, BYTE, BYTE, 3 floats from `HandlePlayerToServerInputMessage`
+  6655b0) and restart the stock server to re-arm the encounters; (4)
+  remaining `G` panels; (5) the 72 h soak watch (attempt 4, due
+  2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it) and the
+  full-EE data refresh.
+- **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
+  exit code + grep for `[FAILED]` (never `nimble test`); the reader is
+  two-stream; suite 328 OK exit 0 at 0.32.10.

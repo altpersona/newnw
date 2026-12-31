@@ -1442,17 +1442,27 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check fieldIndex(sheet.fields, "class.school") < 0
     check fieldIndex(sheet.fields, "class.domain1") < 0
 
-  test "live frame: the A item create body and its four-field props":
+  test "live frame: the A item create body, four-field props, and the item U walk":
     ## Standalone `A` type-6 create (2026-12-31 bait run): base item 199
     ## (craft_magicrod, ModelType 2) — three model words, byte45a, an
     ## empty transform, the localized name "Rod of Change" and two props
     ## in the writer's four-field shape (WORDs +0x0/+0x2/+0x6, BYTE +0x9;
-    ## 5a2a08-5a2a7b). The record decodes to its exact end; the following
-    ## item `U` uses a complement-style header the parser does not read.
+    ## 5a2a08-5a2a7b). The follow-up item `U` (complement header
+    ## 0xFFFFFFF3) decodes the writer's whole non-creature walk
+    ## (WriteGameObjUpdate_UpdateObject 5c7510, returns for non-creatures
+    ## at 5c7b1a): position, facing, transform, entries, portrait
+    ## 0xFFFF + resref, the +0x24c block, resref lists, the transition
+    ## bool and the 0x80000 name as a clear BOOL + custom-name CExoString
+    ## (writer 5c8f8f). The second `A` (base 75 spellscroll, ModelType 0,
+    ## custom name) decodes too. The frame pins at the second `U`: its
+    ## raw prefix fits the facing path but the parser's vector bit reads
+    ## set (a one-bit writer variance in the scroll's create, unfound),
+    ## so the transform count-again read lands on the portrait bytes.
     let u = parseGameObjUpdate(fromHex(capCast3Item))
     check not u.complete
-    check u.stopReason == "update flags 0xFFFFFFF0 not decoded"
-    check u.commands.len == 2
+    check u.stopReason ==
+      "visual transform count written twice differs: 0 then 16776960"
+    check u.commands.len == 4
     let it = u.commands[0]
     check it.kind == ockCreate and it.decoded and it.objType == GouTypeItem
     check it.id == 0x235'u32
@@ -1471,9 +1481,24 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check f[22].name == "item.prop.byte9" and f[22].uval == 0'u64
     check f[27].name == "item.byte348"
     check f[28].name == "item.literal" and f[28].uval == 255'u64
-    let it2 = u.commands[1]
-    check it2.kind == ockUpdate and not it2.decoded
-    check it2.objType == GouTypeItem and it2.id == 0x235'u32
+    let up = u.commands[1]
+    check up.kind == ockUpdate and up.decoded
+    check up.objType == GouTypeItem and up.id == 0x235'u32
+    check fieldIndex(up.fields, "portrait.id") == 8
+    check up.fields[8].uval == 65535'u64
+    check fieldIndex(up.fields, "f80000.customName") == 21
+    check up.fields[21].sval == "Rod of Change"
+    let it2 = u.commands[2]
+    check it2.kind == ockCreate and it2.decoded and it2.objType == GouTypeItem
+    check it2.id == 0x231'u32
+    let g = it2.fields
+    check g[0].name == "item.base" and g[0].uval == 75'u64
+    check g[1].name == "item.model" and g[1].uval == 1'u64
+    check g[4].name == "item.hasLocalizedName" and g[4].uval == 0'u64
+    check g[5].sval == "Deeper Darkness"
+    let it3 = u.commands[3]
+    check it3.kind == ockUpdate and not it3.decoded
+    check it3.objType == GouTypeItem and it3.id == 0x231'u32
 
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =

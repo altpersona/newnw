@@ -360,20 +360,34 @@ open decisions). Execution plan: ACTION_PLAN.md.
   Two live frames pinned as tests (capCast1Enter complete; capCast3
   item body + the follow-up `U` complement header 0xFFFFFFF0 stop).
   Suite 328 OK exit 0.
-  **Next:** the item `U` complement header (0xFFFFFFF0) — doors
-  (0xFFFFFFF7) share the style; find the writer (UpdateLastUpdateObject
-  5cab40 path, not the creature WriteGameObjUpdate_UpdateObject) and
-  decode the ~0xC body; then the six trailing bits and the 0x80000
-  clear-BOOL variant; the cast bodies (anims 15–20/0x3d) and the
-  0.32.3 flag blocks still need a live trigger — attacking works only
-  with the client attack input (input minor 0x02: `ReadOBJECTIDServer`
-  then `AddAttackActions`; talent minor 0x23: DWORD spell, BYTE,
-  BYTE, 3 floats — transcribed 2026-12-31 from
+  **Done (0.32.10):** the item `U` complement header decodes — the writer
+  is `WriteGameObjUpdate_UpdateObject` 5c7510's non-creature walk (returns
+  for non-creatures at 5c7b1a; the earlier UpdateLastUpdateObject 5cab40
+  lead was the cache updater, not the wire writer). Items join doors in
+  the header carve-out; the 0x80000 name block for items is clear BOOL +
+  custom-name CExoString (5c8f8f); items send no movement block (the
+  *0x78 transition-link gate is null on the live frames); ModelType 36/75
+  = 0. The first item create+update pair (capCast3, "Rod of Change")
+  decodes byte-exact to the next command; the second create (base 75,
+  custom name) decodes whole. The frame pins at the second `U`: its raw
+  prefix fits the facing path but the parser's vector bit reads set — a
+  one-bit writer variance inside the MT-0/custom-name create shifts the
+  bit stream from the second update on (the transform guard trips on the
+  portrait bytes). Pinned in the live-frame test.
+  **Next:** find the one-bit writer variance (the scroll's create writes
+  one bit the parser does not consume — disasm the *0xa0-null 0x80000 path
+  5c8a0b/5c9eb3 and the locstring-with-text body of
+  `WriteCExoLocStringServer` 543bb0, both unimplemented); then the six
+  trailing bits and the 0x80000 clear-BOOL variant for doors; the cast
+  bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks still need a live
+  trigger — attacking works only with the client attack input (input
+  minor 0x02: `ReadOBJECTIDServer` then `AddAttackActions`; talent minor
+  0x23: DWORD spell, BYTE, BYTE, 3 floats — transcribed 2026-12-31 from
   `HandlePlayerToServerInputMessage` 6655b0, not implemented); then
   remaining `G` panels; then 72 h soak watch (attempt 4, due
   2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it), full-EE
   data refresh. Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
