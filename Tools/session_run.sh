@@ -86,8 +86,17 @@ finalize() {
   fi
   case "$spent" in ''|*[!0-9.]*) spent=0 ;; esac
   commits=$(git log --since="$(date -d "@$start" '+%Y-%m-%d %H:%M:%S')" --oneline 2>/dev/null | grep -c . || true)
-  read -r next carry over <<< "$(cg_carry "$pool" "$allowance" "$spent" "$cap" "$wreset")"
   after=$(pool_counter "$pool")
+  if [ "$pool" != ocgo ] && [ -f "$LOGS/$run_id.usage.json" ]; then
+    # hermes one-shot: no claude transcript to price, so the Z.ai counter
+    # delta is the spend (whole-repo window credits during the session);
+    # before/after are pool_counter strings: "plan5=X week=Y"
+    spent=$(awk -v b="$before" -v a="$after" 'BEGIN {
+      split(b, p, /[ =]/); split(a, q, /[ =]/)
+      if (p[2] == "" || q[2] == "") { printf "0.00"; exit }
+      d = q[2] - p[2]; printf "%.2f", ( d < 0 ? 0 : d ) }')
+  fi
+  read -r next carry over <<< "$(cg_carry "$pool" "$allowance" "$spent" "$cap" "$wreset")"
   under=$(awk -v a="$allowance" -v s="$spent" 'BEGIN { printf "%.2f", a - s }')
   dur=$(( end - start ))
   long=$(state_get long_count 0); quick=$(state_get quick_count 0)
@@ -145,7 +154,13 @@ run_session() {
       [ -n "$allowance" ] || allowance=$SESSION_BUDGET
       allowance=$(awk -v a="$allowance" -v r="${room:-0}" 'BEGIN { if (a > r) a = r; printf "%.0f", a }')
       before=$(pool_counter zai)
-      desc="Claude Code through the claude-glm lane (GLM-5.3-Flash via the local rewrite proxy) on the Z.ai Coding Plan"; unit=credits
+      # the pool is the budget (the Z.ai Coding Plan), not the harness: any
+      # headless executor that can carry the standing prompt qualifies
+      case "${ZAI_HARNESS:-claude-glm}" in
+        hermes) desc="Hermes agent (-z one-shot, GLM via its zai provider) on the Z.ai Coding Plan" ;;
+        *) desc="Claude Code through the claude-glm lane (GLM-5.3-Flash via the local rewrite proxy) on the Z.ai Coding Plan" ;;
+      esac
+      unit=credits
       budget="$allowance credits; the 5-hour window resets at $(fmt_t "${wreset:-0}")" ;;
     ocgo)
       go_status; [ "$GO_OPEN" = 1 ] || { echo "refused: OpenCode Go closed: $GO_WHY"; exit 1; }
@@ -192,9 +207,15 @@ run_session() {
   # the worker: its own session and process group, so it can be ended whole
   export CG_SESSION_ID="$sid" CG_POOL="$POOL" SEGMENT_RUN_ID="$run_id"
   if [ "$POOL" = zai ]; then
-    ( export Z_AI_API_KEY="${Z_AI_API_KEY:-$(tr -d '[:space:]' < "$HOME/.config/zai/apikey")}"
-      exec setsid bash -c 'source "$1"; claude-glm -p --dangerously-skip-permissions --output-format stream-json --verbose --session-id "$2"' \
-        _ "$HOME/.bashrc.d/claude-toggle.sh" "$sid" ) < "$prompt" > "$stream" 2> "$err" &
+    if [ "${ZAI_HARNESS:-claude-glm}" = hermes ]; then
+      ( exec setsid hermes --yolo --in "$CG_ROOT" -m glm-5.3-flash \
+          --usage-file "$LOGS/$run_id.usage.json" -z "$(cat "$prompt")" ) \
+        < /dev/null > "$stream" 2> "$err" &
+    else
+      ( export Z_AI_API_KEY="${Z_AI_API_KEY:-$(tr -d '[:space:]' < "$HOME/.config/zai/apikey")}"
+        exec setsid bash -c 'source "$1"; claude-glm -p --dangerously-skip-permissions --output-format stream-json --verbose --session-id "$2"' \
+          _ "$HOME/.bashrc.d/claude-toggle.sh" "$sid" ) < "$prompt" > "$stream" 2> "$err" &
+    fi
   else
     ( export ANTHROPIC_AUTH_TOKEN="$(go_key)"
       exec setsid claude --settings "$(ocgo_settings)" -p --dangerously-skip-permissions \

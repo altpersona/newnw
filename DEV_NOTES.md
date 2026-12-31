@@ -141,8 +141,13 @@ automation. `Tools/session_chain.sh` decides with `Tools/session_due.sh` and
 starts `Tools/session_run.sh <zai|ocgo>`; a **5-minute gap** (`SESSION_GAP_S=300`)
 separates one segment's end from the next check/start.
 
-- **Pools (Z.ai first):** `zai` = headless Claude Code via the `claude-glm`
-  lane (model per the proxy MODEL_MAP; GLM-5.3-Flash since 2026-12-30) when `Tools/zai_quota.sh`
+- **Pools (Z.ai first):** a pool is a **budget**, not a harness. `zai` = the
+  Z.ai Coding Plan, run by whichever headless executor `ZAI_HARNESS` names
+  (default `claude-glm` — Claude Code via the lane proxy, GLM-5.3-Flash;
+  `hermes` — Hermes agent one-shot, `hermes --yolo -m glm-5.3-flash -z
+  "$(cat prompt)"`, usage report at `Saved/session_logs/<run_id>.usage.json`,
+  spend priced by the Z.ai counter delta since its transcript is not claude
+  stream-json; both verified live 2026-12-31) when `Tools/zai_quota.sh`
   verdict is GO with ≥300 credits of room before the window wrap-up mark,
   outside peak (Mon–Fri 01:00–05:00 EST) and not within 30 min of it.
   `ocgo` = headless Claude Code on the OpenCode Go lane

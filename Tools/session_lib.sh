@@ -19,6 +19,7 @@
 
 # --- knobs (environment overrides) ---
 SESSION_BUDGET="${SESSION_BUDGET:-800}"          # credits per Z.ai session
+ZAI_HARNESS="${ZAI_HARNESS:-claude-glm}"         # zai pool executor: claude-glm | hermes (one-shot agent CLI)
 SESSION_MIN_BUDGET="${SESSION_MIN_BUDGET:-300}"  # floor after an overshoot
 SESSION_MIN_ROOM="${SESSION_MIN_ROOM:-300}"      # credits needed before the window wrap-up mark
 SESSION_MAX_S="${SESSION_MAX_S:-10800}"          # the wrapper ends a session at +3 h
