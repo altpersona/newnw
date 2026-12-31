@@ -70,10 +70,14 @@ const
   ## A live frame (caplive_62, 2026-12-31): an area-transition door's
   ## create body — state, empty transform, localized name by strRef,
   ## faction mismatch, the +0xd8 word, three object bools, the
-  ## transition bool — followed by a door update (flags 0xFFFFFFF7)
-  ## that decodes position, orientation and the door's orientation
-  ## lock, then stops where the door's body diverges from the
-  ## creature-shaped visual-transform block.
+  ## transition bool — followed by a door update (flags 0xFFFFFFF7,
+  ## wholesale-filled header) whose body decodes position, facing, the
+  ## transform, entries, portrait, the +0x24c block, resref lists, the
+  ## animation head, the transition bool, the 0x80000 strRef dword and
+  ## the movement bool; the writer's door walk then ends (5c7e01
+  ## returns for non-creatures). The rest of the message is 21 destroy
+  ## commands (type 6 and 9 objects torn down by the transition); six
+  ## trailing bit-buffer bits stay unexplained.
   capLiveDoor = "500501f80000005505ffffffff01000000480dc012d212410a18020080f30000000000000000000000e51400001600550a18020080f7fffffffc057017d51538000000000000000000002e02000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000000803f1600e514000044063402008044062a02008044062b02008044062902008044062c02008044062502008044063302008044062802008044062602008044063202008044062d02008044062702008044063102008044062e02008044062f02008044063002008044063502008044062402008044091b02008044091a0200804409190200807e8e3c78000000"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
@@ -497,12 +501,11 @@ suite "GameObjUpdate command stream":
     check d.fields[5].sval == "ld_door_01"
     check d.fields[6].uval == 1'u64
 
-  test "live frame: caplive_62 door create decodes; its follow-up door update reaches the transform guard":
+  test "live frame: caplive_62 door create and update decode; 21 destroys follow":
     let u = parseGameObjUpdate(fromHex(capLiveDoor))
     check not u.complete
-    check u.stopReason ==
-      "visual transform count written twice differs: 0 then 36569088"
-    check u.commands.len == 3
+    check u.stopReason == "bit buffer not consumed exactly: 6 bits left"
+    check u.commands.len == 24
     check u.commands[0].kind == ockUpdate and u.commands[0].decoded
     let d = u.commands[1]
     check d.kind == ockCreate and d.decoded and d.objType == GouTypeDoor
@@ -517,19 +520,54 @@ suite "GameObjUpdate command stream":
     check d.fields[5].uval == 1'u64 and d.fields[6].uval == 22'u64
     check d.fields[10].uval == 1'u64
     let du = u.commands[2]
-    check du.kind == ockUpdate and not du.decoded
+    check du.kind == ockUpdate and du.decoded
     check du.objType == GouTypeDoor and du.id == 0x218'u32
     check du.flags == 0xFFFFFFF7'u32
     check names(du.fields) == ["pos.x", "pos.y", "pos.z", "orientationIsVector",
-                               "facing", "orientationLocked", "lockTarget",
-                               "xform.count", "xform.countAgain"]
+                               "facing", "xform.count", "xform.countAgain",
+                               "ent.count", "portrait.id",
+                               "c.24c", "c.250", "c.254", "c.258", "c.25c",
+                               "c.264", "c.268", "c.270",
+                               "res.count", "res2.count",
+                               "anim.float", "anim.wordA",
+                               "flag10.present", "f80000.ref",
+                               "movement.bool460"]
     check abs(du.fields[0].fval - 15.32'f32) < 0.01'f32
     check abs(du.fields[1].fval - 60.0'f32) < 0.01'f32
     check abs(du.fields[2].fval - 9.0'f32) < 0.01'f32
     check du.fields[3].uval == 0'u64
     check abs(du.fields[4].fval - 89.9'f32) < 0.05'f32
-    check du.fields[5].uval == 1'u64 and du.fields[6].uval == 0'u64
+    check du.fields[5].uval == 0'u64 and du.fields[6].uval == 0'u64
     check du.fields[7].uval == 0'u64
+    check du.fields[8].uval == 558'u64
+    check abs(du.fields[9].fval - (-1.0'f32)) < 0.001'f32
+    check du.fields[13].uval == 1'u64
+    check abs(du.fields[19].fval - 1.0'f32) < 0.001'f32
+    check du.fields[20].uval == 22'u64
+    check du.fields[21].uval == 1'u64
+    check du.fields[22].uval == 5349'u64
+    check du.fields[23].uval == 0'u64
+    var type6 = 0
+    var type9 = 0
+    for i in 3 ..< u.commands.len:
+      let del = u.commands[i]
+      check del.kind == ockDestroy and del.decoded
+      if del.objType == 6'u8:
+        inc type6
+      else:
+        inc type9
+        check del.objType == 9'u8
+    check type6 == 18 and type9 == 3
+    check u.commands[3].id == 0x234'u32 and u.commands[3].objType == 6'u8
+    check u.commands[3].fields[0].uval == 0'u64
+    check u.commands[4].id == 0x22A'u32
+    check u.commands[4].fields[0].uval == 1'u64
+    check u.commands[6].id == 0x229'u32
+    check u.commands[6].fields[0].uval == 1'u64
+    check u.commands[8].id == 0x225'u32
+    check u.commands[8].fields[0].uval == 0'u64
+    check u.commands[23].id == 0x219'u32 and u.commands[23].objType == 9'u8
+    check u.commands[23].fields[0].uval == 0'u64
 
   test "quickbar panel: two changed buttons decode per the writer":
     proc body(w: var CNWWriter) =
@@ -1047,8 +1085,8 @@ suite "GameObjUpdate creature update flags":
       w.writeCResRef("cc")
       w.writeCResRef("dd")
       w.writeBool(true)               # flag10.present
-      w.writeBool(false)              # f80000 picks the custom string
-      w.writeCExoString("plot")
+      w.writeBool(false)              # f80000: clear BOOL, one DWORD follows
+      w.writeDword(0x14e5'u32)        # f80000.ref
       w.writeWord(4'u16)              # c.8cc
       w.writeByte(1'u8)               # c.8ce: no object id follows
       w.writeWord(0'u16)              # c.8d8
@@ -1082,7 +1120,7 @@ suite "GameObjUpdate creature update flags":
                        "c.268", "c.270",
                        "res.count", "res.a", "res.b",
                        "res2.count", "res2.a", "res2.b",
-                       "flag10.present", "f80000.custom",
+                       "flag10.present", "f80000.ref",
                        "c.8cc", "c.8ce", "c.8d8", "reaction", "c.6f8",
                        "walkRate", "runRate", "target.id", "f200.a", "f200.b",
                        "hp.current", "c.e4", "c.e8", "hp.max",

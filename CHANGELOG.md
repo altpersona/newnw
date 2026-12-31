@@ -1,5 +1,24 @@
 # CHANGELOG — newnw
 
+## 0.32.8 — 2026-12-31
+- M3.5 WP5 (work package still open). Adopted session #58's unfinished work
+  (no commit) and finished the door-update decode it had started. The 0x2
+  orientation-lock block is creature-only after all: doors never send it on
+  the live wire — their update continues straight into the transform record,
+  and the bytes that looked like a lock bool + target id are the transform's
+  count fields. caplive_62's door update now decodes every block to the end
+  of the writer's door walk (5c7e01 returns for non-creatures): position,
+  facing 89.9, transform 0/0, entries 0, portrait 558, the +0x24c block
+  (-1.0f sentinel floats), resref lists, the animation head (1.0f, word 22),
+  the transition bool (1 — the door has one), the 0x80000 block (clear BOOL
+  + a strRef dword, 5349 — not the CExoString the writer's custom paths
+  suggest) and the movement bool (0). The rest of the frame is 21 destroy
+  commands — the transition tears down 18 type-6 and 3 type-9 objects with
+  a per-object "gone" bit — all decoding; six trailing bit-buffer bits
+  remain unexplained and pin the frame's stop reason.
+- The 0x80000 block's clear-BOOL branch reads one DWORD per the live wire;
+  the synthetic creature test now writes that shape.
+
 ## 0.32.7 — 2026-12-31
 - M3.5 WP5 (work package still open). Landed session #53's unfinished work
   (killed at the context ceiling, no commit): the door `U` header no longer

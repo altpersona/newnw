@@ -1288,3 +1288,53 @@ landed it as 0.32.7.
 - **OCGO pool held closed (2026-12-31, user):** OpenCode Go is dead
   for now; `Tools/ocgo_off` makes `go_status` keep the pool shut even
   when meters recover. Delete that file when the service is back.
+
+## Handoff (2026-12-31, segment #59)
+
+Segment #59 adopted #58's uncommitted tree (it died at the context
+ceiling, no commit) and landed it as 0.32.8 after finishing the decode.
+
+- **What changed:** the 0x2 orientation-lock block is creature-only —
+  #58's reversal of 0.32.7 (doors never send it on the live wire; the
+  writer writes it only when the lock-link getter returns non-null,
+  5c76cf) — plus the 0x80000 block reshaped: a set BOOL keeps the
+  shared locstring shape (BOOL + bit + strRef), a clear BOOL is
+  followed by one raw DWORD on the wire (caplive_62: 0 then 5349, the
+  door's own strRef — NOT the CExoString the writer's custom paths
+  5c9eb3/5ca384 suggest; the synthetic creature test now writes the
+  wire shape). The three Wp5Debug bit-position traces are gone.
+- **caplive_62 now decodes whole through the door update + 21
+  destroys:** the door update reaches decoded=true — position,
+  facing 89.9, transform 0/0, entries 0, portrait 558, +0x24c
+  (−1.0f sentinels), resref lists, anim head (1.0f, 22), transition
+  bool 1, 0x80000 (0, 5349), movement bool 0 — the writer's door walk
+  provably ends there (5c7e01 `jne` returns for non-creatures). The
+  frame's tail is 21 destroy commands — 18 type-6 + 3 type-9 objects
+  torn down by the area transition (the deletes are written by
+  `DeleteLastUpdateObjectsForObject` 5a52bb and
+  `DeleteLastUpdateObjectsInOtherAreas` 5a505c: CHAR 'D' + type BYTE +
+  OBJECTIDServer, raw bytes), each with a "gone" bit (4 gone, 17
+  other-area). Six trailing bit-buffer bits stay unexplained — that is
+  the pinned stop reason; still 116/118 live frames whole (caplive_62's
+  tail counts as its stop).
+- **Open questions, in order:** (1) the six trailing bits — could be
+  three more destroy-adjacent bits or a short field; one capture is
+  not enough to split them. (2) The 0x80000 clear-BOOL variant: the
+  dword-only shape is wire-verified once; the writer paths say
+  BOOL+CExoString for real custom names — a capture of a custom-named
+  object settles it. (3) Then the standing next items: cast bodies
+  (anims 15–20/0x3d), the 0.32.3 flag blocks (0x10, 0x200,
+  0x20000–0x1000000) live, remaining `G` panels, 72 h soak watch
+  (attempt 4, `newnw-soak72` 0.31.1, due 2027-01-01 ~05:31 EST — do
+  not rebuild `bin/newnw` over it), full-EE data refresh.
+- **Method note (worked well):** `objdump -d
+  --start-address/--stop-address` slices around individual flag tests
+  (grep the existing `scratch/uobj_full.txt` for `test ... 0x<flag>`
+  to find addresses) — never page the whole dump. The scratch harness
+  `Saved/legacy-wp5/scratch/dump_door.nim` dumps a parsed frame's
+  commands/fields; run it after any decode change.
+- **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
+  exit code + grep for `[FAILED]` (never `nimble test`); the reader is
+  two-stream (raw body reads advance `bodyPos`, sub-byte reads pull
+  from the trailing bit region at msg offset `mainEnd` —
+  `initCNWReader`); suite 326 OK exit 0 at 0.32.8.

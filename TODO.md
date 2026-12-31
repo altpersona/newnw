@@ -328,16 +328,31 @@ open decisions). Execution plan: ACTION_PLAN.md.
   update decodes nine fields (position 15.32/60.0/~9.0, facing 89.9,
   lock 1 → target 0) then stops where the body diverges from the
   creature-shaped transform block; still 116/118 whole.
-  **Next:** the door's post-orientation block layout — read the stock
-  writer's update switch for the door path against caplive_62's
-  remaining bytes; then wire-verify the cast bodies (anims 15–20/0x3d) and
+  **Done (0.32.8):** adopted #58's uncommitted reversal of the 0.32.7
+  lock decode — the 0x2 orientation-lock block is creature-only (doors
+  never send it; 5c76cf writes it only when the lock-link getter
+  returns non-null); the bytes after facing are the transform's count
+  fields. The door update now decodes every block to the writer's
+  door-walk end (5c7e01 returns for non-creatures): transform 0/0,
+  entries 0, portrait 558, +0x24c block (−1.0f sentinels), resref
+  lists, anim head (1.0f, 22), transition bool 1, the 0x80000 block
+  (clear BOOL + strRef dword — NOT the CExoString the writer's custom
+  paths suggest; revisit with a custom-named capture) and movement bool
+  0 — decoded=true. The frame's tail is 21 destroy commands (18 type-6
+  + 3 type-9 objects torn down by the area transition, each with a
+  "gone" bit: 4 gone, 17 other-area); six trailing bit-buffer bits
+  stay unexplained and pin the stop reason. Still 116/118 frames
+  whole.
+  **Next:** the six trailing bits and the 0x80000 clear-BOOL variant;
+  then wire-verify the cast bodies (anims 15–20/0x3d) and
   the 0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
   them live (combat/spell near hostiles; the sweep harness is
   `Saved/legacy-wp5/cap_live.nim`); then the remaining `G`
   panels. Check layouts with the Nim parser against live bytes
-  (`Saved/legacy-wp5/scratch/dump_cap.nim`; `capdec.py` "NEAR" parses
+  (`Saved/legacy-wp5/scratch/dump_cap.nim`,
+  `scratch/dump_door.nim`; `capdec.py` "NEAR" parses
   are permissive). Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

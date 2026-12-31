@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header + orientation lock decoded to the transform-guard stop 0.32.7 — 116/118 live frames whole — the door's post-orientation body, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole — the six trailing bit-buffer bits, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -863,6 +863,29 @@ Session log:
   the 0.32.3 flag blocks (0x10, 0x200, 0x20000–0x1000000) by triggering
   them live; then remaining `G` panels; then 72 h soak watch/gate
   (attempt 4, due 2027-01-01 ~05:31 EST), full-EE data refresh.
+- 2026-12-31 S59 (zai, segment #59) — M3.5 WP5 adopted #58's uncommitted
+  tree (killed at the context ceiling; no commit) — its finding reversed
+  0.32.7's door orientation-lock: the 0x2 lock block is creature-only;
+  doors go straight from facing into the transform record. Finished the
+  decode #58 had started: caplive_62's door update now decodes every
+  block to the writer's door-walk end (5c7e01 returns for
+  non-creatures) — position, facing, transform 0/0, entries, portrait
+  558, the +0x24c block, resref lists, anim head, transition bool 1,
+  the 0x80000 block (clear BOOL + strRef dword 5349 — the writer's
+  CExoString custom paths do NOT match the wire; revisit with a
+  custom-named capture) and movement bool 0 — decoded=true. The rest of
+  the frame is 21 destroy commands (18 type-6 + 3 type-9 objects torn
+  down by the transition, each with a "gone" bit: 4 gone, 17
+  other-area) — the LDestroy decode already in the parser handles them;
+  six trailing bit-buffer bits stay unexplained and are the frame's
+  pinned stop reason. Disassembly method that cracked it: per-block
+  `objdump --start-address` slices around the flag tests (5c7ada/5c7e10/
+  5c7dc8/5c8ae9), never the whole dump. Suite 326 OK exit 0, version
+  0.32.8. Progress stays 33/39 WPs (~85%). Next: the six trailing bits
+  + the 0x80000 clear-BOOL variant; then wire-verify cast bodies
+  (15–20/0x3d) and the 0.32.3 flag blocks live; then remaining `G`
+  panels; then 72 h soak watch (attempt 4, due 2027-01-01 ~05:31 EST —
+  do not rebuild bin/newnw over it), full-EE data refresh.
 
 ## 2. Proposed source layout
 

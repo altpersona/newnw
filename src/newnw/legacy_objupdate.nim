@@ -705,8 +705,13 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
           readRange(r, c, n, -2.0'f32, 2.0'f32, 16)
       else:
         c.put("facing", r.readFloat(10.0'f32, 12))
-      # Creatures and doors lock their orientation onto another object.
-      if c.objType in {GouTypeCreature, GouTypeDoor}:
+      # Creatures lock their orientation onto another object; the block is
+      # written only when the object's lock-link getter returns non-null
+      # (WriteGameObjUpdate_UpdateObject 5c76cf-5c774f). Doors never do on
+      # the live wire (caplive_62 2026-12-31): their U continues straight
+      # into the transform record, and the bytes that look like a lock bool
+      # + target are the 0x400000 block's BOOL and the transform's count.
+      if c.objType == GouTypeCreature:
         let lock = r.readBool()
         c.put("orientationLocked", lock)
         if lock:
@@ -780,12 +785,15 @@ proc parseCommand(r: var CNWReader; c: var ObjCommand;
       # A transition lookup's result as one BOOL.
       c.put("flag10.present", r.readBool())
     if (c.flags and UpdFlag80000) != 0:
-      # A BOOL picking a localized (+0x300) or custom (+0x310) string,
-      # like the 0x10000 name block but one string only.
+      # A set BOOL picks the localized name via the shared locstring shape
+      # (BOOL + bit + strRef dword); a clear BOOL is followed by one DWORD
+      # on the live wire (caplive_62 2026-12-31: 0 then 5349, the door's
+      # own strRef) — not the CExoString the writer's custom-name paths
+      # (5c9eb3/5ca384) suggest. Revisit with a custom-named capture.
       if r.readBool():
         readLocString(r, c, "f80000.name")
       else:
-        c.put("f80000.custom", r.readCExoString())
+        c.put("f80000.ref", uint64(r.readDword()))
     if (c.flags and UpdMovement) != 0:
       if c.objType == GouTypeDoor:
         # The writer's door path sends only the +0x460-style BOOL here —
