@@ -179,6 +179,27 @@ const
     "0F000000000000000000000000000000000000000000803F00000C000000436F" &
     "6D6261742044756D6D79570E0E3230648C19A5839230648C19430650C19A1839" &
     "AE2C18ED7160C76B8B063A98906353"
+  ## cast_4, a cast-run frame (2027-01-01): three item create+U pairs —
+  ## the ring with an inline localized name, "Man Eater +3" with the
+  ## custom-name shape, and a bare-strRef name (the writer's *0xa0-null
+  ## path: no name bits at all, dword 40088). Whole only under the
+  ## per-site bare-name search.
+  capCastBareName = "500501E4010000410627020080340000001F0000000000000000001400000052" &
+    "696E67206F662045706963204C656170696E67C9AF0000010000000000000000" &
+    "0000000000FF0000000000000000550627020080F3FFFFFF771BB902D212E100" &
+    "000000000000000000FFFF00000000000000000000000000000000000080BF00" &
+    "0080BF000080BFFFFFFFFF0F0000000000000000000000000000000000000014" &
+    "00000052696E67206F662045706963204C656170696E67410630020080160000" &
+    "000D000D0017000000000000000000000C0000004D616E204561746572202B33" &
+    "CA2300000100000000000000000000000000FF00000000000000005506300200" &
+    "80F3FFFFFFD21A9101D212E100000000000000000000FFFF0000000000000000" &
+    "0000000000000000000080BF000080BF000080BFFFFFFFFF0F00000000000000" &
+    "0000000000000000000000000C0000004D616E204561746572202B3341063202" &
+    "00803400000016000000000000000000989C0000010000000100000000000000" &
+    "000000000000FF0000000000000000550632020080F3FFFFFFD91B6A03D21200" &
+    "00000000000000000000FFFF00000000000000000000000000000000000080BF" &
+    "000080BF000080BFFFFFFFFF0F00000000000000000000000000000000000000" &
+    "989C00007430650C19918392"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -1564,16 +1585,14 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     ## id 0x22e, 0.32.12): its `A` localized name is the writer's
     ## *0xa0-null path — a bare strRef dword 90890 with NO hasStrRef bit
     ## (the speculative bit the parser eats is the record's flag358; the
-    ## bit ledger closes only with the bare form: U3's flag10 fifth BOOL
-    ## lands on the surviving buffer's last bit). U3 then walks to its
-    ## own flag10 and stops at the 0x80000 BOOL bit — the fragment cut
-    ## the message's bit-buffer bytes there; the name strRef 90890 sits
-    ## as the body's last dword (486..489, body end 490), so whether the
-    ## update sends it bare or behind a clear BOOL is not decidable from
-    ## this fragment.
+    ## bit ledger closes only with the bare form). 0.32.19 closes the
+    ## fragment: the per-site bare-name search also decodes U3's flag10
+    ## as the *0xa0-null ZERO body (no flag10 bits) and its 0x80000 as
+    ## the bare strRef dword — the frame decodes whole, which decides
+    ## the fragment's open question: the update sends the name bare too.
     let u = parseGameObjUpdate(fromHex(capCast3Item))
-    check not u.complete
-    check u.stopReason == "truncated: CNW message bit buffer overflow"
+    check u.complete
+    check u.stopReason == ""
     check u.commands.len == 6
     let it = u.commands[0]
     check it.kind == ockCreate and it.decoded and it.objType == GouTypeItem
@@ -1626,26 +1645,26 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     let h = it3.fields
     check h[0].name == "item.base" and h[0].uval == 36'u64
     check h[1].name == "item.model" and h[1].uval == 5'u64
-    check h[4].name == "item.hasLocalizedName" and h[4].uval == 1'u64
-    check h[5].name == "item.name.strRef" and h[5].uval == 90890'u64
-    check h[6].name == "item.flag358" and h[6].uval == 0'u64
-    check h[7].name == "item.cost" and h[7].uval == 90251'u64
-    check h[8].name == "item.dword44c" and h[8].uval == 1'u64
-    check h[15].name == "item.props.count" and h[15].uval == 0'u64
-    check h[17].name == "item.literal" and h[17].uval == 255'u64
-    check h.len == 26
+    # the bare name: no hasLocalizedName field at all — the dword raw
+    check h[4].name == "item.name.strRef" and h[4].uval == 90890'u64
+    check h[5].name == "item.flag358" and h[5].uval == 1'u64
+    check h[6].name == "item.cost" and h[6].uval == 90251'u64
+    check h[7].name == "item.dword44c" and h[7].uval == 1'u64
+    check h[14].name == "item.props.count" and h[14].uval == 0'u64
+    check h[16].name == "item.literal" and h[16].uval == 255'u64
+    check h.len == 25
     let up3 = u.commands[5]
-    check up3.kind == ockUpdate and not up3.decoded
+    check up3.kind == ockUpdate and up3.decoded
     check up3.objType == GouTypeItem and up3.id == 0x22e'u32
     check fieldIndex(up3.fields, "orient.flag") == 3
     check up3.fields[3].uval == 0'u64
     check fieldIndex(up3.fields, "portrait.id") == 8
     check up3.fields[8].uval == 65535'u64
-    check fieldIndex(up3.fields, "flag10.faction") == 20
-    check up3.fields[20].uval == 1'u64
-    check fieldIndex(up3.fields, "flag10.484") == 24
-    check up3.fields[24].uval == 0'u64
-    check fieldIndex(up3.fields, "f80000.ref") < 0
+    # flag10's ZERO shape here (the *0xa0-null body): no flag10 fields
+    # at all, and the 0x80000 site reads the bare strRef dword.
+    check fieldIndex(up3.fields, "f80000.ref") == 20
+    check up3.fields[20].uval == 90890'u64
+    check u.complete and u.stopReason == ""
 
   test "live frame: vermin sheet (class 26) closes its ledger (attack run)":
     ## Attack-bait 2 run, 2026-12-31: the beetle that spawned mid-walk
@@ -2060,6 +2079,74 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check u.commands[24].fields.len == 2
     check u.commands[24].fields[0].uval == 0x0E'u64
     check u.commands[24].fields[1].uval == 0x0E'u64
+
+  test "item create bare name: the *0xa0-null body the writer skips":
+    ## The writer's bare-strRef name path (bait run 0.32.12, cast_4
+    ## 2027-01-01): no hasLocalized BOOL, no name bits at all — the
+    ## strRef dword raw, two raw bytes and two bits lighter than the
+    ## BOOL-led forms. Wire-invisible, so it is a per-site search
+    ## dimension like the flag10/f80000 shapes.
+    var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    w.writeByte(byte('A'))
+    w.writeByte(GouTypeItem)
+    w.writeObjectIdServer(0x80000225'u32)
+    w.writeDword(52'u32)                # ring, ModelType 0
+    w.writeWord(22'u16)
+    w.writeInt(0'i32)                   # visual transform map size
+    w.writeInt(0'i32)                   # ... and again
+    w.writeDword(40088'u32)             # the bare name: no bits, dword raw
+    w.writeBool(false)                  # flag358
+    w.writeDword(1'u32)                 # cost
+    w.writeDword(1'u32)                 # +0x44c
+    w.writeBool(false)                  # canUseItem
+    w.writeBool(false)                  # flag450
+    w.writeBool(false)                  # flag448
+    w.writeBool(false)                  # flag460
+    w.writeInt(0'i32)                   # +0x2b0
+    w.writeCExoString("")               # +0x2b8
+    w.writeByte(0'u8)                   # props count
+    w.writeByte(0'u8)                   # +0x348
+    w.writeByte(0xFF'u8)                # the literal
+    for i in 0 ..< 8:
+      w.writeByte(0'u8)                 # +0x349
+    let msg = w.finish()
+    var sites = 0
+    var f8s = 0
+    var mvs = 0
+    let base = parseGameObjUpdateImpl(msg, KnownBaseModelTypes,
+        KnownClassLayouts, KnownBeamVfx, 0'u64, sites, 0'u64, f8s,
+        0'u64, mvs)
+    check not base.complete             # the flag358 bit reads as hasLocalized
+    let bare = parseGameObjUpdateImpl(msg, KnownBaseModelTypes,
+        KnownClassLayouts, KnownBeamVfx, 0'u64, sites, 0'u64, f8s,
+        0'u64, mvs, 1'u64)
+    check bare.complete
+    let f = bare.commands[0].fields
+    check fieldIndex(f, "item.name.strRef") != -1 and
+        f[fieldIndex(f, "item.name.strRef")].uval == 40088'u64
+    check fieldIndex(f, "item.cost") != -1 and
+        f[fieldIndex(f, "item.cost")].uval == 1'u64
+
+  test "live frame: cast_4 decodes whole (bare-name create search)":
+    ## Three item creates carrying all three writer name shapes in one
+    ## frame: the ring's inline localized name, "Man Eater +3" as the
+    ## custom CExoString, and a bare strRef dword (40088, no name bits).
+    ## The production search finds the bare site and closes the frame.
+    let u = parseGameObjUpdate(fromHex(capCastBareName))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 6
+    check u.commands[0].objType == GouTypeItem and
+        u.commands[0].id == 0x227'u64
+    check u.commands[2].id == 0x230'u64
+    check u.commands[4].id == 0x232'u64
+    let custom = u.commands[2].fields
+    check fieldIndex(custom, "item.customName") != -1
+    check custom[fieldIndex(custom, "item.customName")].sval ==
+        "Man Eater +3"
+    let bare = u.commands[4].fields
+    check fieldIndex(bare, "item.name.strRef") != -1
+    check bare[fieldIndex(bare, "item.name.strRef")].uval == 40088'u64
 
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =

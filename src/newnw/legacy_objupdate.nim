@@ -317,14 +317,20 @@ proc readItemAppearance(r: var CNWReader; c: var ObjCommand;
   readVisualTransform(r, c)
   base
 
-proc readItemState(r: var CNWReader; c: var ObjCommand; base: uint32) =
+proc readItemState(r: var CNWReader; c: var ObjCommand; base: uint32;
+                   bareName = false) =
   ## `CNWSMessage::AddActiveItemPropertiesToMessage` for clients of build
   ## 8193.36.2+, which always get the `INT` + string pair. A custom name
   ## replaces the localized one, so the stock writer sends a flag saying
-  ## which of the two follows.
+  ## which of the two follows. `bareName` selects the writer's *0xa0-null
+  ## bare-strRef path (bait run 0.32.12: no name bits at all, the dword
+  ## directly) — wire-invisible against the BOOL-led forms, so it is a
+  ## per-site search choice like the flag10/f80000 shapes.
   if base == BaseItemArmor:
     c.put("item.armorWord", uint64(r.readShort()))
-  if r.readBool():
+  if bareName:
+    c.put("item.name.strRef", uint64(r.readDword()))
+  elif r.readBool():
     c.put("item.hasLocalizedName", true)
     # WriteCExoLocStringServer 543bb0 sends the hasStrRef bit and then
     # (true) lang bit + strRef dword or (false) inline text. The writer's
@@ -601,7 +607,8 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
                   classes: openArray[ClassLayout];
                   beamVfx: openArray[uint16];
-                  flag10Shape = 0; f8Shape = 0; mvForce = false) =
+                  flag10Shape = 0; f8Shape = 0; mvForce = false;
+                  itemBareName = false) =
   case c.letter
   of LCreate:
     c.kind = ockCreate
@@ -642,7 +649,7 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       # id and the appearance; the body is AddItemAppearanceToMessage then
       # AddActiveItemPropertiesToMessage — the same shape as the P
       # inventory 'A' slot.
-      readItemState(r, c, readItemAppearance(r, c, modelTypes))
+      readItemState(r, c, readItemAppearance(r, c, modelTypes), itemBareName)
     of GouTypePlaceable:
       # `CreateNewLastUpdateObject` placeable branch 5cbf20 +
       # AddPlaceableAppearanceToMessage 5a25e0 (wire-verified on the
@@ -1212,7 +1219,8 @@ proc parseGameObjUpdateImpl*(msg: string;
                             f8ShapeMask: uint64;
                             f8Sites: var int;
                             mvMask: uint64;
-                            mvSites: var int): ObjUpdate =
+                            mvSites: var int;
+                            cnMask: uint64 = 0): ObjUpdate =
   if msg.len < CnwHeaderSize or byte(msg[0].ord) != GouServerToClient or
       byte(msg[1].ord) != GouMajor or byte(msg[2].ord) != GouMinor:
     raise newException(LegacyProtocolError,
@@ -1221,6 +1229,7 @@ proc parseGameObjUpdateImpl*(msg: string;
   var site = 0
   var f8 = 0
   var mv = 0
+  var cn = 0
   result.complete = true
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
@@ -1228,14 +1237,17 @@ proc parseGameObjUpdateImpl*(msg: string;
       # Two bits per flag10 site: 0 the five-BOOL walk, 1 six, 2 zero
       # (the *0xa0-null body the writer skips). Two bits per f80000
       # site: 0 base (the wire's BOOL-led shape), 1 the partner flip,
-      # 2 the writes-nothing path.
+      # 2 the writes-nothing path. One bit per item-create site: the
+      # bare-strRef name (the writer's *0xa0-null path — no name bits).
       let f10 = int((flag10Mask shr (2 * site)) and 3'u64)
       let shape = int((f8ShapeMask shr (2 * f8)) and 3'u64)
       let mvOn = ((mvMask shr mv) and 1'u64) == 1'u64
-      parseCommand(r, c, modelTypes, classes, beamVfx, f10, shape, mvOn)
-      # Site indexing is structural — the flag10/f80000/mv dimensions
-      # count their sites whether or not the chosen shape emits fields,
-      # so the indexing stays stable across assignments.
+      let cnOn = ((cnMask shr cn) and 1'u64) == 1'u64
+      parseCommand(r, c, modelTypes, classes, beamVfx, f10, shape, mvOn,
+                   cnOn)
+      # Site indexing is structural — the flag10/f80000/mv/create-name
+      # dimensions count their sites whether or not the chosen shape
+      # emits fields, so the indexing stays stable across assignments.
       if (c.flags and UpdFlag10) != 0 and
           c.objType in {GouTypeItem, GouTypePlaceable}:
         inc site
@@ -1246,6 +1258,8 @@ proc parseGameObjUpdateImpl*(msg: string;
       if (c.flags and UpdMovement) != 0 and
           c.objType in {GouTypeItem, GouTypePlaceable}:
         inc mv
+      if c.letter == LCreate and c.objType == GouTypeItem:
+        inc cn
       result.commands.add c
     except LayoutGap as e:
       c.decoded = false
@@ -1338,23 +1352,41 @@ iterator shapeEdits(count, dist: int): uint64 =
   else:
     discard
 
+iterator bitEdits(count, dist: int): uint64 =
+  ## One-bit-per-site masks: exactly `dist` sites set, ascending.
+  case dist
+  of 0:
+    yield 0'u64
+  of 1:
+    for i in 0 ..< count:
+      yield 1'u64 shl i
+  of 2:
+    for i in 0 ..< count:
+      let a = 1'u64 shl i
+      for j in i + 1 ..< count:
+        yield a or (1'u64 shl j)
+  else:
+    discard
+
 proc sweepFlag10(msg: string;
                  modelTypes: openArray[BaseModelType];
                  classes: openArray[ClassLayout];
                  beamVfx: openArray[uint16];
                  f8ShapeMask: uint64;
+                 cnMask: uint64 = 0;
                  deep = false): ObjUpdate =
   ## The flag10 shape sweep: the all-five pass, then six/zero edits over
   ## the site assignments — one and two sites, then (with `deep`) three
   ## to five sites under a larger trial budget. Width grows with the
   ## best run's site count. With `f8ShapeMask` set the f80000 sites
-  ## decode their per-site shapes.
+  ## decode their per-site shapes; with `cnMask` set the item creates
+  ## decode the bare-strRef name at their masked sites.
   var sites = 0
   var f8s = 0
   var mvs = 0
   var best = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
                                     0'u64, sites, f8ShapeMask, f8s,
-                                    0'u64, mvs)
+                                    0'u64, mvs, cnMask)
   if best.complete:
     return best
   var width = sites
@@ -1375,7 +1407,7 @@ proc sweepFlag10(msg: string;
           var ms = 0
           let run = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
                                            mask, s, f8ShapeMask, fs,
-                                           0'u64, ms)
+                                           0'u64, ms, cnMask)
           if run.complete:
             return run
           if s > nextWidth: nextWidth = s
@@ -1450,6 +1482,47 @@ proc parseGameObjUpdate*(msg: string;
       best = betterRun(best, run)
       if best.complete:
         return best
+    if best.commands.len <= tierBest.commands.len:
+      break
+  # The item-create bare-name edits (the writer's *0xa0-null path — no
+  # name bits, the strRef dword raw): singles then pairs, each combined
+  # with the f80000 masks (bare names shift the bit stream the same way
+  # the flag10/f80000 shapes do — cast_8 closes at two bare creates plus
+  # one f80000 partner) and the flag10 sweep, improvement-gated per
+  # tier. Site counts are recounted from the best run's decoded commands
+  # each tier — a bare name on an early create is what exposes the later
+  # creates (cast_8's second bare site is only visible after the first
+  # improved the run).
+  for cnDist in 1 .. 2:
+    var cnCount = 0
+    var f8Count2 = 0
+    for c in best.commands:
+      if c.letter == LCreate and c.objType == GouTypeItem:
+        inc cnCount
+      if (c.letter == LCreate and c.objType == GouTypePlaceable) or
+          ((c.flags and UpdFlag80000) != 0 and c.objType != GouTypeCreature):
+        inc f8Count2
+    if cnCount < 1 or cnCount > 12:
+      break
+    var tierBest = best
+    for cnMaskBit in bitEdits(cnCount, cnDist):
+      block cnMaskBlock:
+        for f8Dist in 0 .. 2:
+          if f8Dist > 0 and (f8Count2 < 1 or f8Count2 > 16):
+            break
+          if f8Dist > 1 and f8Count2 > 10:
+            break
+          var subBest = best
+          for f8MaskBit in shapeEdits(f8Count2, f8Dist):
+            let run = sweepFlag10(msg, modelTypes, classes, beamVfx,
+                                  f8MaskBit, cnMaskBit)
+            if run.complete:
+              return run
+            best = betterRun(best, run)
+            if best.complete:
+              return best
+          if best.commands.len <= subBest.commands.len:
+            break
     if best.commands.len <= tierBest.commands.len:
       break
   best

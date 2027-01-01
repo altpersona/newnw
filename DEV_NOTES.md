@@ -1923,3 +1923,82 @@ adopted the work, verified it (343 OK, exit 0), and wrote the docs.**
   search — consult them only for the byte-pin ledger arithmetic.
   Beware as before: probes link the library they were built against;
   rebuild before trusting output.
+
+## Handoff (2027-01-01, segment #71)
+
+**WP5: the item-create bare name becomes a search dimension; corpus
+207/215 → 212/215; the bait fragment capCast3Item closes. Adopted
+#70's tree, then one new writer-truth dimension and the search
+restructure to carry it.**
+
+- **Adoption.** #70's code was complete and verified (343 OK) but the
+  docs were missing — the session log, WP5 TODO entry and handoff were
+  written first and committed as 9504ac1 (0.32.18).
+- **The plan-of-record detour.** "Doors frame: model the door two-BOOL
+  flag10 path" — but cbt_0's cut sits at cmd 7, an ITEM U, so the
+  doors never come into play. The item-create name walk is the real
+  blocker family: all six cast-frame gaps die at item names.
+- **Writer truth pinned** (AddActiveItemPropertiesToMessage 5a27c0):
+  the create name cases are BOOL(1)+WriteCExoLocStringServer(loc, 0)
+  (5a2b10→543bb0), BOOL(0)+CExoString for custom/empty/null names
+  (5a2890/5a2bd0), and the bait-verified *0xa0-null BARE path — no
+  name bits at all, the strRef dword raw (two bytes and two bits
+  lighter than the BOOL-led forms). The reader's heuristic only
+  detected bare when the dword outran the body (real strRefs never
+  do) and kept the hasLocalized BOOL consumed even then.
+- **The dimension** (`cnMask`, one bit per item create): readItemState
+  takes an explicit bare shape; parseCommand threads it; the search
+  enumerates bare-name edits 1–2 sites deep, each combined with the
+  f80000 masks (dist 0–2) and the flag10 shallow sweep, improvement-
+  gated per tier; site counts recount from the best run EVERY tier
+  (a bare name on an early create is what exposes later creates —
+  cast_8's second bare site is only visible after the first improved
+  the run). Found one gate-ordering bug the hard way: the tier gate
+  must sit AFTER the mask loop, not inside it (it initially bailed
+  after the first mask and regressed the corpus to 208 before the
+  fix).
+- **What closed:** cast_2/3/4/5/cast3 (all died at item-name walks).
+  cast_4 pinned whole — all three name shapes in one frame (ring
+  inline localized, "Man Eater +3" custom CExoString, bare strRef
+  40088 on create 0x232). capCast3Item (the 0.32.12 bait fragment)
+  now decodes WHOLE: its third `U` takes the flag10 ZERO body and the
+  bare strRef dword — answering 0.32.12's open question (the update
+  sends the name bare too). Suite 345 OK exit 0 (0.32.19; +2 tests).
+- **The three remaining gaps, diagnosed to the byte:**
+  - **cbt_0/atk_0 (doors frame):** 25 commands deep under the new
+    dimensions, stop at letter 0x43 — which is the 'C' of ASCII
+    "Common Respawnation Stone" (context dump at the stop: the
+    placeable create's name BOOL(0) + dword 25 + the text at body
+    ~1850, then item U 0x22B at ~1905, then item create 0x235). The
+    walk swallows the placeable create region raw-wise: a variable-
+    length field in the item sequence before it diverges by bytes.
+    The door two-BOOL flag10 path (5c9427/5c9757, reputation-compare
+    BOOL + *(get+0x3f8)!=0 BOOL) is modeled in this handoff's writer
+    notes but sits BEHIND this divergence — the door U's are never
+    reached while the walk eats the placeable create.
+  - **cast_8:** its completing assignment EXISTS in the model —
+    f10=0x25/f8=0x1/cn=0x6 (bare creates 1+2, f80000 partner site 0,
+    flag10 six/zero/six) — brute-verified at width 3 — but the tier
+    path cannot reach it: the f10 sweep's width growth needs
+    intermediate runs reporting deeper site counts, and none do under
+    that combo (base run at cn=0x6/f8=0x1: 5 commands, 1 site; dist-1
+    f10 masks reach 7 commands but report only 2 sites, so width
+    never grows to 3 and the site-2 masks never enumerate). Fix
+    shape: deep f10 sweeps (dists 1–5) under improved cn×f8 combos,
+    or width lookahead (+1) in the sweep.
+- **Next segment, in order:** (1) cast_8 search reachability — the
+  fix is mechanical and unblocks the corpus count honestly; (2) the
+  cbt_0/atk_0 placeable-create divergence — find which item create/U
+  before 0x22B over/under-consumes bytes (compare the decoded field
+  spans against the byte-pinned region 1850–1913); (3) then the
+  doors frame's own door paths (two-BOOL flag10 modeled above);
+  (4) talent input live; (5) cast bodies anims 15–20/0x3d; (6) the
+  LAN co-op run; (7) full-EE data refresh for V0.
+- **Capture server:** `legacy-wp5` still running (its end-of-life is
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Scratch probes added this session** (Saved/legacy-wp5/scratch/):
+  `structdump.nim` (per-command structure + stop detail, current API),
+  `cmdmap.nim`/`cbytes.nim`/`backdump.nim` (mask-aware walk maps and
+  byte context at the cut), `trisweep.nim`/`wideprobe.nim`/`oldtier.nim`
+  (the joint f10×f8×cn brute forces that diagnosed cast_8 and cbt_0).
+  All take frame path + hex masks on argv.

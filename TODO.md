@@ -476,15 +476,33 @@ open decisions). Execution plan: ACTION_PLAN.md.
   atk_1 decode whole (25 commands; zero sites 0/8/9, six sites 1/2,
   `W 0e 0e` terminator, portrait id 397) — corpus 207/215 whole.**
   Suite 343 OK exit 0.
-  Still open on live bytes: the doors frame cbt_0/atk_0 (needs the
-  door two-BOOL flag10 path 5c9427/5c9757 modeled); talent input
+  **Done (0.32.19, session #71):** the item-create **bare name**
+  becomes the third wire-invisible repair dimension — the writer's
+  *0xa0-null name path (AddActiveItemPropertiesToMessage 5a27c0,
+  bait-verified 0.32.12) sends NO name bits at all, the strRef dword
+  raw; the reader's huge-dword heuristic became an explicit per-site
+  create shape (`cnMask`), searched bare-name edits 1–2 sites deep ×
+  f80000 masks × the flag10 sweep, improvement-gated with per-tier
+  site recounts. cast_2/3/4/5/cast3 close — **corpus 212/215** (suite
+  345 OK exit 0); cast_4 pinned whole (all three name shapes in one
+  frame: inline localized, custom CExoString, bare strRef 40088); the
+  capCast3Item bait fragment decodes WHOLE — its third `U` takes the
+  flag10 ZERO body and the bare strRef dword, answering 0.32.12's
+  open question.
+  Still open on live bytes: the doors frame cbt_0/atk_0 — its walk
+  swallows a placeable create ("Common Respawnation Stone") raw-wise
+  25 commands in (the door two-BOOL flag10 path 5c9427/5c9757 is
+  still pending BEHIND that divergence); cast_8 (its completing
+  assignment exists — bare creates 1+2, f80000 partner, flag10 zero —
+  but the search's f10 width growth cannot reach it); talent input
   live; cast bodies anims 15–20/0x3d and the 0.32.3 flag blocks
   wire-pending.
-  **Next:** the doors frame (model the door two-BOOL flag10 path);
-  talent input live; cast bodies anims; the LAN co-op run (the M3
-  gate's last open item); full-EE data refresh for V0.
+  **Next:** cast_8 search reachability (deep f10 under cn/f8 masks);
+  the cbt_0 placeable-create divergence; then the doors frame's own
+  door paths; talent input live; cast bodies anims; the LAN co-op run
+  (the M3 gate's last open item); full-EE data refresh for V0.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70/#71.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
