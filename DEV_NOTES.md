@@ -1720,6 +1720,75 @@ Also: ofkInt fields print `uval` (unset) in the scratch dumps — read
   open.
 - **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
   exit code + grep for `[FAILED]` (never `nimble test`); the reader is
-  two-stream; do not read the scratch dump whole — slice it; suite 336
-  OK exit 0 at 0.32.15; fresh shells need
+  two-stream; do not read the scratch dump whole — slice it; suite 337
+  OK exit 0 at 0.32.16; fresh shells need
   `export PATH="$HOME/.nimble/bin:$PATH"` before nim.
+
+## Handoff (2027-01-01, segment #68)
+
+**WP5: the "GUI panel 0x72" was never a panel; flag10 is per-object;
+placeable type-9 decodes; corpus 203/215 whole.** The previous
+handoff's suspicion was right: atk_1's stop byte pair 47 72 is ASCII
+"Gr" inside "Grand Rejuvenation Stone" — the item `U`'s flag10 walk
+had been decoded one BOOL short there, and the "strRef 24" the parser
+then read was that name's CExoString length. Fresh disassembly of the
+REAL writer (`WriteGameObjUpdate_UpdateObject` — the wp5bin annotations
+now include `uobj_full.txt`; the older `uobj.txt` is a desynced/partial
+annotation of the same addresses and its 5c9793 five-walk listing
+misleads) shows the 0x800 block branches on the object's *0x38 getter
+(5c8889): null → the 5c9793 five-BOOL walk (own +0x3ac/+0x370/+0x4f8
+fields, five writes at 5c98ce/db/e6 + 5c89f3's pair), non-null → the
+5c8886 six-BOOL reputation walk (5c89b8 + 5c89f3's pair; the sixth is
+r13 = 1 when +0x3c8!=0 else LookupTarget!=null via 5ca2c2; the +0x470
+gate and 5ca14b only steer values). The 0.32.11 "five-BOOL sub-variant"
+and 0.32.14 "six-BOOL +0x470 gate" were two partial readings of this
+one per-object choice. The old frame-level five-or-six retry cannot
+express a mixed frame, so `parseGameObjUpdate` now runs a **per-site
+mask search** (each item/placeable flag10 site gets a five/six bit;
+`parseGameObjUpdateImpl` takes `flag10Mask` + reports `flag10Sites`;
+width grows with the best run's site count, caps 10 sites / 1024
+trials; truncated fragments return the all-five pass). The
+implementation bug to know about: the out param must be assigned AFTER
+the command loop — an early version left it 0 and the search silently
+never ran (fresh-binary verification caught it).
+
+New decodes, both wire-verified on the combat run: the **placeable
+create body** (`CreateNewLastUpdateObject` placeable branch 5cbf20 +
+`AddPlaceableAppearanceToMessage` 5a25e0: name BOOL → custom
+CExoString (0) or locstring (1), a BYTE from the +0x538 struct, the
+reputation BOOL, appearance + state WORDs, a BOOL that swaps for a
+render-as-object id when set (cbt_14: 0x7f000000), six + two BOOLs,
+transform) and the **placeable `U`** (joins the door/item header
+carve-out — 0xFFFFFFF7 noise bits — custom portrait resref after
+portrait id 65535, flag10 five/six like items, f80000 strRef, no
+movement block: the *0x78 transition gate is null for placeables).
+`GouTypePlaceable` (=9) is exported. Corpus sweep: **203 whole / 12
+gapped** — cbt_14, cbt_125 and cast_9 newly complete; cbt_14 is pinned
+whole as the placeable create+U test.
+
+- **Open on live bytes (in order):** (1) the **f80000 per-site
+  choice**: set+hasRef (2 bits) vs clear+bare/custom (1 bit) differ by
+  one bit and interact with the flag10 mask near the frame end — with
+  all flag10 assignments exhausted, cbt_1/atk_1 stop 21/17 commands
+  deep at a tail object whose name bit reads 0 (custom) where the true
+  stream has 1 (locstring), i.e. the walks are one bit off in a way no
+  flag10 mask fixes; the search needs a second per-U dimension (or a
+  byte-boundary heuristic on the f80000 read: a bare/custom dword must
+  be followed by a plausible command letter AND the bit ledger must
+  close). (2) the six trailing bits of caplive_62 and the 0x80000
+  clear-BOOL door variant (need more captures); (3) talent input live;
+  (4) cast bodies anims 15–20/0x3d + the 0.32.3 flag blocks.
+- **Capture server:** `legacy-wp5` still running (its end-of-life is
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Next, in order:** (1) the f80000 per-site choice → cbt_1/atk_1
+  tails; (2) the six trailing bits + door 0x80000 variant; (3) the LAN
+  co-op run (the M3 gate's last open part); (4) the full-EE data
+  refresh for V0.
+- **Tooling note:** the scratch dumper `dump0x72.nim` takes frame
+  paths and dumps all-five/all-six/mask runs plus a 2^16 brute force —
+  reuse it before writing new instrumentation; and beware stale
+  /tmp binaries after signature changes (`nim c` output must be
+  checked, `--force` is not a valid nim flag on this toolchain).
+- **Session #67's docs were already complete** despite the wrapper's
+  "did not wrap up" note — its tree was clean and pushed (0609693);
+  nothing to adopt.

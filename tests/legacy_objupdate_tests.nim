@@ -108,6 +108,14 @@ const
     "0000000000000000000000000000000000000000000000000000000000000000" &
     "0000000000000000000000000000000000000000000000000000000000000000" &
     "00803f00000000000000000000009b07"
+  ## A whole combat-run frame: a placeable (type 9) create with the
+  ## localized name and render-as-object id, then its full update with
+  ## the custom portrait resref — the type-9 body shapes.
+  capCbtPlaceableWhole = "5005017D0000004109CC070080AC9C000005C80000000000007F000000000000" &
+    "00005509CC070080F7FFFFFF981DEF04D212A800000000000000000000FFFF50" &
+    "4F5F504C435F4230345F0000000000000080BF000080BF000080BFFFFFFFFF0F" &
+    "000000000000000000000000000000000000000000803F0000AC9C00001BE2D9" &
+    "8E"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -1276,7 +1284,12 @@ suite "GameObjUpdate creature update flags":
     check mixed.stopReason == "update flags 0x02000000 not decoded"
     let other = parseGameObjUpdate(command(UpdPortrait,
                                            proc (w: var CNWWriter) = discard, typ = 9'u8))
-    check other.stopReason == "update flags 0x00000020 not decoded"
+    ## Placeables joined the door/item header carve-out (the combat-run
+    ## updates header 0xFFFFFFF7): unknown flag bits carry no body, so
+    ## the walk proceeds into the blocks — the empty body truncates on
+    ## the portrait read instead of naming the flags.
+    check not other.complete
+    check other.stopReason == "truncated: CNW message body overflow"
 
 suite "GameObjUpdate creature appearance flags":
   # Mask 0x2383 in the stock writer's emission order: 0x1, 0x2, 0x80, the 0x100
@@ -1662,17 +1675,77 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check fieldIndex(f, "anim.wordB") == 47
     check f[47].uval == 0'u64
 
-  test "item flag10: the six-BOOL sub-variant and the frame-level retry":
-    ## uobj_abs 5c88f5: object +0x470 zero sends five reputation-walk
-    ## BOOLs (5ca14b), non-zero six — the same five plus a trailing
-    ## constant 1 (5c89fb, r13d=1 set at 5c8951; attack run atk_1
-    ## 2026-12-31). The wire does not say which, so parseGameObjUpdate
-    ## retries a gapped frame with the other variant and keeps the one
-    ## that decodes further.
+  test "live frame: the placeable create and update decode whole (combat run)":
+    ## A type-9 create (`CreateNewLastUpdateObject` placeable branch
+    ## 5cbf20 + AddPlaceableAppearanceToMessage 5a25e0) and its full
+    ## update (flags 0xFFFFFFF7, header noise above the emitted blocks —
+    ## the non-creature carve-out). The writer sends the reputation BOOL,
+    ## the +0x538 BYTE, two appearance WORDs, a render-as-object id
+    ## behind a set BOOL, six + two BOOLs, and the transform; the update
+    ## carries a custom portrait resref and its flag10 walks five (the
+    ## *0x38-null branch), f80000 a set BOOL + strRef.
+    let u = parseGameObjUpdate(fromHex(capCbtPlaceableWhole))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 2
+    let plc = u.commands[0]
+    check plc.kind == ockCreate and plc.decoded and plc.objType == GouTypePlaceable
+    check plc.id == 0x7CC'u32
+    let f = plc.fields
+    check f[0].name == "plc.name.strRef" and f[0].uval == 40108'u64
+    check fieldIndex(f, "plc.byte538") == 1
+    check f[1].uval == 5'u64
+    check fieldIndex(f, "plc.factionMismatch") == 2
+    check f[2].uval == 1'u64
+    check fieldIndex(f, "plc.appearance") == 3
+    check f[3].uval == 200'u64
+    check fieldIndex(f, "plc.wordD8") == 4
+    check fieldIndex(f, "plc.objectId") == 5
+    check f[5].uval == 0x7F000000'u64 and 0x7F000000'u64 ==
+        (f[5].uval and not ObjectIdListTypeFlag)
+    check fieldIndex(f, "plc.boolFc") == 6
+    check f[6].uval == 1'u64
+    check fieldIndex(f, "plc.bool4f4") == 11
+    check f[11].uval == 0'u64
+    check fieldIndex(f, "plc.hasLocText") == 12
+    check f[12].uval == 1'u64
+    check fieldIndex(f, "plc.lightOn") == 13
+    check fieldIndex(f, "xform.count") == 14
+    check f[14].ival == 0'i64
+    let up = u.commands[1]
+    check up.kind == ockUpdate and up.decoded
+    check up.objType == GouTypePlaceable and up.id == 0x7CC'u32
+    check up.flags == 0xFFFFFFF7'u32
+    let g = up.fields
+    check abs(g[0].fval - 75.76'f32) < 0.01'f32
+    check fieldIndex(g, "orient.flag") == 3
+    check g[3].uval == 0'u64
+    check abs(g[4].fval - 270.0'f32) < 0.01'f32
+    check fieldIndex(g, "portrait.id") == 8
+    check g[8].uval == 65535'u64
+    check fieldIndex(g, "portrait.resRef") == 9
+    check g[9].sval == "PO_PLC_B04_"
+    check fieldIndex(g, "anim.float") == 20
+    check abs(g[20].fval - 1.0'f32) < 0.001'f32
+    check fieldIndex(g, "flag10.faction") == 22
+    check fieldIndex(g, "flag10.484") == 26
+    check g[26].uval == 1'u64
+    check fieldIndex(g, "f80000.name.strRef") == 27
+    check g[27].uval == 40108'u64
+
+  test "item flag10: per-site five/six walks and the mask search":
+    ## The 0x800 block branches on the item's *0x38 getter (writer
+    ## 5c8889): null → the 5c9793 five-BOOL walk, non-null → the 5c8886
+    ## six-BOOL reputation walk (faction, +0x464, +0x41c==1, +0x420==1,
+    ## +0x484, r13 = 1 at 5c8951 or LookupTarget!=null via 5ca2c2). The
+    ## choice is wire-invisible and per object, so parseGameObjUpdate
+    ## searches per-site assignments and keeps the run that decodes
+    ## furthest — a mixed frame needs one site five and the next six,
+    ## which no global variant decodes (attack2/atk_1 2027-01-01: the
+    ## spurious "GUI panel 0x72" inside "Grand Rejuvenation Stone").
     proc bodyFive(w: var CNWWriter) =
-      w.writeBool(false)              # flag10: five-BOOL walk
-      for i in 1 .. 4:
-        w.writeBool(false)
+      for i in 0 .. 4:
+        w.writeBool(false)            # flag10: five-BOOL walk
       w.writeBool(true)               # f80000: set BOOL
       w.writeBool(false)              # locstring: inline text
       w.writeCExoString("abc")
@@ -1682,18 +1755,30 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check fieldIndex(five.commands[0].fields, "flag10.484") == 4
     check fieldIndex(five.commands[0].fields, "f80000.name") == 5
     proc bodySix(w: var CNWWriter) =
-      w.writeBool(false)              # flag10: six-BOOL walk
-      for i in 1 .. 5:
-        w.writeBool(true)
+      for i in 0 .. 4:
+        w.writeBool(false)            # flag10: six-BOOL walk
+      w.writeBool(true)               # r13
       w.writeBool(true)               # f80000: set BOOL
       w.writeBool(false)              # locstring: inline text
       w.writeCExoString("abc")
     let six = parseGameObjUpdate(command(
         UpdFlag10 or UpdFlag80000, bodySix, typ = GouTypeItem))
     check six.complete
-    check fieldIndex(six.commands[0].fields, "flag10.const1") == 5
+    check fieldIndex(six.commands[0].fields, "flag10.r13") == 5
     check six.commands[0].fields[5].uval == 1'u64
     check fieldIndex(six.commands[0].fields, "f80000.name") == 6
+    proc mixedBody(w: var CNWWriter) =
+      updateHead(w, UpdFlag10 or UpdFlag80000, GouTypeItem)
+      bodyFive(w)
+      updateHead(w, UpdFlag10 or UpdFlag80000, GouTypeItem)
+      bodySix(w)
+    var mw = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
+    mixedBody(mw)
+    let u = parseGameObjUpdate(mw.finish())
+    check u.complete
+    check u.commands.len == 2
+    check u.commands[1].fields[5].name == "flag10.r13"
+    check u.commands[1].fields[6].name == "f80000.name"
 
   test "item record: the localized name as a bare strRef dword (*0xa0-null path)":
     ## The writer's 5c9eb3 sends no hasStrRef bit; the speculative read's

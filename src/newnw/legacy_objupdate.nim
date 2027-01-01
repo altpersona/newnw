@@ -27,6 +27,7 @@ const
 
   GouTypeCreature* = 5'u8
   GouTypeItem* = 6'u8
+  GouTypePlaceable* = 9'u8
   GouTypeDoor* = 10'u8
 
   ## `baseitems.2da` row the stock item state writer singles out.
@@ -599,7 +600,7 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
                   classes: openArray[ClassLayout];
                   beamVfx: openArray[uint16];
-                  itemFlag10Six = false) =
+                  flag10Six = false) =
   case c.letter
   of LCreate:
     c.kind = ockCreate
@@ -641,6 +642,30 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       # AddActiveItemPropertiesToMessage — the same shape as the P
       # inventory 'A' slot.
       readItemState(r, c, readItemAppearance(r, c, modelTypes))
+    of GouTypePlaceable:
+      # `CreateNewLastUpdateObject` placeable branch 5cbf20 +
+      # AddPlaceableAppearanceToMessage 5a25e0 (wire-verified on the
+      # combat-run dummies 2027-01-01, cbt_14/cbt_125/cbt_1): the name
+      # BOOL picks custom CExoString (0) or locstring (1); a BYTE from
+      # the +0x538 struct, the reputation BOOL, then appearance + state
+      # WORDs, a BOOL that swaps for a render-as-object id when set,
+      # six + two BOOLs, and the transform.
+      if r.readBool():
+        readLocString(r, c, "plc.name")
+      else:
+        c.put("plc.customName", r.readCExoString())
+      c.put("plc.byte538", uint64(r.readByte()))
+      c.put("plc.factionMismatch", r.readBool())
+      c.put("plc.appearance", uint64(r.readWord()))
+      c.put("plc.wordD8", uint64(r.readWord()))
+      if r.readBool():
+        c.put("plc.objectId", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      for n in ["plc.boolFc", "plc.bool25c", "plc.bool3b4", "plc.bool4f8",
+                "plc.bool370", "plc.bool4f4"]:
+        c.put(n, r.readBool())
+      c.put("plc.hasLocText", r.readBool())
+      c.put("plc.lightOn", r.readBool())
+      readVisualTransform(r, c)
     else:
       gap("create body for object type " & $c.objType & " not decoded")
   of LAppearance:
@@ -726,13 +751,14 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
     c.id = r.readDword() and not ObjectIdListTypeFlag
     c.flags = r.readDword()
     let creature = c.objType == GouTypeCreature
-    # Doors and items header their update with a complement-style dword
-    # the live server fills wholesale (caplive_62: 0xFFFFFFF7 — every bit
-    # but 0x8 set; capCast3 0.32.9: 0xFFFFFFF3 — bits 0x4/0x8 clear) while
-    # the writer's non-creature walk emits only a subset of blocks, so the
+    # Non-creature types header their update with a complement-style dword
+    # the live server fills wholesale (caplive_62 door: 0xFFFFFFF7 — every
+    # bit but 0x8 set; capCast3 items 0.32.9: 0xFFFFFFF3 — bits 0x4/0x8
+    # clear; the combat-run placeables 2027-01-01: 0xFFFFFFF7) while the
+    # writer's non-creature walk emits only a subset of blocks, so the
     # header carries bits with no body; the per-block decodes guard the
     # body instead of the header check.
-    if c.objType != GouTypeDoor and c.objType != GouTypeItem:
+    if c.objType notin {GouTypeDoor, GouTypeItem, GouTypePlaceable}:
       let supported = if creature: UpdCreatureKnown
                       else: UpdPosition or UpdOrientation
       if (c.flags and not supported) != 0:
@@ -840,20 +866,20 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       readLoopingVfx(r, c, beamVfx)
     if (c.flags and UpdFlag10) != 0:
       # Doors and creatures: one BOOL (the transition/target lookup result;
-      # writer 5c7d40 normal path). Items: their *0x88 transition getter is
-      # null, so the writer takes the 5c8886 reputation walk. Its two
-      # sub-variants are gated on the object's +0x470 (uobj_abs 5c88f5):
-      # zero sends FIVE BOOLs (5ca14b — faction mismatch, +0x464,
-      # +0x41c==1, +0x420==1, +0x484!=0; capCast3 2026-12-31), non-zero
-      # sends SIX — the same five plus a trailing constant 1 (5c89b8ff,
-      # sixth WriteBOOL at 5c89fb feeds r13d=1 set at 5c8951; attack run
-      # atk_1 2026-12-31). The wire does not say which; the caller
-      # speculates (five first, then six) and keeps the variant whose
-      # ledger closes.
-      if c.objType == GouTypeItem:
+      # writer 5c7d40, *0x88 non-null with +0x3d4==0). Items: their *0x88
+      # transition getter is null and the writer branches on the item's
+      # *0x38 getter (5c8889): null → the 5c9793 five-BOOL walk (faction,
+      # +0x3ac-ish, +0x370==1, +0x4f8==1, LookupTarget), non-null → the
+      # 5c8886 six-BOOL reputation walk (faction, +0x464, +0x41c==1,
+      # +0x420==1, +0x484, r13 = 1 or LookupTarget). The choice is
+      # wire-invisible and per object, so the caller speculates per item
+      # update and the frame-level search keeps the assignment that
+      # decodes furthest (five first: capCast3 2026-12-31). Placeables
+      # share the branch — their *0x88 transition getter is null too.
+      if c.objType in {GouTypeItem, GouTypePlaceable}:
         const names = ["flag10.faction", "flag10.464", "flag10.41c",
-                       "flag10.420", "flag10.484", "flag10.const1"]
-        for i in 0 ..< (if itemFlag10Six: 6 else: 5):
+                       "flag10.420", "flag10.484", "flag10.r13"]
+        for i in 0 ..< (if flag10Six: 6 else: 5):
           c.put(names[i], r.readBool())
       else:
         c.put("flag10.present", r.readBool())
@@ -888,14 +914,15 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       # vfx bytes as a path count.
       readAnimationTail(r, c)
     if (c.flags and UpdMovement) != 0:
-      # Items gate the block on their transition-link getter (writer *0x78
-      # at 5c7dc8); on the live item frames it is null and sends nothing
-      # (capCast3 2026-12-31: the name is the body's last field).
+      # Items and placeables gate the block on their transition-link
+      # getter (writer *0x78 at 5c7dc8); on the live frames it is null
+      # for both and sends nothing (capCast3 2026-12-31: the name is the
+      # item body's last field; the combat-run placeables 2027-01-01).
       if c.objType == GouTypeDoor:
         # The writer's door path sends only the +0x460-style BOOL here —
         # no path state, reaction or movement id (single-bit run, type 10).
         c.put("movement.bool460", r.readBool())
-      elif c.objType != GouTypeItem:
+      elif c.objType notin {GouTypeItem, GouTypePlaceable}:
         c.put("c.8cc", uint64(r.readWord()))
         let state = r.readByte()
         c.put("c.8ce", uint64(state))
@@ -1100,19 +1127,27 @@ proc parseGameObjUpdateImpl*(msg: string;
                             modelTypes: openArray[BaseModelType];
                             classes: openArray[ClassLayout];
                             beamVfx: openArray[uint16];
-                            itemFlag10Six: bool): ObjUpdate =
-  ## One pass of the command-stream decode with a fixed item flag10
-  ## sub-variant.
+                            flag10Mask: uint64;
+                            flag10Sites: var int): ObjUpdate =
+  ## One pass of the command-stream decode; the k-th item flag10 site
+  ## reads the six-BOOL walk when bit k of `flag10Mask` is set, and the
+  ## number of sites seen lands in `flag10Sites`.
   if msg.len < CnwHeaderSize or byte(msg[0].ord) != GouServerToClient or
       byte(msg[1].ord) != GouMajor or byte(msg[2].ord) != GouMinor:
     raise newException(LegacyProtocolError,
                        "not a GameObjUpdate 0x50/0x05/0x01 message")
   var r = initCNWReader(msg)
+  var site = 0
   result.complete = true
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
     try:
-      parseCommand(r, c, modelTypes, classes, beamVfx, itemFlag10Six)
+      let six = ((flag10Mask shr site) and 1'u64) == 1'u64
+      parseCommand(r, c, modelTypes, classes, beamVfx, six)
+      for f in c.fields:
+        if f.name == "flag10.faction":
+          inc site
+          break
       result.commands.add c
     except LayoutGap as e:
       c.decoded = false
@@ -1126,6 +1161,7 @@ proc parseGameObjUpdateImpl*(msg: string;
       result.complete = false
       result.stopReason = "truncated: " & e.msg
       break
+  flag10Sites = site
   if result.complete:
     # A final bit index of 0 means the last bit byte is completely used.
     let total = if r.bitHeader == 0'u64: 8 * r.bits.len
@@ -1134,6 +1170,13 @@ proc parseGameObjUpdateImpl*(msg: string;
       result.complete = false
       result.stopReason = "bit buffer not consumed exactly: " &
           $(total - (8 * r.bitByteIdx + r.bitIdx)) & " bits left"
+
+proc betterRun(a, b: ObjUpdate): ObjUpdate =
+  ## The run that got further wins: complete first, then more commands.
+  if a.complete: a
+  elif b.complete: b
+  elif b.commands.len > a.commands.len: b
+  else: a
 
 proc parseGameObjUpdate*(msg: string;
                          modelTypes: openArray[BaseModelType] = KnownBaseModelTypes;
@@ -1144,15 +1187,33 @@ proc parseGameObjUpdate*(msg: string;
   ## add stops unless `modelTypes` has its base item, and a class sheet
   ## unless `classes` has each of its classes.
   ##
-  ## The item flag10 sub-variant is wire-invisible, so a frame that stops
-  ## on a layout gap is retried with the other sub-variant; a completing
-  ## run wins, else the run that decoded more commands (the real writer's
-  ## variant always decodes furthest). Truncated frames return the first
-  ## pass untouched — their fragment cannot close a ledger either way.
-  let five = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx, false)
-  if five.complete or five.stopReason.startsWith("truncated"):
-    return five
-  let six = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx, true)
-  if six.complete or six.commands.len > five.commands.len:
-    return six
-  five
+  ## Each item flag10 site is a wire-invisible five-or-six-BOOL choice
+  ## (writer 5c8889), so a frame that stops on a non-truncation layout
+  ## gap is re-parsed over the site assignments (width grows with the
+  ## best run's site count, capped); a completing run wins, else the run
+  ## that decoded more commands. Truncated fragments return the all-five
+  ## pass — their cut tail cannot close a ledger under any assignment.
+  var sites = 0
+  var best = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
+                                    0'u64, sites)
+  if best.complete or best.stopReason.startsWith("truncated"):
+    return best
+  var width = sites
+  var trials = 0
+  while width <= 10 and trials < 1024:
+    var nextWidth = width
+    for mask in 1'u64 ..< (1'u64 shl width):
+      inc trials
+      var s = 0
+      let run = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
+                                       mask, s)
+      if run.complete:
+        return run
+      if s > nextWidth: nextWidth = s
+      best = betterRun(best, run)
+      if best.complete:
+        return best
+    if nextWidth == width:
+      break
+    width = nextWidth
+  best

@@ -1,5 +1,30 @@
 # CHANGELOG — newnw
 
+## 0.32.16 — 2027-01-01
+- M3.5 WP5. **The "GUI panel 0x72" was never a panel** (segment #68):
+  the 'G' was read from inside "Grand Rejuvenation Stone" after the
+  item `U`'s flag10 walk was decoded one BOOL short. The writer's
+  0x800 block branches on the object's *0x38 getter (5c8889): null →
+  the 5c9793 **five**-BOOL walk, non-null → the 5c8886 **six**-BOOL
+  reputation walk — per *object*, wire-invisible, and the old global
+  five-or-six retry cannot express a frame that mixes both. The retry
+  is replaced by a bounded per-site mask search (each item/placeable
+  flag10 site gets a five/six bit; a gapped frame re-parses over the
+  assignments, a completing run wins, else the furthest). Placeables
+  join the flag10 speculation, and both new type-9 shapes decode: the
+  **placeable create body** (5cbf20 + AddPlaceableAppearanceToMessage
+  5a25e0: name BOOL → custom CExoString or locstring, +0x538 BYTE,
+  reputation BOOL, two appearance WORDs, a render-as-object id behind a
+  set BOOL, six + two BOOLs, transform) and the placeable `U` (non-
+  creature header carve-out, custom portrait resref, no movement block
+  — the *0x78 gate is null). The combat corpus sweeps **203/215 whole**
+  (up from 200): cbt_14, cbt_125 and cast_9 now complete; cbt_1/atk_1
+  advance 17/21 commands deep into their tail objects and stop on a
+  residual bit-level ambiguity (the f80000 set+hasRef vs clear+bare
+  branch interacts with the flag10 mask near the frame end — next
+  segment's lead). Suite 337 OK exit 0; the placeable frame cbt_14 is
+  pinned whole.
+
 ## 0.32.15 — 2027-01-01
 - M3.5 WP5. **The creature `U` block order is pinned** (segment #67):
   the 0x4 animation *head* (float + animation word + body) writes

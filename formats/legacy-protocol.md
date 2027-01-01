@@ -885,6 +885,25 @@ first. Non-creatures never get the tail. Wire-verified on cbt_47
 byte + zero count). Any flag or mask bit outside the layouts above
 makes `parseGameObjUpdate` stop with `stopReason`.
 
+0.32.16 correction: the 0x800 flag10 block is **per-object** — writer
+5c8889 branches on the object's *0x38 getter: null → the 5c9793
+five-BOOL walk, non-null → the 5c8886 six-BOOL reputation walk (the
+sixth BOOL is r13: 1 when +0x3c8 != 0, else `LookupTarget() != null`
+via 5ca2c2; the +0x470 gate and 5ca14b only steer values, never the
+count). The 0.32.11 "five-BOOL sub-variant" and the 0.32.14 "six-BOOL
++0x470 gate" were two partial readings of this one choice, and a
+frame can mix both (attack2/atk_1: the first four stones five, then a
+six) — so `parseGameObjUpdate` searches per-site assignments instead
+of one global variant. The old "GUI panel 0x72" stop was ASCII "Gr"
+inside "Grand Rejuvenation Stone" behind a one-bit-short flag10 read,
+not a panel command. New type-9 shapes: the placeable create body
+(`CreateNewLastUpdateObject` 5cbf20 + `AddPlaceableAppearanceToMessage`
+5a25e0 — name BOOL → custom `CExoString` (0) or locstring (1), +0x538
+`BYTE`, reputation `BOOL`, appearance + state `WORD`s, render-as-
+object id behind a set `BOOL`, six + two `BOOL`s, transform) and the
+placeable `U` (non-creature header carve-out, custom portrait resref
+after id 65535, flag10 like items, no movement block).
+
 ### Method: emulate the stock writer
 
 `tools/legacy_spike/objupdate/` runs the real writer functions from

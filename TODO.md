@@ -429,15 +429,26 @@ open decisions). Execution plan: ACTION_PLAN.md.
   block; non-creatures never get the tail. cbt_47 (flags 0xF) decodes
   whole now and is test-pinned; the bait corpus sweeps 200/215 frames
   whole (suite 336 OK exit 0).
-  Still open on live bytes: GUI panel 0x72; the atk_1 tail (A 0x229
-  create, bare-form false-fire near the body end); placeable type-9
-  create body (cbt_14/125).
-  **Next:** the six trailing bits and the 0x80000 clear-BOOL variant
-  for doors; talent input live; then remaining `G` panels; then the
-  72 h soak watch (attempt 4, due 2027-01-01 ~05:31 EST — do not
-  rebuild bin/newnw over it), full-EE data refresh.
+  **Done (0.32.16, session #68):** the "GUI panel 0x72" was a
+  misalignment symptom — the 'G' sat inside "Grand Rejuvenation Stone"
+  because the item `U`'s flag10 walk is **per-object** (writer 5c8889
+  branches on the *0x38 getter: null → five-BOOL 5c9793, non-null →
+  six-BOOL 5c8886); the global five-or-six retry became a **per-site
+  mask search**, placeables join the speculation, and both type-9
+  shapes decode: the **placeable create body** (5cbf20 + 5a25e0) and
+  the placeable `U` (header carve-out, custom portrait resref, no
+  movement block). Corpus 203/215 whole (cbt_14/125, cast_9 newly
+  complete; cbt_14 pinned as a whole-frame test).
+  Still open on live bytes: the f80000 set-vs-clear per-site choice
+  (holds cbt_1/atk_1's tails — 17/21 commands deep); the six trailing
+  bits and the 0x80000 clear-BOOL door variant; talent input live;
+  cast bodies anims 15–20/0x3d.
+  **Next:** the f80000 per-site choice (a second mask dimension or a
+  byte-boundary heuristic on the f80000 read); then the six trailing
+  bits + 0x80000 clear-BOOL door variant; talent input live; full-EE
+  data refresh.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
