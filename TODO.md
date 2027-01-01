@@ -439,16 +439,29 @@ open decisions). Execution plan: ACTION_PLAN.md.
   the placeable `U` (header carve-out, custom portrait resref, no
   movement block). Corpus 203/215 whole (cbt_14/125, cast_9 newly
   complete; cbt_14 pinned as a whole-frame test).
-  Still open on live bytes: the f80000 set-vs-clear per-site choice
-  (holds cbt_1/atk_1's tails — 17/21 commands deep); the six trailing
-  bits and the 0x80000 clear-BOOL door variant; talent input live;
-  cast bodies anims 15–20/0x3d.
-  **Next:** the f80000 per-site choice (a second mask dimension or a
-  byte-boundary heuristic on the f80000 read); then the six trailing
-  bits + 0x80000 clear-BOOL door variant; talent input live; full-EE
-  data refresh.
+  **Done (0.32.17, session #69):** two repair dimensions from the
+  cbt_1 tail analysis — **f80000 partner shapes** (set/clear share
+  the dword bytes, differing 1–2 bits; `f8FlipMask` flips a site to
+  its partner; placeable-create name sites join) and a
+  **movement-block force** (`mvMask`: cbt_1's last placeable `U`
+  carries the *0x78-gated block — 6 bytes + the frame's final ledger
+  bit). The tail is byte-pinned (create strRef 68947 + U + create
+  "Combat Dummy" + U + movement, ending on bitHeader=1), but the
+  ledger needs the prefix 15 bits lighter while byte-preserving shape
+  changes cap at −9: ~6 bits of the U field shapes are still
+  miscounted (ranged pos/orient widths, portrait resref, extra
+  movement blocks are the candidates). Corpus stays 203/215 (cbt_1 ==
+  atk_1, cbt_0 == atk_0 by md5).
+  Still open on live bytes: the ~6-bit recount in the U field shapes
+  (holds cbt_1/atk_1's tails); the six trailing bits and the 0x80000
+  clear-BOOL door variant; talent input live; cast bodies anims
+  15–20/0x3d.
+  **Next:** the ~6-bit recount (walk the writer's non-creature U walk
+  field-by-field against a minimal synthetic ledger pair); then the
+  six trailing bits + 0x80000 clear-BOOL door variant; talent input
+  live; full-EE data refresh.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

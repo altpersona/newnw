@@ -1,5 +1,37 @@
 # CHANGELOG — newnw
 
+## 0.32.17 — 2027-01-01
+- M3.5 WP5 (segment #69). Two new wire-invisible repair dimensions in the
+  GameObjUpdate decode, both born from the cbt_1/atk_1 tail analysis:
+  - **f80000 partner shapes.** The set and clear name shapes share the
+    strRef/custom dword bytes and differ only in bits (set+strRef 3,
+    set+custom 2, clear 1), so a shifted decode cannot tell them apart
+    by bytes. `parseGameObjUpdateImpl` gains an `f8FlipMask`: bit k
+    flips the k-th f80000 site (or placeable-create name site) to the
+    partner shape, with the partner-of-clear length-tested into strRef
+    vs inline text like the clear path. The placeable create's name
+    BOOL joins the same site space.
+  - **Movement block force.** Items/placeables gate the movement block
+    on the *0x78 transition getter (null on every frame verified so
+    far), but the getter is per object: cbt_1's last placeable `U`
+    carries the block (6 bytes + the frame's final ledger bit). The
+    impl gains `mvMask` (bit k forces the block for the k-th
+    item/placeable `U` carrying the movement flag); doors keep their
+    unconditional single BOOL and are not indexed.
+  - Analytical status of cbt_1/atk_1 (one unique frame, 203/215
+    unchanged): the tail is byte-pinned as create(0x21A, strRef 68947)
+    + U + create(0x21C, custom "Combat Dummy") + U (f80000 custom
+    "Combat Dummy", then the movement block, ending exactly on the
+    bitHeader=1 ledger bit). The near-miss assignment (flag10 0x040,
+    f8 flips 0x12C8) decodes 24 commands and closes the ledger 91 bytes
+    early; every byte-preserving shape change caps at −9 bits against
+    the −15 the ledger needs, so ~6 bits of the model are still
+    miscounted somewhere in the U field shapes (candidates: the ranged
+    pos/orient widths, the portrait resref handling, extra movement
+    blocks). 134M- and 16.7M-combo sweeps found no completing
+    assignment; the frame stays gapped pending that recount.
+  - Tests: the flip-mask partner semantics and the mv-force block.
+
 ## 0.32.16 — 2027-01-01
 - M3.5 WP5. **The "GUI panel 0x72" was never a panel** (segment #68):
   the 'G' was read from inside "Grand Rejuvenation Stone" after the

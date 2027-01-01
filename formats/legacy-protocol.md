@@ -779,6 +779,19 @@ reads `A P U`.
   transition bool (1), the 0x80000 block (clear BOOL + a strRef dword,
   5349) and the movement bool (0). Six trailing bit-buffer bits remain
   unexplained.
+- 0x80000 name shapes are wire-invisible under a shifted decode
+  (0.32.17): the set shapes (set+strRef 3 bits, set+custom 2 bits) and
+  the clear shape (1 bit) all read the same dword bytes and differ only
+  in the bit ledger, and the placeable create's name BOOL has the same
+  property — `parseGameObjUpdateImpl`'s `f8FlipMask` decodes a site's
+  partner shape (bit k = the k-th f80000 or placeable-create name site;
+  partner-of-clear length-tests the dword into strRef vs inline text).
+  The movement block has the same per-object invisibility: items and
+  placeables gate it on the *0x78 transition-link getter (null on every
+  frame verified through 0.32.16), but cbt_1's last placeable `U`
+  carries it (6 bytes + the frame's final ledger bit), so `mvMask`
+  (bit k = the k-th item/placeable `U` with the movement flag) forces
+  it.
 - `U` item (0.32.10, live-verified on the bait-run frame's first item
   update): items header with the same complement style — live
   0xFFFFFFF3 (bits 0x4 creature-animation and 0x8 looping-vfx clear,
@@ -902,7 +915,9 @@ not a panel command. New type-9 shapes: the placeable create body
 `BYTE`, reputation `BOOL`, appearance + state `WORD`s, render-as-
 object id behind a set `BOOL`, six + two `BOOL`s, transform) and the
 placeable `U` (non-creature header carve-out, custom portrait resref
-after id 65535, flag10 like items, no movement block).
+after id 65535, flag10 like items, movement block behind the *0x78
+getter — null on every frame verified through 0.32.16, present on
+cbt_1's last U, forceable per site via `mvMask`).
 
 ### Method: emulate the stock writer
 

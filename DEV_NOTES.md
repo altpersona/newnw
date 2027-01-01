@@ -1792,3 +1792,68 @@ whole as the placeable create+U test.
 - **Session #67's docs were already complete** despite the wrapper's
   "did not wrap up" note — its tree was clean and pushed (0609693);
   nothing to adopt.
+
+## Handoff (2027-01-01, segment #69)
+
+**WP5: two repair dimensions added (f80000 partner shapes, movement
+block force); the cbt_1 tail is byte-pinned; the ledger still needs a
+~6-bit recount in the U field shapes.**
+
+- #68's work was already committed and pushed (d690001, 0.32.16); the
+  tree was clean — nothing to adopt.
+- **Flag10 dimension is spent.** All 1024 masks enumerated directly:
+  best 0x35, 21 commands, truncated at the placeable create (cmd 20).
+- **Byte reads are bit-shift-immune.** `readUnsigned` splits a width
+  into raw LE chunks plus only `width mod 8` bits, so nearly all
+  fields are byte-aligned and a misdecoded BOOL shifts only the bit
+  stream (a few bits per command). That is why the decode stays
+  byte-plausible deep into a shifted frame — and why the byte map
+  (letters/types/ids/names) is the ground truth to pin first.
+- **cbt_1's tail, byte-pinned** (cbt_1 == atk_1 by md5): after cmd 19
+  the frame is create(0x21A: name strRef 68947, +0x538 byte 5,
+  appearance 191) + U(0x21A) + create(0x21C: custom "Combat Dummy",
+  appearance 39) + U(0x21C: f80000 custom "Combat Dummy" + a
+  **movement block** — 6 bytes c.8cc/c.8ce/c.8d8/reaction + the frame's
+  final ledger bit; bitHeader=1 lands exactly on it). cbt_0 == atk_0 is
+  the second unique gapped frame (doors; its door U's f80000 flip gets
+  it to 9 commands).
+- **Two new impl dimensions (0.32.17):** `f8FlipMask` (bit k decodes
+  the k-th f80000 or placeable-create-name site as the *partner* shape
+  — set/clear share the dword bytes, differ by 1–2 bits; the
+  partner-of-clear length-tests into strRef vs inline text) and
+  `mvMask` (bit k forces the movement block for the k-th item/placeable
+  U carrying the movement flag). Both wire-tested. NOT yet wired into
+  the production search — see below.
+- **The blocker, quantified.** The near-miss assignment (flag10 0x040
+  + f8 flips 0x12C8) decodes 24 commands and consumes the full bit
+  ledger (265) at body 1707/1798 — 91 bytes short, exactly the last U.
+  The last U needs ~15–18 bits, so the true prefix must end at
+  ~247–250: the shapes must shed 15–18 bits vs the near-miss. Every
+  byte-preserving per-site change sums to at most **−9** (four
+  set+custom→clear+custom at −1, two set+strRef→clear at −2, walk six
+  →five at −1). The model is ~6 bits short: some U field shape consumes
+  fewer bits (or more bytes) than decoded. Candidates, in order of
+  suspicion: (1) the ranged pos/orient widths (`readFloat(100, 16)` =
+  2 raw bytes + 0 bits; `readUnsigned(18)` = 2 bytes + 2 bits — the
+  writer's real split needs re-checking against a minimal synthetic
+  ledger pair); (2) the portrait resref handling (16 fixed bytes vs
+  length-prefixed; cbt_1's last U reads portrait id 397, no resref);
+  (3) movement blocks on earlier U's (each +6 bytes +1 bit re-maps the
+  byte stream). Searches run: 134M (flag10 × f8), 16.7M (+mv last-U),
+  8.4M Hamming ball — zero completes.
+- **Next segment, in order:** (1) the ~6-bit recount: build a minimal
+  synthetic frame pair with the CNWWriter (one placeable U with known
+  field values), walk the writer's non-creature U path against the
+  reader field-by-field, and diff the bit consumption — the writer is
+  the oracle, no live bytes needed; (2) the six trailing bits +
+  0x80000 clear-BOOL door variant; (3) talent input live; (4) cast
+  bodies anims 15–20/0x3d; (5) the LAN co-op run (the M3 gate's last
+  open item); (6) the full-EE data refresh for V0.
+- **Capture server:** `legacy-wp5` still running (its end-of-life is
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Scratch tooling of note:** `trace_sites.nim` (per-site shape trace
+  for a given flag10/f8/mv mask), `probe_bits2.nim` (per-command bit
+  positions), `mvnear.nim`/`fullsweep.nim` (the enumeration probes);
+  the near-miss masks are f10=0x040 / f8=0x12C8 / mv=0x800 for the
+  last U. Beware: probes built before a library edit link the old
+  code — rebuild before trusting their output.

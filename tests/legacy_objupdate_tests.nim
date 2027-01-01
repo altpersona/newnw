@@ -1834,6 +1834,83 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check fieldIndex(t.commands[0].fields, "f80000.customName") == 0
     check t.commands[0].fields[0].sval == "nn"
 
+  test "f80000 partner shapes: the flip mask swaps set/clear on one dword":
+    ## The set and clear shapes share the strRef/custom dword bytes and
+    ## differ only in bits (set+strRef 3, set+custom 2, clear 1), so a
+    ## shifted decode cannot tell them apart by bytes — the caller's
+    ## flip mask decodes the partner of the wire shape as the repair
+    ## lever for frames whose ledger closes only under the opposite
+    ## shape (cbt_1/atk_1 tails 2027-01-01).
+    var sites = 0
+    var f8s = 0
+    var mvs = 0
+    proc bodySet(w: var CNWWriter) =
+      w.writeBool(true)               # f80000: set BOOL
+      w.writeBool(true)               # locstring: strRef
+      w.writeBool(false)              # noise bit
+      w.writeDword(0xF0001234'u32)
+    let wireSet = parseGameObjUpdateImpl(
+        command(UpdFlag80000, bodySet, typ = GouTypeItem),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 0'u64, f8s, 0'u64, mvs)
+    check wireSet.complete
+    check fieldIndex(wireSet.commands[0].fields, "f80000.name.strRef") == 0
+    let flipSet = parseGameObjUpdateImpl(
+        command(UpdFlag80000, bodySet, typ = GouTypeItem),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 1'u64, f8s, 0'u64, mvs)
+    check fieldIndex(flipSet.commands[0].fields, "f80000.ref") == 0
+    check flipSet.commands[0].fields[0].uval == 0xF0001234'u64
+    check not flipSet.complete          # two bits short of the ledger
+    proc bodyClear(w: var CNWWriter) =
+      w.writeBool(false)              # f80000: clear BOOL
+      w.writeDword(0xF0005678'u32)
+    let wireClear = parseGameObjUpdateImpl(
+        command(UpdFlag80000, bodyClear, typ = GouTypeItem),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 0'u64, f8s, 0'u64, mvs)
+    check wireClear.complete
+    check fieldIndex(wireClear.commands[0].fields, "f80000.ref") == 0
+    let flipClear = parseGameObjUpdateImpl(
+        command(UpdFlag80000, bodyClear, typ = GouTypeItem),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 1'u64, f8s, 0'u64, mvs)
+    check fieldIndex(flipClear.commands[0].fields, "f80000.name.strRef") == 0
+    check flipClear.commands[0].fields[0].uval == 0xF0005678'u64
+    check not flipClear.complete        # two bits over the ledger
+
+  test "placeable movement block: gated off, forced per mv site":
+    ## Items and placeables gate the block on the *0x78 transition
+    ## getter — null on every frame verified so far — but the getter is
+    ## per object: cbt_1's last placeable U carries the block (6 bytes
+    ## and the frame's final ledger bit), so the caller can force it per
+    ## mv site. Doors always send their single BOOL and are not indexed.
+    var sites = 0
+    var f8s = 0
+    var mvs = 0
+    proc bodyMv(w: var CNWWriter) =
+      w.writeWord(0x0E57'u16)
+      w.writeByte(0x0E'u8)
+      w.writeWord(0x3030'u16)
+      w.writeByte(0x64'u8)
+      w.writeBool(false)
+    let skip = parseGameObjUpdateImpl(
+        command(UpdMovement, bodyMv, typ = GouTypePlaceable),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 0'u64, f8s, 0'u64, mvs)
+    check not skip.complete             # the block bytes read as a letter
+    let forced = parseGameObjUpdateImpl(
+        command(UpdMovement, bodyMv, typ = GouTypePlaceable),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 0'u64, f8s, 1'u64, mvs)
+    check forced.complete
+    let f = forced.commands[0].fields
+    check fieldIndex(f, "c.8cc") == 0 and f[0].uval == 0x0E57'u64
+    check f[1].name == "c.8ce" and f[1].uval == 0x0E'u64
+    check f[2].name == "c.8d8" and f[2].uval == 0x3030'u64
+    check f[3].name == "reaction" and f[3].uval == 0x64'u64
+    check f[4].name == "c.6f8" and f[4].uval == 0'u64
+
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =
     w.writeByte(byte('I'))
