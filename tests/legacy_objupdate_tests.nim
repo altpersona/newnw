@@ -85,6 +85,20 @@ const
   ## Bait-run frame (2026-12-31): a standalone `A` item create (base 199)
   ## followed by its `U` with the complement-style header 0xFFFFFFF3.
   capCast3Item = "500501ea010000410635020080c70000000b000b000b000000000000000000000d000000526f64206f66204368616e67655ede0000010000000000000000000000020f0015050a00000f00d0000a000003ff0303000000000000550635020080f3ffffff7b1bf601d212e100000000000000000000ffff00000000000000000000000000000000000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000d000000526f64206f66204368616e67654106310200804b000000010000000000000000000f000000446565706572204461726b6e657373000000000100000000000000000000000000ff0000000000000000550631020080f3ffffff141cf3028616e100000000000000000000ffff00000000000000000000000000000000000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000f000000446565706572204461726b6e65737341062e02008024000000050000000000000000000a6301008b6001000100000000000000000000000000ff000000000000000055062e020080f3ffffff221bfe01d212e100000000000000000000ffff00000000000000000000000000000000000080bf000080bf000080bfffffffff0f000000000000000000000000000000000000000a6301007430650819a58392"
+  ## Attack-bait 2 frame (2026-12-31): the beetle (vermin, class 26) that
+  ## spawned mid-walk — visibility update, creature create, appearance and
+  ## the full sheet `U` 0x3967 that closes the frame's bit ledger only
+  ## with the bare class-26 row.
+  capAtkVerminSheet = "5005010701000049ffffffff002000000000010000008307008041058307008028064242" &
+    "dd7907420000a040bd4d5e3ff6e7fd3e0000000002000000000000000000500583070080" &
+    "ffff75300000000000001200000200000000000000000000000000001300000000000000" &
+    "000000000000000000000000000000000000000000000000000000000000000900ffffff" &
+    "ff0005440000007f02000000440000007f01000000440000007f20000000440000007f10" &
+    "000000440000007f4000000055058307008067390000f2123a0dd212bb9b000000803f02" &
+    "000001001c14e50dffff0100000200c0da4400c05a450019000000000000000000023200" &
+    "3200011a010000007f00002b32801c"
+  capCbtBeetleVectorAttack = "50050137000000550583070080070000002f18eb05dc12fbbc716e4a881d020080000080" &
+    "3f09001d0200800e00e204e2040000000000008e8855"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -343,28 +357,27 @@ suite "GameObjUpdate command stream":
     check d.fields.len == 1
     check d.fields[0].name == "gone" and d.fields[0].uval == 0'u64
 
-  test "orientation as a locked vector":
+  test "orientation: creatures branch vector|yaw, others BOOL + facing (atk_1 0x22D)":
+    ## uobj_abs has two paths (5c764c BOOL 1 + three 16-bit floats,
+    ## 5c8458 BOOL 0 + yaw 12-bit) and the combat run shows creatures
+    ## taking both (cbt_103's beetle sends a real vector); attack run
+    ## atk_1 2026-12-31 has ITEM 0x22D with the BOOL set and a facing
+    ## byte after it — non-creatures always send BOOL + facing, and a
+    ## creature keeps the lock pair when its lock BOOL is set.
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
     w.writeByte(byte('U'))
-    w.writeByte(5'u8)
+    w.writeByte(9'u8)
     w.writeObjectIdServer(0x80000221'u32)
     w.writeDword(0x2'u32)
     w.writeBool(true)
-    for q in [0'u32, 65535'u32, 32767'u32]:
-      w.writeUnsigned(q, 16)
-    w.writeBool(true)
-    w.writeObjectIdServer(0x8000021D'u32)
+    w.writeFloat(90.0'f32, 10.0'f32, 12)
     let u = parseGameObjUpdate(w.finish())
     check u.complete
     check u.commands.len == 1
     let c = u.commands[0]
-    check c.fields.len == 6
-    check c.fields[0].kind == ofkBool and c.fields[0].uval == 1'u64
-    check c.fields[1].fval == -2.0'f32
-    check c.fields[2].fval == 2.0'f32
-    check abs(c.fields[3].fval) < 0.001'f32
-    check c.fields[4].kind == ofkBool and c.fields[4].uval == 1'u64
-    check c.fields[5].kind == ofkUInt and c.fields[5].uval == 0x21D'u64
+    check c.fields.len == 2
+    check c.fields[0].name == "orient.flag" and c.fields[0].uval == 1'u64
+    check abs(c.fields[1].fval - 90.0'f32) < 0.1'f32
 
   test "visual transform entries decode the identity bit and sub-blocks":
     var w = initCNWWriter(DirServerToClient, 0x05'u8, 0x01'u8)
@@ -530,7 +543,7 @@ suite "GameObjUpdate command stream":
     check du.kind == ockUpdate and du.decoded
     check du.objType == GouTypeDoor and du.id == 0x218'u32
     check du.flags == 0xFFFFFFF7'u32
-    check names(du.fields) == ["pos.x", "pos.y", "pos.z", "orientationIsVector",
+    check names(du.fields) == ["pos.x", "pos.y", "pos.z", "orient.flag",
                                "facing", "xform.count", "xform.countAgain",
                                "ent.count", "portrait.id",
                                "c.24c", "c.250", "c.254", "c.258", "c.25c",
@@ -961,7 +974,7 @@ suite "GameObjUpdate creature update flags":
     let u = parseGameObjUpdate(command(UpdOrientation, body, typ = 9'u8))
     check u.complete
     check u.stopReason == ""
-    check names(u.commands[0].fields) == ["orientationIsVector", "facing"]
+    check names(u.commands[0].fields) == ["orient.flag", "facing"]
     check u.commands[0].fields[1].fval == 90.0'f32
 
   test "live frame: hit points and party status (flags 0x4400)":
@@ -1516,7 +1529,7 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check up2.kind == ockUpdate and up2.decoded
     check up2.objType == GouTypeItem and up2.id == 0x231'u32
     check up2.fields.len == 26
-    check fieldIndex(up2.fields, "orientationIsVector") == 3
+    check fieldIndex(up2.fields, "orient.flag") == 3
     check up2.fields[3].uval == 0'u64
     check fieldIndex(up2.fields, "portrait.id") == 8
     check up2.fields[8].uval == 65535'u64
@@ -1539,7 +1552,7 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     let up3 = u.commands[5]
     check up3.kind == ockUpdate and not up3.decoded
     check up3.objType == GouTypeItem and up3.id == 0x22e'u32
-    check fieldIndex(up3.fields, "orientationIsVector") == 3
+    check fieldIndex(up3.fields, "orient.flag") == 3
     check up3.fields[3].uval == 0'u64
     check fieldIndex(up3.fields, "portrait.id") == 8
     check up3.fields[8].uval == 65535'u64
@@ -1548,6 +1561,96 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check fieldIndex(up3.fields, "flag10.484") == 24
     check up3.fields[24].uval == 0'u64
     check fieldIndex(up3.fields, "f80000.ref") < 0
+
+  test "live frame: vermin sheet (class 26) closes its ledger (attack run)":
+    ## Attack-bait 2 run, 2026-12-31: the beetle that spawned mid-walk
+    ## (strRef 12405, the area's NW_BEETLESP point). Its full sheet `U`
+    ## 0x3967 stops the pre-0.32.14 parser on "class 26 is not in the
+    ## class layout table"; with the bare vermin row the frame decodes to
+    ## its exact end — the bit ledger closes, wire-verifying class 26
+    ## (classes.2da row 26, no school/domain bytes).
+    let u = parseGameObjUpdate(fromHex(capAtkVerminSheet))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 4
+    let a = u.commands[1]
+    check a.kind == ockCreate and a.decoded and a.objType == GouTypeCreature
+    check a.id == 0x783'u32
+    let p = u.commands[2]
+    check p.kind == ockAppearance and p.decoded
+    let up = u.commands[3]
+    check up.kind == ockUpdate and up.decoded and up.id == 0x783'u32
+    check up.flags == 0x3967'u32
+    let f = up.fields
+    let ci = fieldIndex(f, "class.id")
+    check ci > 0
+    check f[ci].uval == 26'u64
+    check f[ci + 1].name == "class.level" and f[ci + 1].uval == 1'u64
+
+  test "live frame: creature vector orientation, lock and the anim-9 attack body (combat run)":
+    ## Combat-bait run, 2026-12-31: the beetle 0x783 closing on its
+    ## target mid-fight. Wire-verifies the creature orientation vector
+    ## branch (uobj_abs 5c764c), the lock pair, and animation 9's
+    ## combat-round attack body (attackCount 1, the swing animation 14,
+    ## damage 0 — a miss) on live bytes for the first time.
+    let u = parseGameObjUpdate(fromHex(capCbtBeetleVectorAttack))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 1
+    let c = u.commands[0]
+    check c.kind == ockUpdate and c.decoded and c.objType == GouTypeCreature
+    check c.id == 0x783'u32 and c.flags == 0x7'u32
+    let f = c.fields
+    check fieldIndex(f, "orientationIsVector") == 3
+    check f[3].uval == 1'u64
+    check abs(f[4].fval - 0.95286'f32) < 0.001'f32
+    check fieldIndex(f, "orientationLocked") == 7
+    check f[7].uval == 1'u64
+    check fieldIndex(f, "lockTarget") == 8
+    check f[8].uval == 541'u64
+    check fieldIndex(f, "anim.wordA") == 10
+    check f[10].uval == 9'u64
+    check fieldIndex(f, "anim.attackCount") == 11
+    check f[11].uval == 1'u64
+    check fieldIndex(f, "atk.target") == 12
+    check f[12].uval == 541'u64
+    check fieldIndex(f, "atk.wordA") == 13
+    check f[13].uval == 14'u64
+    check fieldIndex(f, "atk.damage") == 18
+    check f[18].uval == 0'u64
+
+  test "item flag10: the six-BOOL sub-variant and the frame-level retry":
+    ## uobj_abs 5c88f5: object +0x470 zero sends five reputation-walk
+    ## BOOLs (5ca14b), non-zero six — the same five plus a trailing
+    ## constant 1 (5c89fb, r13d=1 set at 5c8951; attack run atk_1
+    ## 2026-12-31). The wire does not say which, so parseGameObjUpdate
+    ## retries a gapped frame with the other variant and keeps the one
+    ## that decodes further.
+    proc bodyFive(w: var CNWWriter) =
+      w.writeBool(false)              # flag10: five-BOOL walk
+      for i in 1 .. 4:
+        w.writeBool(false)
+      w.writeBool(true)               # f80000: set BOOL
+      w.writeBool(false)              # locstring: inline text
+      w.writeCExoString("abc")
+    let five = parseGameObjUpdate(command(
+        UpdFlag10 or UpdFlag80000, bodyFive, typ = GouTypeItem))
+    check five.complete
+    check fieldIndex(five.commands[0].fields, "flag10.484") == 4
+    check fieldIndex(five.commands[0].fields, "f80000.name") == 5
+    proc bodySix(w: var CNWWriter) =
+      w.writeBool(false)              # flag10: six-BOOL walk
+      for i in 1 .. 5:
+        w.writeBool(true)
+      w.writeBool(true)               # f80000: set BOOL
+      w.writeBool(false)              # locstring: inline text
+      w.writeCExoString("abc")
+    let six = parseGameObjUpdate(command(
+        UpdFlag10 or UpdFlag80000, bodySix, typ = GouTypeItem))
+    check six.complete
+    check fieldIndex(six.commands[0].fields, "flag10.const1") == 5
+    check six.commands[0].fields[5].uval == 1'u64
+    check fieldIndex(six.commands[0].fields, "f80000.name") == 6
 
   test "item record: the localized name as a bare strRef dword (*0xa0-null path)":
     ## The writer's 5c9eb3 sends no hasStrRef bit; the speculative read's

@@ -170,6 +170,7 @@ const
   KnownBaseModelTypes* = [BaseModelType(base: BaseItemArmor, modelType: 3'u8),
     BaseModelType(base: 47'u32, modelType: 2'u8),
     BaseModelType(base: 46'u32, modelType: 2'u8),
+    BaseModelType(base: 22'u32, modelType: 2'u8),
     BaseModelType(base: 199'u32, modelType: 2'u8),
     BaseModelType(base: 19'u32, modelType: 0'u8),
     BaseModelType(base: 24'u32, modelType: 0'u8),
@@ -199,8 +200,11 @@ const
   ## the cap_2 frame 2026-12-30: its sheet entry ends at the level byte.
   ## Class 20 (commoner) verified bare on the caplive enter frames
   ## 2026-12-31: with a bare entry both frames decode to their exact end.
+  ## Class 26 (vermin, the PRC8_Tester beetles) verified bare on the
+  ## attack-run frame 2026-12-31: the sheet closes the frame's ledger.
   KnownClassLayouts* = [ClassLayout(cls: 0'u8), ClassLayout(cls: 14'u8),
-    ClassLayout(cls: 19'u8), ClassLayout(cls: 20'u8)]
+    ClassLayout(cls: 19'u8), ClassLayout(cls: 20'u8),
+    ClassLayout(cls: 26'u8)]
 
 type
   LayoutGap* = object of CatchableError
@@ -593,7 +597,8 @@ proc readAnimationBody(r: var CNWReader; c: var ObjCommand; anim: uint16) =
 proc parseCommand*(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
                   classes: openArray[ClassLayout];
-                  beamVfx: openArray[uint16]) =
+                  beamVfx: openArray[uint16];
+                  itemFlag10Six = false) =
   case c.letter
   of LCreate:
     c.kind = ockCreate
@@ -740,12 +745,23 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       c.put("pos.y", r.readFloat(100.0'f32, 16))
       readRange(r, c, "pos.z", -20.0'f32, 320.0'f32, 18)
     if (c.flags and UpdOrientation) != 0:
-      let vector = r.readBool()
-      c.put("orientationIsVector", vector)
-      if vector:
-        for n in ["orient.x", "orient.y", "orient.z"]:
-          readRange(r, c, n, -2.0'f32, 2.0'f32, 16)
+      # Creatures: BOOL + (vector: three 16-bit ranged floats | yaw: FLOAT
+      # range 10, 12 bits), the writer's two paths at uobj_abs 5c764c
+      # (BOOL 1 + vectors) and 5c8458 (BOOL 0 + yaw). Non-creatures: BOOL
+      # + yaw always — attack run atk_1 2026-12-31 has item 0x22D with the
+      # BOOL set and a facing byte after it, every downstream block
+      # aligning only with the single-float shape; no captured non-creature
+      # frame ever closed a ledger with the vector shape.
+      if c.objType == GouTypeCreature:
+        let vector = r.readBool()
+        c.put("orientationIsVector", vector)
+        if vector:
+          for n in ["orient.x", "orient.y", "orient.z"]:
+            readRange(r, c, n, -2.0'f32, 2.0'f32, 16)
+        else:
+          c.put("facing", r.readFloat(10.0'f32, 12))
       else:
+        c.put("orient.flag", r.readBool())
         c.put("facing", r.readFloat(10.0'f32, 12))
       # Creatures lock their orientation onto another object; the block is
       # written only when the object's lock-link getter returns non-null
@@ -826,15 +842,20 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
     if (c.flags and UpdFlag10) != 0:
       # Doors and creatures: one BOOL (the transition/target lookup result;
       # writer 5c7d40 normal path). Items: their *0x88 transition getter is
-      # null, so the writer takes the 5c8886 reputation walk whose
-      # live-area sub-variant (5ca14b) sends FIVE BOOLs — faction mismatch,
-      # +0x464, +0x41c==1, +0x420==1, +0x484!=0 (capCast3 2026-12-31: the
-      # frame's bit ledger closes only with 5, and the flush total then
-      # lands exactly on the message's 8 pending bytes).
+      # null, so the writer takes the 5c8886 reputation walk. Its two
+      # sub-variants are gated on the object's +0x470 (uobj_abs 5c88f5):
+      # zero sends FIVE BOOLs (5ca14b — faction mismatch, +0x464,
+      # +0x41c==1, +0x420==1, +0x484!=0; capCast3 2026-12-31), non-zero
+      # sends SIX — the same five plus a trailing constant 1 (5c89b8ff,
+      # sixth WriteBOOL at 5c89fb feeds r13d=1 set at 5c8951; attack run
+      # atk_1 2026-12-31). The wire does not say which; the caller
+      # speculates (five first, then six) and keeps the variant whose
+      # ledger closes.
       if c.objType == GouTypeItem:
-        for n in ["flag10.faction", "flag10.464", "flag10.41c", "flag10.420",
-                  "flag10.484"]:
-          c.put(n, r.readBool())
+        const names = ["flag10.faction", "flag10.464", "flag10.41c",
+                       "flag10.420", "flag10.484", "flag10.const1"]
+        for i in 0 ..< (if itemFlag10Six: 6 else: 5):
+          c.put(names[i], r.readBool())
       else:
         c.put("flag10.present", r.readBool())
     if (c.flags and UpdFlag80000) != 0:
@@ -1066,14 +1087,13 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
     c.kind = ockUnknown
     gap("unknown command letter 0x" & c.letter.int64.toHex(2))
 
-proc parseGameObjUpdate*(msg: string;
-                         modelTypes: openArray[BaseModelType] = KnownBaseModelTypes;
-                         classes: openArray[ClassLayout] = KnownClassLayouts;
-                         beamVfx: openArray[uint16] = KnownBeamVfx): ObjUpdate =
-  ## Decode a server `GameObjUpdate` (0x50/0x05/0x01) command stream.
-  ## Raises `LegacyProtocolError` for any other message. An inventory slot
-  ## add stops unless `modelTypes` has its base item, and a class sheet
-  ## unless `classes` has each of its classes.
+proc parseGameObjUpdateImpl*(msg: string;
+                            modelTypes: openArray[BaseModelType];
+                            classes: openArray[ClassLayout];
+                            beamVfx: openArray[uint16];
+                            itemFlag10Six: bool): ObjUpdate =
+  ## One pass of the command-stream decode with a fixed item flag10
+  ## sub-variant.
   if msg.len < CnwHeaderSize or byte(msg[0].ord) != GouServerToClient or
       byte(msg[1].ord) != GouMajor or byte(msg[2].ord) != GouMinor:
     raise newException(LegacyProtocolError,
@@ -1083,7 +1103,7 @@ proc parseGameObjUpdate*(msg: string;
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
     try:
-      parseCommand(r, c, modelTypes, classes, beamVfx)
+      parseCommand(r, c, modelTypes, classes, beamVfx, itemFlag10Six)
       result.commands.add c
     except LayoutGap as e:
       c.decoded = false
@@ -1105,3 +1125,25 @@ proc parseGameObjUpdate*(msg: string;
       result.complete = false
       result.stopReason = "bit buffer not consumed exactly: " &
           $(total - (8 * r.bitByteIdx + r.bitIdx)) & " bits left"
+
+proc parseGameObjUpdate*(msg: string;
+                         modelTypes: openArray[BaseModelType] = KnownBaseModelTypes;
+                         classes: openArray[ClassLayout] = KnownClassLayouts;
+                         beamVfx: openArray[uint16] = KnownBeamVfx): ObjUpdate =
+  ## Decode a server `GameObjUpdate` (0x50/0x05/0x01) command stream.
+  ## Raises `LegacyProtocolError` for any other message. An inventory slot
+  ## add stops unless `modelTypes` has its base item, and a class sheet
+  ## unless `classes` has each of its classes.
+  ##
+  ## The item flag10 sub-variant is wire-invisible, so a frame that stops
+  ## on a layout gap is retried with the other sub-variant; a completing
+  ## run wins, else the run that decoded more commands (the real writer's
+  ## variant always decodes furthest). Truncated frames return the first
+  ## pass untouched — their fragment cannot close a ledger either way.
+  let five = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx, false)
+  if five.complete or five.stopReason.startsWith("truncated"):
+    return five
+  let six = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx, true)
+  if six.complete or six.commands.len > five.commands.len:
+    return six
+  five

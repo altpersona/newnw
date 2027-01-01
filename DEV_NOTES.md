@@ -1597,3 +1597,73 @@ Suite 330 OK exit 0, version 0.32.12. WP5 stays open; 33/39 WPs.
   exit code + grep for `[FAILED]` (never `nimble test`); the reader is
   two-stream; do not read the scratch dump whole — slice it; suite 332
   OK exit 0 at 0.32.13.
+
+## Handoff (2027-01-01, segment #65)
+
+Segment #65 found #64's tree clean and pushed (its 2 commits lacked only
+the docs sync — folded in here) and landed the handoff's step 1: **the
+attack input is wire-verified**. Suite 337 OK exit 0, version 0.32.14.
+WP5 stays open; 33/39 WPs.
+
+- **What #65 did:** `docker restart legacy-wp5` re-armed the one-shot
+  encounters (module reload; the soak server on :54519 untouched; the
+  stock vault keeps the PC position). Three bait runs
+  (`Saved/legacy-wp5/attack_bait{,2,3}.nim` → scratch/attack, attack2,
+  combat/): bait-1's scan started after `enterModule` consumed the
+  initial object stream; bait-2 replicated the enter handshake to see
+  every frame; bait-3 found and fixed bait-2's real flaw — `hold`
+  re-issued drive control every 1.5 s, cancelling the attack action
+  queue each time, so combat never engaged. Bait-3 attacks once then
+  pumps without drive; the goblin point is re-approached twice
+  (one-shot encounters re-roll their spawn chance per trigger entry).
+- **Wire results (0.32.14):** `inputAttack` accepted — 0x221
+  ("Mr Ethereal") takes `damageLevel=5`, turns (facing 197.6), flips
+  hostile (reaction 2, cbt frames); the tackle dummy (0x787, class 19
+  lv 2, walkRate 0) spawned on the re-roll; the beetle 0x783 (class 26)
+  closed on its target mid-fight. Decode wins, all wire-verified and
+  test-pinned: (a) the **creature orientation vector branch** — cbt_103
+  sends `orientationIsVector=1` with a real unit vector + lock pair
+  (uobj_abs 5c764c writes BOOL 1 + three 16-bit floats; the yaw path
+  5c8458 writes BOOL 0 + 12 bits) — while **non-creatures always send
+  BOOL + facing** (atk_1 item 0x22D has the BOOL set and a facing byte
+  after it; its whole tail aligns only with that shape) — the parser's
+  orientation is split by type now; (b) **animation 9's combat-round
+  attack body on live bytes** (cbt_103: attackCount 1, swing anim 14,
+  damage 0 — the first since 0.32.4/5); (c) the item flag10 reputation
+  walk has a **six-BOOL sub-variant** — the writer gate is object +0x470
+  (uobj_abs 5c88f5: zero → five BOOLs at 5ca14b, non-zero → six, the
+  sixth the constant 1 at 5c89fb; 5ca2c2 rejoins the six-BOOL write) —
+  `parseGameObjUpdate` now retries a gapped frame with the other
+  variant and keeps the one that decodes further (five first; truncated
+  frames return the first pass); (d) class 26 (vermin) and base 22
+  (dagger, ModelType 2) joined the built-in tables (atk_16 closes its
+  bit ledger exactly with the vermin row).
+- **Open on live bytes (pinned in TODO, in order):** (1) the creature
+  `U` block order — with 0x8+0x4 the looping-vfx block reads *before*
+  the creature 0x4 on the wire (cbt_47, flags 0xF: the anim head/tail
+  read the VFX bytes and the path count overflows; 0x10/0x80000 sit
+  between them per the writer walk — a real reorder of the creature
+  walk, not a one-line gate); (2) GUI panel 0x72 (cbt_1/atk_1 stop
+  there after the item U; the "G" is read from inside the mis-consumed
+  name — decode 0x22D's f80000 set-BOOL path first — see (3)); (3) the
+  atk_1 tail: after 0x22D's U, the A 0x229 create's localized name
+  false-fires the bare-form length test near the body end
+  (`n > bodyLeft` when bodyLeft < the real inline length — the reader's
+  body/bits boundary or the create's own tail needs a look); (4)
+  placeable type-9 create body (cbt_14/cbt_125); (5) talent input
+  live; (6) cast bodies anims 15–20/0x3d + the 0.32.3 flag blocks
+  (combat traffic now reaches the server — the goblin clerics remain
+  the only casters; the NW_GOBLINGRP roll needs more re-approaches).
+- **Capture server:** `legacy-wp5` restarted 2026-12-31 ~23:07 EST and
+  left running for further bait runs (its stated end-of-life was
+  `docker rm -f legacy-wp5` after WP5 verification — do that when WP5
+  closes).
+- **Next, in order:** (1) the creature `U` block order; (2) the six
+  trailing bits of caplive_62 and the 0x80000 clear-BOOL door variant
+  (need more captures); (3) remaining `G` panels; (4) the 72 h soak
+  watch (attempt 4, due 2027-01-01 ~05:31 EST — do not rebuild
+  bin/newnw over it) and the full-EE data refresh.
+- **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
+  exit code + grep for `[FAILED]` (never `nimble test`); the reader is
+  two-stream; do not read the scratch dump whole — slice it; suite 337
+  OK exit 0 at 0.32.14.

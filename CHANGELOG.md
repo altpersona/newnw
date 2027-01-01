@@ -1,5 +1,21 @@
 # CHANGELOG — newnw
 
+## 0.32.14 — 2027-01-01
+- M3.5 WP5. **Attack input wire-verified** (segment #65): after a
+  `docker restart` of the stock capture server re-armed the encounters,
+  the attack-bait runs landed live bytes — `inputAttack` accepted
+  (0x221 takes `damageLevel=5`, turns, flips hostile), the creature
+  orientation **vector branch** wire-verified on a creature (real unit
+  vector + lock pair, cbt_103), non-creature orientation proven
+  BOOL + facing always (atk_1 item 0x22D — the parser's shared vector
+  branch is split by type now), **animation 9's combat-round attack
+  body on live bytes** (attackCount, swing anim 14, damage), and the
+  item flag10 reputation walk has a **six-BOOL sub-variant** (writer
+  gate on object +0x470; `parseGameObjUpdate` retries a gapped frame
+  with the other variant and keeps the one that decodes further).
+  Class 26 (vermin) and base 22 (dagger) joined the built-in tables
+  from live frames. Three new tests incl. two live frames.
+
 ## 0.32.13 — 2026-12-31
 - M3.5 WP5. The client attack input is implemented (the cast bodies'
   live-unblock): `inputAttack` (input minor 0x02 — one OBJECTIDServer,

@@ -407,16 +407,32 @@ open decisions). Execution plan: ACTION_PLAN.md.
   `inputAttack` (minor 0x02: one OBJECTIDServer; the server runs
   `AddAttackActions(target, 0, 1, 0)`) and `inputUseTalentOnObject`
   (minor 0x23: DWORD spell id, BYTE, BYTE, FLOAT ×3), round-trip
-  parsers + tests. Not wire-verified yet: needs a stock-server restart
-  to re-arm the one-shot encounters.
-  **Next:** the six trailing bits and the 0x80000 clear-BOOL variant for
-  doors; wire-verify the attack/talent input on a re-armed encounter
-  (the cast bodies — anims 15–20/0x3d — and the 0.32.3 flag blocks ride
-  on it); then
-  remaining `G` panels; then 72 h soak watch (attempt 4, due
-  2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it), full-EE
-  data refresh. Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64.
+  parsers + tests.
+  **Done (0.32.14):** attack input **wire-verified** (segment #65): a
+  `docker restart legacy-wp5` re-armed the encounters and the combat
+  runs landed live bytes — 0x221 takes `damageLevel=5`, turns, flips
+  hostile after `inputAttack`; creature orientation **vector branch**
+  live (cbt_103: unit vector + lock pair onto its target);
+  **animation 9's combat-round attack body live** (attackCount 1, swing
+  anim 14, damage 0); non-creature orientation proven BOOL + facing
+  always (atk_1 item 0x22D) — the parser's orientation split is by
+  type now; the item flag10 reputation walk has a **six-BOOL
+  sub-variant** (writer gate on object +0x470, uobj_abs 5c88f5; the
+  parser retries a gapped frame with the other variant); class 26
+  (vermin) and base 22 (dagger) joined the tables from live frames.
+  Suite 337 OK exit 0. Still open on live bytes: the creature `U`
+  block order — the looping-vfx 0x8 block reads *before* the creature
+  0x4 block on the wire (cbt_47, flags 0xF, tail garbage) and 0x10/
+  0x80000 sit between them; GUI panel 0x72; the atk_1 tail (A 0x229
+  create, bare-form false-fire near the body end); placeable type-9
+  create body (cbt_14/125).
+  **Next:** the creature `U` block order (0x8/0x10/0x80000/0x40
+  before the creature 0x4); the six trailing bits and the 0x80000
+  clear-BOOL variant for doors; talent input live; then remaining
+  `G` panels; then 72 h soak watch (attempt 4, due 2027-01-01 ~05:31
+  EST — do not rebuild bin/newnw over it), full-EE data refresh.
+  Details: `formats/legacy-protocol.md` WP5,
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

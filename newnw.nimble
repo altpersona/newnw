@@ -1,4 +1,4 @@
-version       = "0.32.13"
+version       = "0.32.14"
 author        = "altpersona"
 description   = "Ground-up Neverwinter Nights engine replacement (content-first)"
 
