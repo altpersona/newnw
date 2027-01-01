@@ -1,5 +1,31 @@
 # CHANGELOG — newnw
 
+## 0.32.20 — 2027-01-01
+- M3.5 WP5 (segment #72). **The corpus closes: 215/215** (suite 348 OK
+  exit 0, +2 tests). The doors frame cbt_0/atk_0 — the last gap since
+  0.32.13 — decodes whole:
+  - **Diagnosis.** The stop at letter 0x43 was the first byte of the
+    stone's inline custom name: item U 0x22B's writer body runs 25
+    bytes past the reader's (dword 25 + "Common Rejuvenation Stone"
+    re-sent inline through the f80000 name path, exactly as the create
+    carries it). The misread BOOL was bit-stream fallout, not a name
+    shape gap.
+  - **The joint tail.** The frame's per-command bytes close only under
+    four flag10 zero sites AND the f80000 partner pair together — a
+    joint no ladder tier reaches, because the deep flag10 tiers run
+    only under zero f80000/create masks. `parseGameObjUpdate` gains a
+    final trial-capped joint pass (deep flag10 space 1..5 sites ×
+    f80000 pairs 0..2, create names pinned to the winner's choice);
+    frames that close earlier never reach it. Both doors frames close
+    at 27 commands under it (~3.7 s per frame, paid only on frames the
+    ladder cannot close).
+  - **Diagnostics.** `ObjUpdate` records the winning run's per-site
+    shape masks (`winF10/winF8/winCn/winMv`) — a decoded frame now
+    says which wire-invisible choices interpreted it.
+- WP5's remaining open items are command coverage, not corpus gaps:
+  the doors' own two-BOOL flag10 path (5c9427/5c9757), talent input,
+  cast bodies anims 15–20/0x3d, 0.32.3 flag blocks (wire-pending).
+
 ## 0.32.19 — 2027-01-01
 - M3.5 WP5 (segment #71). A third wire-invisible repair dimension —
   the **item-create bare name** — takes the corpus 207/215 → **213/215**

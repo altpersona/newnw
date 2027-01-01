@@ -491,18 +491,24 @@ open decisions). Execution plan: ACTION_PLAN.md.
   under every create mask); the capCast3Item bait fragment decodes
   WHOLE — its third `U` takes the flag10 ZERO body and the bare
   strRef dword, answering 0.32.12's open question.
-  Still open on live bytes: the doors frame cbt_0/atk_0 — its walk
-  swallows a placeable create ("Common Respawnation Stone") raw-wise
-  25 commands in (the door two-BOOL flag10 path 5c9427/5c9757 is
-  still pending BEHIND that divergence); talent input live; cast
-  bodies anims 15–20/0x3d and the 0.32.3 flag blocks wire-pending.
-  **Next:** the cbt_0 placeable-create divergence (find the item
-  create/U before 0x22B that over/under-consumes bytes against the
-  byte-pinned region 1850–1913); then the doors frame's own door
-  paths; talent input live; cast bodies anims; the LAN co-op run
-  (the M3 gate's last open item); full-EE data refresh for V0.
+  **Done (0.32.20):** **corpus 215/215** (suite 348 OK exit 0) —
+  the doors frame closes. The 0x43 stop was the first byte of the
+  stone's inline custom name: item U 0x22B's writer body carries the
+  name re-sent through the f80000 path (dword 25 + text), 25 bytes
+  past the reader's cut. The frame's bytes close only under four
+  flag10 zero sites AND the f80000 partner pair together — beyond
+  every ladder tier (deep flag10 runs only under zero masks), so
+  `parseGameObjUpdate` gains a trial-capped **joint tail** (deep
+  flag10 1..5 sites × f80000 pairs, create names pinned to the
+  winner's choice); cbt_0/atk_0 close at 27 commands (~3.7 s per
+  frame, paid only when the ladder cannot close). `ObjUpdate` now
+  records the winning run's shape masks (winF10/winF8/winCn/winMv).
+  **Next:** the doors' own two-BOOL flag10 path (5c9427/5c9757);
+  talent input live; cast bodies anims 15–20/0x3d; the 0.32.3 flag
+  blocks wire-pending; then the LAN co-op run (the M3 gate's last
+  open item); full-EE data refresh for V0.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70/#71.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70/#71/#72.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

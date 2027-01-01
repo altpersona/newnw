@@ -2002,3 +2002,53 @@ doors frame), diagnosed to the byte.**
   byte context at the cut), `trisweep.nim`/`wideprobe.nim`/`oldtier.nim`
   (the joint f10×f8×cn brute forces that diagnosed cast_8 and cbt_0).
   All take frame path + hex masks on argv.
+
+## Handoff (2027-01-01, segment #72)
+
+**WP5: the corpus closes — 215/215. The doors frame cbt_0/atk_0
+decodes whole; the last gap since 0.32.13 is gone. The doors' own
+two-BOOL flag10 path is the next live-bytes item.**
+
+- **Diagnosis.** The 0x43 stop was never a placeable create: the
+  byte-pinned "placeable create region" is item U 0x22B's tail. Its
+  writer body re-sends the stone's custom name through the f80000
+  name path (dword 25 + "Common Rejuvenation Stone", 25 chars) —
+  25 bytes past the reader's cut, so the walk's next-letter read
+  landed on the name's first 'C'. The reader's BOOL misread was
+  bit-stream fallout from wrong flag10 shapes, not a name-shape gap.
+  The create (cmd 22) already decoded the name inline cleanly.
+- **The joint tail.** The frame's per-command bytes close only under
+  FOUR flag10 zero sites (0/2/4/6 in the winning assignment) AND the
+  f80000 partner pair (sites 0 and 8) together — out of reach of
+  every ladder tier: the deep flag10 tiers (3-5 sites) run only under
+  zero f80000/create masks, and either half of the pair alone still
+  gaps at 27 commands with a bit-ledger residue. Fix: a final
+  trial-capped joint pass in parseGameObjUpdate (deep flag10 space
+  1..5 sites × f80000 shape pairs 0..2, create names pinned to the
+  winner's cn; cap 400000). Frames that close in the ladder never
+  reach it; the two doors frames are the only corpus payers
+  (~3.7 s per frame). Corpus 215/215; suite 348 OK exit 0 (0.32.20;
+  +2 tests: cbt_0 pinned to the stone create/update names and the W
+  counters 11/14, atk_0 structurally — its final bit-header byte is 1
+  vs cbt_0's 2, so a different wire-invisible assignment closes it).
+- **Diagnostics.** ObjUpdate now carries the winning run's per-site
+  shape masks (winF10/winF8/winCn/winMv) — set in
+  parseGameObjUpdateImpl, so every search path records what decoded
+  the frame. Probes cutspan.nim (winning-run per-command spans + hex
+  at the cut), endwalk.nim (explicit-mask walk), ledr.nim (bit
+  ledger per command + W fields) added to Saved/legacy-wp5/scratch/.
+- **Next segment, in order:** (1) the doors frame's own door paths —
+  the two-BOOL flag10 writer path 5c9427/5c9757 (reputation-compare
+  BOOL *(get+0x3d0) vs the player-GO chain's +0xc4 when reputation
+  ≤ 0x59 else 0, then *(get+0x3f8)!=0 BOOL, exiting at 5c7ae7 like
+  the zero shape) — the door U's in cbt_0 are now reachable, so this
+  can be wire-verified on this frame; (2) talent input live;
+  (3) cast bodies anims 15–20/0x3d and the 0.32.3 flag blocks
+  (wire-pending); (4) the LAN co-op run (the M3 gate's last open
+  item); (5) the full-EE data refresh for V0.
+- **Capture server:** `legacy-wp5` still running (its end-of-life is
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Standing reminders:** gate on `nim c -r tests/all.nim` exit code +
+  grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
+  dumps, don't read whole; rebuild scratch probes before trusting
+  output.

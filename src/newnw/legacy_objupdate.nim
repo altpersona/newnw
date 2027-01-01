@@ -157,6 +157,10 @@ type
     commands*: seq[ObjCommand]
     complete*: bool     ## every body byte and bit buffer bit was consumed
     stopReason*: string
+    winF10*: uint64     ## the run's per-site flag10 shape masks (0 = base)
+    winF8*: uint64      ## ... f80000 shapes, winCn the bare item-create names
+    winCn*: uint64
+    winMv*: uint64      ## ... and the per-site movement-BOOL choices
 
   BaseModelType* = object
     ## A row of `baseitems.2da`: `ModelType` is the byte the stock item
@@ -1221,6 +1225,10 @@ proc parseGameObjUpdateImpl*(msg: string;
                             mvMask: uint64;
                             mvSites: var int;
                             cnMask: uint64 = 0): ObjUpdate =
+  result.winF10 = flag10Mask
+  result.winF8 = f8ShapeMask
+  result.winCn = cnMask
+  result.winMv = mvMask
   if msg.len < CnwHeaderSize or byte(msg[0].ord) != GouServerToClient or
       byte(msg[1].ord) != GouMajor or byte(msg[2].ord) != GouMinor:
     raise newException(LegacyProtocolError,
@@ -1525,4 +1533,43 @@ proc parseGameObjUpdate*(msg: string;
               return best
     if best.commands.len <= tierBest.commands.len:
       break
+  # The deep joint tail: every ladder above pairs only shallow flag10
+  # edits (one to two sites) with the f80000/create-name masks — the deep
+  # flag10 tiers run alone, under zero masks. A frame whose per-command
+  # byte layout closes but whose final bit count only balances under
+  # several deep flag10 edits AND an f80000 partner pair together
+  # (cbt_0/atk_0 2027-01-01: zeros at four sites beside the partner pair,
+  # the two item bare-name creates) sits between the ladders. This pass
+  # walks the deep flag10 space under every f80000 shape pair, create
+  # names pinned to the winner's choice, trial-capped — frames that close
+  # above never reach it.
+  var f10Count = 0
+  var jf8Count = 0
+  for c in best.commands:
+    if (c.flags and UpdFlag10) != 0 and
+        c.objType in {GouTypeItem, GouTypePlaceable}:
+      inc f10Count
+    if (c.letter == LCreate and c.objType == GouTypePlaceable) or
+        ((c.flags and UpdFlag80000) != 0 and c.objType != GouTypeCreature):
+      inc jf8Count
+  if f10Count in 1 .. 12 and jf8Count in 1 .. 16:
+    var jTrials = 0
+    block jointTail:
+      for jF10Dist in 1 .. 5:
+        for jF10Mask in shapeEdits(f10Count, jF10Dist):
+          for jF8Dist in 0 .. 2:
+            if jF8Dist > 1 and jf8Count > 10:
+              break
+            for jF8Mask in shapeEdits(jf8Count, jF8Dist):
+              inc jTrials
+              var s = 0
+              var fs = 0
+              var ms = 0
+              let run = parseGameObjUpdateImpl(msg, modelTypes, classes,
+                  beamVfx, jF10Mask, s, jF8Mask, fs, 0'u64, ms, best.winCn)
+              if run.complete:
+                return run
+              best = betterRun(best, run)
+              if jTrials >= 400000:
+                break jointTail
   best
