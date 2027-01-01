@@ -420,19 +420,24 @@ open decisions). Execution plan: ACTION_PLAN.md.
   sub-variant** (writer gate on object +0x470, uobj_abs 5c88f5; the
   parser retries a gapped frame with the other variant); class 26
   (vermin) and base 22 (dagger) joined the tables from live frames.
-  Suite 337 OK exit 0. Still open on live bytes: the creature `U`
-  block order — the looping-vfx 0x8 block reads *before* the creature
-  0x4 block on the wire (cbt_47, flags 0xF, tail garbage) and 0x10/
-  0x80000 sit between them; GUI panel 0x72; the atk_1 tail (A 0x229
+  Suite 337 OK exit 0. **Done (0.32.15, session #67):** the creature `U`
+  block order — the 0x4 block is *split*: its head (float + anim word +
+  body) writes before the 0x8 looping-vfx block (writer 5c8790 exits to
+  the 0x8 test at 5c77e5), its tail (sentinel byte + path count +
+  points) is emitted by the creature-only section (5c8270, gated on the
+  saved flags&0x4) only after 0x8/0x10/0x80000, ahead of the movement
+  block; non-creatures never get the tail. cbt_47 (flags 0xF) decodes
+  whole now and is test-pinned; the bait corpus sweeps 200/215 frames
+  whole (suite 336 OK exit 0).
+  Still open on live bytes: GUI panel 0x72; the atk_1 tail (A 0x229
   create, bare-form false-fire near the body end); placeable type-9
   create body (cbt_14/125).
-  **Next:** the creature `U` block order (0x8/0x10/0x80000/0x40
-  before the creature 0x4); the six trailing bits and the 0x80000
-  clear-BOOL variant for doors; talent input live; then remaining
-  `G` panels; then 72 h soak watch (attempt 4, due 2027-01-01 ~05:31
-  EST — do not rebuild bin/newnw over it), full-EE data refresh.
+  **Next:** the six trailing bits and the 0x80000 clear-BOOL variant
+  for doors; talent input live; then remaining `G` panels; then the
+  72 h soak watch (attempt 4, due 2027-01-01 ~05:31 EST — do not
+  rebuild bin/newnw over it), full-EE data refresh.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client
@@ -464,9 +469,15 @@ open decisions). Execution plan: ACTION_PLAN.md.
   stop-position sweep on the real start area. Fixed in 0.31.1 (at-goal
   move = accepted no-op). **Attempt 4 launched 2026-12-29 05:31 EST** as
   user systemd unit `newnw-soak72` (systemd-run --user, 0.31.1,
-  `reports/soak-72h/`); verify clean report + flat gauges when it
-  completes (due 2027-01-01 ~05:31 EST), then LAN co-op and
-  `reports/soak-72h.md`.
+  `reports/soak-72h/`).
+  **Attempt 4 PASSED 2027-01-01 05:31 EST (S67)** — the first soak to
+  finish: `ok=true`, 72.0004 h wall clock, 305369 cycles, 6106
+  reconnects, 0 errors / 0 timeouts / 0 failures, `worldObjects` flat
+  at 382; recorded in `reports/soak-72h.md`. Caveat: `rssKb` settles
+  ~36 MB after the startup peak then creeps to ~116 MB (~1.5–3 MB/h
+  late-run growth — allocator slack vs real leak unresolved; sample
+  heap composition on the next long run). Remaining for this item:
+  the 2-client co-op run over LAN, then check the item off.
 - [x] **Oracle combat dual-run capture**: combat fixture module from the
   PRC8_Tester seed (GIT-placed controlled sheets via the shared
   `tests/fixtures/combat_probe/` templates/scripts; `tools/oracle/combat_probe.sh`

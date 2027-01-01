@@ -1,5 +1,18 @@
 # CHANGELOG — newnw
 
+## 0.32.15 — 2027-01-01
+- M3.5 WP5. **The creature `U` block order is pinned** (segment #67):
+  the 0x4 animation *head* (float + animation word + body) writes
+  *before* the 0x8 looping-vfx block (writer 5c8790 exits to the 0x8
+  test at 5c77e5), and the 0x4 *tail* (sentinel byte + path count +
+  points) is emitted by the creature-only section (5c8270, gated on the
+  saved flags&0x4) only after 0x8/0x10/0x80000, ahead of the movement
+  block. The old head-adjacent tail read the vfx bytes as a path count;
+  cbt_47 (flags 0xF, the tackle dummy + vfx 182 add) now decodes whole
+  and is test-pinned. The bait corpus sweeps 200/215 frames whole —
+  every remaining gap is a fragment cut or an already-pinned open item
+  (placeable type-9 create body, GUI panel 0x72).
+
 ## 0.32.14 — 2027-01-01
 - M3.5 WP5. **Attack input wire-verified** (segment #65): after a
   `docker restart` of the stock capture server re-armed the encounters,

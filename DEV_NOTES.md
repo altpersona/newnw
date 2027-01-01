@@ -1667,3 +1667,59 @@ WP5 stays open; 33/39 WPs.
   exit code + grep for `[FAILED]` (never `nimble test`); the reader is
   two-stream; do not read the scratch dump whole — slice it; suite 337
   OK exit 0 at 0.32.14.
+
+## Handoff (2027-01-01, segment #67)
+
+**WP5 block order solved; version 0.32.15.** The previous handoff's
+hypothesis was half-backwards: the writer's 0x4 test (5c77d0) precedes
+the 0x8 test and the 0x4 writer (5c8790 — the *head*: float +
+animation word + body) exits straight to the 0x8 test (5c77e5), so the
+head reads *before* the looping-vfx block. What actually moves is the
+0x4 *tail* (sentinel byte + path count + points): the creature-only
+section (5c8270, entered from both the 0x40-clear path 5c7b06 and the
+0x40-set path 5c7e09, gated on the saved flags&0x4) writes it after
+0x8/0x10/0x80000 and before the movement block (5c83c0). The parser
+reads the tail there now; cbt_47 (flags 0xF: the tackle dummy 0x787 +
+a vfx-182 add whose transform carries 1.0f at slots 0/1/2/9) decodes
+whole and is test-pinned (`capCbtDummyVfxOrder`). Two side findings:
+(a) the 3 leading bit-buffer bits encode the final bit byte's usage
+(bitHeader=4 → the 12-bit ledger closes exactly — what looked like
+"4 dangling bits" is the encoding, not a fragment cut); (b) the
+`sweepall.nim` corpus sweep says 200/215 frames whole — the 15 gaps
+are 10 fragment cuts, 3 placeable type-9 create bodies, 2 GUI panel
+0x72, i.e. all known items. `formats/legacy-protocol.md`'s
+write-order paragraph is corrected (the old "0x4 (non-creature)"
+mid-list label was the misread that spawned the wrong hypothesis).
+Also: ofkInt fields print `uval` (unset) in the scratch dumps — read
+`ival` for int64 puts.
+- **Open on live bytes (in order):** (1) GUI panel 0x72 (cbt_1/atk_1
+  stop there after the item U; the "G" is read from inside the
+  mis-consumed name — decode 0x22D's f80000 set-BOOL path first — see
+  (2)); (2) the atk_1 tail: the A 0x229 create's localized name
+  false-fires the bare-form length test near the body end (`n >
+  bodyLeft` when bodyLeft < the real inline length); (3) placeable
+  type-9 create body (cbt_14/cbt_125); (4) talent input live; (5) cast
+  bodies anims 15–20/0x3d + the 0.32.3 flag blocks (the goblin clerics
+  remain the only casters; the NW_GOBLINGRP roll needs more
+  re-approaches).
+- **Capture server:** `legacy-wp5` still running (its end-of-life is
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Next, in order:** (1) GUI panel 0x72; (2) the six trailing bits of
+  caplive_62 and the 0x80000 clear-BOOL door variant (need more
+  captures); (3) remaining `G` panels; (4) the LAN co-op run (the
+  last open part of the M3 gate) and the full-EE data refresh.
+- **Session #66:** killed on pacing before any work; tree was clean —
+  nothing to adopt.
+- **Soak attempt 4 PASSED** at 2027-01-01 05:31 EST — the first soak
+  to finish: ok=true, 72.0004 h, 305369 cycles, 6106 reconnects,
+  0 errors / 0 timeouts / 0 failures, worldObjects flat at 382, clean
+  shutdown, server build 0.31.1 untouched. Caveat: rssKb settles
+  ~36 MB after the startup peak then creeps to ~116 MB (~1.5–3 MB/h
+  late-run growth; allocator slack vs leak unresolved). Full record in
+  `reports/soak-72h.md`; the M3 gate keeps only the LAN co-op run
+  open.
+- **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
+  exit code + grep for `[FAILED]` (never `nimble test`); the reader is
+  two-stream; do not read the scratch dump whole — slice it; suite 336
+  OK exit 0 at 0.32.15; fresh shells need
+  `export PATH="$HOME/.nimble/bin:$PATH"` before nim.

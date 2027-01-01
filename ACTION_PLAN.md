@@ -58,8 +58,8 @@ Scored at session close. A phase is complete when its gate check passes.
 | M0 — content root | 6 | 6 | full corpus import zero failures; spot checks; PRC8 query |
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
-| M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole 0.32.8; the standalone item `U` walk decodes (complement header, no movement block, flag10 as the item reputation walk's FIVE BOOLs 0.32.11, both 0x80000 name variants) and the bait frame's three create+update pairs decode — the third create's localized name is the writer's *0xa0-null bare-strRef-dword path 0.32.12 (whole, bit-ledger-confirmed; its `U` walks to flag10 and stops at the fragment-cut 0x80000 bit); the client attack/talent input is implemented 0.32.13 and **wire-verified 0.32.14** (segment #65: inputAttack accepted live — damage/reaction/turning on 0x221; the creature orientation vector branch, the lock pair, and animation 9's combat-round attack body all on live bytes; the item flag10 reputation walk has a six-BOOL sub-variant behind a frame-level retry; class 26 and base 22 joined the tables — open on live bytes: the creature-U block order (0x8/0x10/0x80000/0x40 before the creature 0x4, cbt_47), GUI panel 0x72, the atk_1 A-0x229 tail, placeable type-9 create body; cast bodies anims 15–20/0x3d and the 0.32.3 flag blocks still wire-pending) |
+| M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h soak PASSED 2027-01-01 — ok=true, 305369 cycles, 0 errors, reports/soak-72h.md; LAN co-op pending) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole 0.32.8; the standalone item `U` walk decodes (complement header, no movement block, flag10 as the item reputation walk's FIVE BOOLs 0.32.11, both 0x80000 name variants) and the bait frame's three create+update pairs decode — the third create's localized name is the writer's *0xa0-null bare-strRef-dword path 0.32.12 (whole, bit-ledger-confirmed; its `U` walks to flag10 and stops at the fragment-cut 0x80000 bit); the client attack/talent input is implemented 0.32.13 and **wire-verified 0.32.14** (segment #65: inputAttack accepted live — damage/reaction/turning on 0x221; the creature orientation vector branch, the lock pair, and animation 9's combat-round attack body all on live bytes; the item flag10 reputation walk has a six-BOOL sub-variant behind a frame-level retry; class 26 and base 22 joined the tables; the creature-U block order solved 0.32.15 — the 0x4 block is split, head before the 0x8 vfx block (writer 5c8790→5c77e5), tail in the creature-only section (5c8270) after 0x8/0x10/0x80000 and ahead of movement; cbt_47 whole and pinned, bait corpus 200/215 frames whole — open on live bytes: GUI panel 0x72, the atk_1 A-0x229 tail, placeable type-9 create body; cast bodies anims 15–20/0x3d and the 0.32.3 flag blocks still wire-pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -998,6 +998,35 @@ Session log:
   (combat traffic now reaches the server); remaining `G` panels; 72 h
   soak watch (healthy at 97k cycles, 0 errors; due 2027-01-01 ~05:31
   EST — do not rebuild bin/newnw over it), full-EE data refresh.
+- 2027-01-01 S67 (zai, segment #67) — M3.5 WP5: **the creature `U`
+  block order is solved** — the handoff's step 1. #66 was killed on
+  pacing and left a clean tree (nothing to adopt). The DEV_NOTES
+  hypothesis was half-right and half-backwards: the writer's 0x4 test
+  (5c77d0) runs before the 0x8 test and its writer (5c8790 — head:
+  float + anim word + body) exits straight to the 0x8 test (5c77e5),
+  so the head is *before* the vfx block on the wire; what actually
+  moves is the **tail** (sentinel byte + path count + points): it is
+  written by the creature-only section (5c8270, gated on the saved
+  flags&0x4) that both 0x40 entry paths reach *after* 0x8/0x10/0x80000
+  and *before* the movement block (5c83c0). The parser now reads the
+  tail there; cbt_47 (flags 0xF, the tackle dummy + a vfx-182 add with
+  1.0f transform slots 0/1/2/9) decodes whole — the head float (1.0)
+  and the vfx transform had been swapping roles in the old garbage
+  read. Also pinned: the trailing bit-buffer byte's usage is encoded
+  in the 3 leading header bits (bitHeader=4 → 12-bit ledger), so
+  cbt_47's "4 bits left" is exact, not a fragment. Bait corpus sweep
+  (Saved/legacy-wp5[/scratch] .bin): 200 whole / 15 gapped — the 15
+  are 10 fragment cuts, 3 placeable type-9 create bodies (cbt_14/125
+  class), 2 GUI panel 0x72. `formats/legacy-protocol.md` write-order
+  paragraph corrected. Suite 336 OK exit 0 (0.32.15; +1 live-frame
+  test). Progress stays 33/39 WPs (~85%). Next: GUI panel 0x72 (the
+  atk_1 A-0x229 tail may unlock with it); placeable type-9 create
+  body; the six trailing bits + 0x80000 clear-BOOL door variant; cast
+  bodies anims 15–20/0x3d; **the 72 h soak attempt 4 PASSED** (ended
+  2027-01-01 05:31 EST: ok=true, 305369 cycles, 6106 reconnects,
+  0 errors/timeouts/failures, worldObjects flat at 382; rssKb creeps
+  ~36→116 MB late-run — caveat recorded; `reports/soak-72h.md`) —
+  the M3 gate keeps only the LAN co-op run open; full-EE data refresh.
 - 2026-12-31 S64 (zai, segment #64) — M3.5 WP5: the 0x1630a name shape
   resolved. #63's tree was already clean and pushed (nothing to adopt).
   Instrumented a scratch copy of the parser (stream positions at the

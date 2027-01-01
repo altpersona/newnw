@@ -407,9 +407,10 @@ proc readSheet(r: var CNWReader; c: var ObjCommand;
         c.put(n, uint64(r.readByte()))
 
 proc readAnimationTail(r: var CNWReader; c: var ObjCommand) =
-  ## The second half of flag 0x4, which the stock writer emits inside the
-  ## flag 0x40 block: a byte, the number of path points left, and for a
-  ## moving creature a flag with its speed and the points.
+  ## The second half of flag 0x4, written by the writer's creature-only
+  ## section (5c8270) after the looping-vfx/flag10/0x80000 blocks and ahead
+  ## of the movement block: a byte, the number of path points left, and for
+  ## a moving creature a flag with its speed and the points.
   c.put("anim.byte", uint64(r.readByte()))
   let count = int(r.readWord())
   c.put("anim.wordB", uint64(count))
@@ -737,9 +738,9 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       if (c.flags and not supported) != 0:
         gap("update flags 0x" & (c.flags and not supported).int64.toHex(8) & " not decoded")
     # The stock writer emits blocks in its own test order: position,
-    # orientation, portrait, the animation head, the animation tail (which
-    # sits inside the flag 0x40 block), then the rest of 0x40 and the later
-    # flags.
+    # orientation, portrait, the 0x4 animation head (its tail only later,
+    # after 0x8/0x10/0x80000 — see the tail call below), then the rest of
+    # 0x40 and the later flags.
     if (c.flags and UpdPosition) != 0:
       c.put("pos.x", r.readFloat(100.0'f32, 16))
       c.put("pos.y", r.readFloat(100.0'f32, 16))
@@ -835,8 +836,6 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       # The looping talk, sit and conjure animations add their own data.
       if anim == 9 or anim == 0x3d or (anim >= 15 and anim <= 20):
         readAnimationBody(r, c, anim)
-    if creature and (c.flags and UpdCreatureAnimation) != 0:
-      readAnimationTail(r, c)
     if (c.flags and UpdLoopingVfx) != 0:
       readLoopingVfx(r, c, beamVfx)
     if (c.flags and UpdFlag10) != 0:
@@ -878,6 +877,16 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
           c.put("f80000.customName", r.readRawString(int(n)))
       else:
         c.put("f80000.ref", uint64(r.readDword()))
+    if creature and (c.flags and UpdCreatureAnimation) != 0:
+      # The tail is the second half of flag 0x4 but is NOT written with the
+      # head: the writer's creature-only section (5c8270, gated on the saved
+      # flags&0x4) emits it after the looping-vfx/flag10/0x80000 blocks and
+      # ahead of the movement block — both of its entry paths (0x40 clear via
+      # 5c7b06, 0x40 set via 5c7e09) land there first. Wire-verified on
+      # cbt_47 (flags 0xF): head float+word, the 141-byte vfx transform, then
+      # sentinel byte + count word; the old head-adjacent position read the
+      # vfx bytes as a path count.
+      readAnimationTail(r, c)
     if (c.flags and UpdMovement) != 0:
       # Items gate the block on their transition-link getter (writer *0x78
       # at 5c7dc8); on the live item frames it is null and sends nothing

@@ -871,11 +871,19 @@ reads `A P U`.
 
 `WriteGameObjUpdate_UpdateObject` writes flag blocks in its own test
 order, not ascending: 0x1, 0x2, 0x100000, 0x200000, 0x20, 0x400000,
-0x800000, 0x1000000, 0x4 (non-creature), 0x8, 0x10, 0x80000, 0x40, the
-creature-only blocks (their 0x4 among them), 0x100, 0x40000, 0x200,
-0x400, 0x10000, 0x4000, 0x8000, 0x20000, 0x800, 0x1000, 0x2000. Any
-flag or mask bit outside the layouts above makes `parseGameObjUpdate`
-stop with `stopReason`.
+0x800000, 0x1000000, 0x4, 0x8, 0x10, 0x80000, 0x40, the creature-only
+blocks, 0x100, 0x40000, 0x200, 0x400, 0x10000, 0x4000, 0x8000, 0x20000,
+0x800, 0x1000, 0x2000. The 0x4 block is **split**: its head (the
+animation float + word + body, writer 5c8790) writes at its test
+position — *before* 0x8, whose test (5c77e5) every head exit path jumps
+to — while its tail (sentinel byte + path count + points, writer
+5c8270, gated on the saved flags&0x4) is emitted by the creature-only
+section *after* 0x8/0x10/0x80000 and ahead of the 0x40 movement block;
+both entry paths (0x40 clear via 5c7b06, set via 5c7e09) land there
+first. Non-creatures never get the tail. Wire-verified on cbt_47
+(flags 0xF: head float+word, the 141-byte vfx transform, then tail
+byte + zero count). Any flag or mask bit outside the layouts above
+makes `parseGameObjUpdate` stop with `stopReason`.
 
 ### Method: emulate the stock writer
 

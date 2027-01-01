@@ -99,6 +99,15 @@ const
     "3200011a010000007f00002b32801c"
   capCbtBeetleVectorAttack = "50050137000000550583070080070000002f18eb05dc12fbbc716e4a881d020080000080" &
     "3f09001d0200800e00e204e2040000000000008e8855"
+  ## The tackle dummy's whole flags-0xF update (combat run): head float+word,
+  ## the 141-byte looping-vfx add (id 182, one transform entry, 1.0f at
+  ## slots 0/1/2/9), then the animation tail byte + zero path count.
+  capCbtDummyVfxOrder = "500501ae0000005505870700800f000000890f8f06d212a80000803f00000100" &
+    "41b600010000000000000001000000000000000000803f000000000000000000" &
+    "00803f00000000000000000000803f0000000000000000000000000000000000" &
+    "0000000000000000000000000000000000000000000000000000000000000000" &
+    "0000000000000000000000000000000000000000000000000000000000000000" &
+    "00803f00000000000000000000009b07"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -1618,6 +1627,40 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check f[13].uval == 14'u64
     check fieldIndex(f, "atk.damage") == 18
     check f[18].uval == 0'u64
+
+  test "live frame: the creature 0x4 tail walks after the vfx block (combat run)":
+    ## The tackle dummy 0x787's flags-0xF update. Pins the creature-U block
+    ## order: the 0x4 head (float + animation word) writes before the 0x8
+    ## looping-vfx block (writer 5c8790 exits to the 0x8 test at 5c77e5),
+    ## and the 0x4 tail (sentinel byte + path count) is emitted by the
+    ## creature-only section (5c8270) only after 0x8/0x10/0x80000 — the
+    ## old head-adjacent tail read the vfx bytes as a path count (0x4100
+    ## overflow). The 3 leading bit-buffer bits encode the final byte's
+    ## bit count (4), so the ledger closes at 12 bits.
+    let u = parseGameObjUpdate(fromHex(capCbtDummyVfxOrder))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 1
+    let c = u.commands[0]
+    check c.kind == ockUpdate and c.decoded and c.objType == GouTypeCreature
+    check c.id == 0x787'u32 and c.flags == 0xF'u32
+    let f = c.fields
+    check fieldIndex(f, "anim.wordA") == 7
+    check f[7].uval == 0'u64
+    check fieldIndex(f, "vfx.count") == 8
+    check f[8].uval == 1'u64
+    check fieldIndex(f, "vfx.id") == 10
+    check f[10].uval == 0xb6'u64
+    check fieldIndex(f, "xform.count") == 11
+    check f[11].ival == 1'i64
+    check fieldIndex(f, "xform.f4") == 16
+    check abs(f[16].fval - 1.0'f32) < 0.001'f32
+    check abs(f[25].fval) < 0.001'f32            # slot 3: all zero
+    check abs(f[43].fval - 1.0'f32) < 0.001'f32  # slot 9
+    check fieldIndex(f, "anim.byte") == 46
+    check f[46].uval == 0'u64
+    check fieldIndex(f, "anim.wordB") == 47
+    check f[47].uval == 0'u64
 
   test "item flag10: the six-BOOL sub-variant and the frame-level retry":
     ## uobj_abs 5c88f5: object +0x470 zero sends five reputation-walk
