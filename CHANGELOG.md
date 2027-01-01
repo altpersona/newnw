@@ -1,5 +1,51 @@
 # CHANGELOG — newnw
 
+## 0.32.18 — 2027-01-01
+- M3.5 WP5 (segment #70). The ~6-bit ledger hunt is over: cbt_1/atk_1
+  decode whole (25 commands), and the corpus goes 203/215 → 207/215.
+  Everything rests on re-walking `WriteGameObjUpdate_UpdateObject` in
+  the unstripped binary field-by-field against the reader:
+  - **flag10 gains a ZERO shape.** The "five-BOOL" walk (5c9793) opens
+    on the *0xa0 getter; when it is null the writer emits NOTHING for
+    flag 0x10. flag10 becomes a 2-bit-per-site choice (five/six/zero),
+    coupled to the same *0xa0 nullness that gates the f80000 name
+    source — the missing −5/−6-bit dimension.
+  - **f80000 shapes corrected.** The 0.32.17 "bare no-BOOL dword" has
+    no writer counterpart (5c9eb3 and 5ca384 both write BOOL(0) +
+    CExoString); the only no-BOOL path is *0xa0 null, *0x78 null,
+    *0x38 null → writes nothing (5c992c). Shapes are now base /
+    partner-flip / none (2 bits per site).
+  - **Movement truth.** The 0x40 block branches on *0x78 for every
+    type: null → nothing, non-null → ONE BOOL (+0x460, 5c7df0) and
+    non-creatures are done. The full path-state block is creature-only
+    (5c8a6e); the 0.32.17 mv-force shape on placeables has no writer
+    counterpart and mv force now selects the single BOOL.
+  - **`W` = WriteGameObjUpdate_WorkRemaining decoded** (5a4dc0): the
+    stream terminator — 'W' + two raw counter bytes, no bits. cbt_1's
+    tail ends `W 0e 0e` after the last placeable U; the reader now
+    decodes it (LWorkRemaining).
+  - Writer constants pinned from the binary: pos ±100/16-bit, z
+    −20..320/18-bit, yaw 10.0/12-bit, head float 1.0/32-bit, vector
+    ±2.0/16-bit, orientation branch = |z| < 0.01 → yaw (value-based,
+    not type-based); WriteCExoLocStringServer's strRef form is BOOL +
+    1-bit (its own byte arg) + dword; WriteOBJECTIDServer is 4 raw
+    bytes; GetWriteMessage's header = bits-used-in-last-byte ("used"
+    semantics confirmed).
+  - **Search rebuilt.** The 0.32.17 blind mask enumeration could not
+    reach cbt_1's needed edit depth. sweepFlag10 now enumerates
+    six/zero edits one and two sites deep; when the shallow sweep
+    improves on the base pass (a fragment cut never improves), a deep
+    pass goes three to five sites under a 40k-trial cap — cbt_1 closes
+    at three zero sites (0/8/9) and two six sites (1/2), no f8 edits.
+    Truncated frames now enter the search (a repairable stop can
+    surface as a body overflow); a tier that gains no commands stops
+    the search, keeping fragment cuts cheap. Site counters are
+    structural (a shape that emits no fields still counts its site).
+  - Tests: cbt_1 pinned whole (25 commands, the `W 0e 0e` terminator,
+    portrait id 397 on the last U); the f80000 none shape; the flag10
+    zero shape; the single-BOOL mv force; the creature movement block
+    unchanged. Suite 343 OK exit 0. Progress stays 33/39 WPs (~85%).
+
 ## 0.32.17 — 2027-01-01
 - M3.5 WP5 (segment #69). Two new wire-invisible repair dimensions in the
   GameObjUpdate decode, both born from the cbt_1/atk_1 tail analysis:

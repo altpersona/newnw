@@ -24,6 +24,7 @@ const
   LDestroy* = 0x44'u8
   LPlayerUpdate* = 0x49'u8
   LGuiPanel* = 0x47'u8
+  LWorkRemaining* = 0x57'u8
 
   GouTypeCreature* = 5'u8
   GouTypeItem* = 6'u8
@@ -600,7 +601,7 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
                   modelTypes: openArray[BaseModelType];
                   classes: openArray[ClassLayout];
                   beamVfx: openArray[uint16];
-                  flag10Six = false; f8Flip = false; mvForce = false) =
+                  flag10Shape = 0; f8Shape = 0; mvForce = false) =
   case c.letter
   of LCreate:
     c.kind = ockCreate
@@ -652,8 +653,10 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       # six + two BOOLs, and the transform.
       # The name BOOL has the same wire-invisible partner pair as the
       # f80000 block (locstring and custom share the dword, differing by
-      # 1-2 bits), so it joins the caller's per-site flip search.
-      if f8Flip:
+      # 1-2 bits), so it joins the caller's per-site shape search. The
+      # bare/no-BOOL f80000 shapes are update-walk paths only — a create
+      # site clamps shapes 2/3 onto the BOOL-led pair.
+      if f8Shape mod 2 == 1:
         let wireLoc = r.readBool()
         if wireLoc:
           c.put("plc.customName", r.readCExoString())
@@ -881,39 +884,54 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
     if (c.flags and UpdLoopingVfx) != 0:
       readLoopingVfx(r, c, beamVfx)
     if (c.flags and UpdFlag10) != 0:
-      # Doors and creatures: one BOOL (the transition/target lookup result;
-      # writer 5c7d40, *0x88 non-null with +0x3d4==0). Items: their *0x88
-      # transition getter is null and the writer branches on the item's
-      # *0x38 getter (5c8889): null → the 5c9793 five-BOOL walk (faction,
-      # +0x3ac-ish, +0x370==1, +0x4f8==1, LookupTarget), non-null → the
-      # 5c8886 six-BOOL reputation walk (faction, +0x464, +0x41c==1,
-      # +0x420==1, +0x484, r13 = 1 or LookupTarget). The choice is
-      # wire-invisible and per object, so the caller speculates per item
-      # update and the frame-level search keeps the assignment that
-      # decodes furthest (five first: capCast3 2026-12-31). Placeables
-      # share the branch — their *0x88 transition getter is null too.
+      # Writer truth (re-walked 2027-01-01): the walk first tries the
+      # *0x88 transition getter (5c7d40) — non-null writes one BOOL
+      # (+0x3d4==0 → the LookupTarget result; != 0 → two BOOLs, faction
+      # mismatch + +0x3f8, writer 5c9427/5c9757 — the door variant).
+      # Items and placeables have a null *0x88: the *0x38 getter then
+      # picks the six-BOOL reputation walk (5c8886: faction, +0x464,
+      # +0x41c==1, +0x420==1, +0x484, +0x3c8/LookupTarget) or the
+      # five-BOOL walk (5c9793) — which opens on the *0xa0 getter and
+      # writes NOTHING when it is null too. That third shape (zero
+      # BOOLs) couples an item/placeable flag10 to its f80000 name
+      # source: *0xa0 null means the U's flag10 body vanishes entirely,
+      # five/six BOOLs are the wire-invisible per-object choice, and the
+      # caller's per-site shape search keeps the assignment that decodes
+      # furthest. Shapes: 0 five, 1 six, 2 zero.
       if c.objType in {GouTypeItem, GouTypePlaceable}:
-        const names = ["flag10.faction", "flag10.464", "flag10.41c",
-                       "flag10.420", "flag10.484", "flag10.r13"]
-        for i in 0 ..< (if flag10Six: 6 else: 5):
-          c.put(names[i], r.readBool())
+        if flag10Shape == 2:
+          discard
+        else:
+          const names = ["flag10.faction", "flag10.464", "flag10.41c",
+                         "flag10.420", "flag10.484", "flag10.r13"]
+          for i in 0 ..< (if flag10Shape == 1: 6 else: 5):
+            c.put(names[i], r.readBool())
       else:
         c.put("flag10.present", r.readBool())
     if (c.flags and UpdFlag80000) != 0:
-      # A set BOOL picks the localized name via the shared locstring shape
-      # (BOOL + bit + strRef dword); a clear BOOL is followed by one DWORD
-      # on the live wire for doors (caplive_62 2026-12-31: 0 then 5349, the
-      # door's own strRef — the writer's *0xa0-null path), and by the
-      # custom name CExoString for items (capCast3 0.32.9: writer
-      # 5c8f8f writes BOOL 0 + the +0x310/+0x318 string).
+      # Writer truth (re-walked 2027-01-01): every path opens on a BOOL.
+      # Set → the shared locstring shape (BOOL + bit + strRef dword);
+      # clear → one DWORD on the live wire for doors (caplive_62
+      # 2026-12-31: 0 then 5349, the door's own strRef) or the custom
+      # name CExoString for items and placeables (capCast3 0.32.9:
+      # writer 5c8f8f = BOOL 0 + the +0x310/+0x318 string; the same
+      # BOOL(0)+string bytes at 5ca384 and 5c9eb3).
       #
-      # The set and clear shapes share the strRef/custom dword bytes and
-      # differ only in bits (set+strRef 3, set+custom 2, clear 1), so near
-      # a frame-end misalignment the first BOOL is wire-invisible: the
-      # caller may flip the site to the partner shape, which reads the
-      # same dword and shifts the bit ledger by 1-2 bits. cbt_1/atk_1
-      # (2027-01-01) close only under a flip.
-      if f8Flip:
+      # The one NO-BOOL path: *0xa0 null, *0x78 null, *0x38 null
+      # (5c992c) writes NOTHING for the flag — shape 2, one bit and four
+      # bytes lighter than the clear BOOL, and coupled to the same *0xa0
+      # nullness that zeroes the flag10 body (see that block).
+      #
+      # The BOOL-led shapes share the strRef/custom dword bytes and
+      # differ only in bits (set+strRef 3, set+custom 2, clear 1), so
+      # near a frame-end misalignment the first BOOL is wire-invisible:
+      # shape 1 decodes the partner of the wire shape (same dword, 1-2
+      # bits shifted). cbt_1/atk_1 (2027-01-01) close only under these
+      # repairs. Shapes: 0 base, 1 partner flip, 2 none.
+      case f8Shape
+      of 2:
+        discard
+      of 1:
         let wireSet = r.readBool()
         if wireSet:
           # partner of set: the clear shape (same dword, fewer bits)
@@ -936,19 +954,20 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
             c.put("f80000.name.strRef", uint64(n))
           else:
             c.put("f80000.customName", r.readRawString(int(n)))
-      elif r.readBool():
-        readLocString(r, c, "f80000.name")
-      elif c.objType == GouTypeItem:
-        # Clear BOOL: the writer's 5c8f8f sends the custom name string;
-        # its *0xa0-null path (5c8a0b) sends a bare strRef dword like the
-        # door's. A "length" outrunning the remaining body decides.
-        let n = r.readDword()
-        if uint64(n) > uint64(r.bodyLeft()):
-          c.put("f80000.ref", uint64(n))
-        else:
-          c.put("f80000.customName", r.readRawString(int(n)))
       else:
-        c.put("f80000.ref", uint64(r.readDword()))
+        if r.readBool():
+          readLocString(r, c, "f80000.name")
+        elif c.objType == GouTypeItem:
+          # Clear BOOL: the writer's 5c8f8f sends the custom name string;
+          # a "length" outrunning the remaining body decides against the
+          # bare strRef dword.
+          let n = r.readDword()
+          if uint64(n) > uint64(r.bodyLeft()):
+            c.put("f80000.ref", uint64(n))
+          else:
+            c.put("f80000.customName", r.readRawString(int(n)))
+        else:
+          c.put("f80000.ref", uint64(r.readDword()))
     if creature and (c.flags and UpdCreatureAnimation) != 0:
       # The tail is the second half of flag 0x4 but is NOT written with the
       # head: the writer's creature-only section (5c8270, gated on the saved
@@ -960,18 +979,20 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       # vfx bytes as a path count.
       readAnimationTail(r, c)
     if (c.flags and UpdMovement) != 0:
-      # Items and placeables gate the block on their transition-link
-      # getter (writer *0x78 at 5c7dc8); on the known live frames it is
-      # null and sends nothing (capCast3 2026-12-31: the name is the item
-      # body's last field; the combat-run placeables 2027-01-01) — but
-      # the getter is per object, so the caller can force the block per
-      # site (cbt_1's last placeable U carries one: 6 bytes + the frame's
-      # final ledger bit). Doors always send their single BOOL.
-      if c.objType == GouTypeDoor:
-        # The writer's door path sends only the +0x460-style BOOL here —
-        # no path state, reaction or movement id (single-bit run, type 10).
-        c.put("movement.bool460", r.readBool())
-      elif c.objType notin {GouTypeItem, GouTypePlaceable} or mvForce:
+      # Writer truth (re-walked 2027-01-01): the 0x40 block branches on
+      # the object's transition-link getter (*0x78 at 5c7dc8) for every
+      # type — null sends nothing; non-null writes ONE BOOL, the +0x460
+      # field (5c7df0) — and then non-creatures are done. The full
+      # path-state block (word/byte/word/reaction/BOOL/id) is written
+      # only from the creature-only section (5c8a6e-5c8ad3): creatures'
+      # *0x78 getter is null and their block comes from 5c83c0 instead.
+      # So the mv per-site force now selects the single +0x460 BOOL for
+      # items and placeables — the 6-byte block the 0.32.17 model forced
+      # onto cbt_1's last placeable U has no writer counterpart (the
+      # tail's 6 bytes belong to other fields; the search re-places
+      # them). Doors read the BOOL unconditionally (caplive_62: their
+      # getter is non-null on the wire).
+      if c.objType == GouTypeCreature:
         c.put("c.8cc", uint64(r.readWord()))
         let state = r.readByte()
         c.put("c.8ce", uint64(state))
@@ -980,6 +1001,8 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
         c.put("c.6f8", r.readBool())
         if state == MovementStateWithId:
           c.put("c.8d0", uint64(r.readDword() and not ObjectIdListTypeFlag))
+      elif c.objType == GouTypeDoor or mvForce:
+        c.put("movement.bool460", r.readBool())
     if creature and (c.flags and UpdRates) != 0:
       c.put("walkRate", r.readFloat())
       c.put("runRate", r.readFloat())
@@ -1051,6 +1074,14 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       readQuickbarPanel(r, c)
     else:
       gap("GUI panel 0x" & panel.int64.toHex(2) & " not decoded")
+  of LWorkRemaining:
+    # `WriteGameObjUpdate_WorkRemaining` 5a4dc0: the stream's tail marker —
+    # 'W' plus two raw counter bytes (equal-value variant first; the
+    # swap variant writes the same two widths in the other order). No
+    # object header, no bit-buffer bits.
+    c.kind = ockUnknown
+    c.put("work.a", uint64(r.readByte()))
+    c.put("work.b", uint64(r.readByte()))
   of LPlayerUpdate:
     c.kind = ockPlayerUpdate
     c.id = r.readDword() and not ObjectIdListTypeFlag
@@ -1178,7 +1209,7 @@ proc parseGameObjUpdateImpl*(msg: string;
                             beamVfx: openArray[uint16];
                             flag10Mask: uint64;
                             flag10Sites: var int;
-                            f8FlipMask: uint64;
+                            f8ShapeMask: uint64;
                             f8Sites: var int;
                             mvMask: uint64;
                             mvSites: var int): ObjUpdate =
@@ -1194,28 +1225,27 @@ proc parseGameObjUpdateImpl*(msg: string;
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
     try:
-      let six = ((flag10Mask shr site) and 1'u64) == 1'u64
-      let flip = ((f8FlipMask shr f8) and 1'u64) == 1'u64
+      # Two bits per flag10 site: 0 the five-BOOL walk, 1 six, 2 zero
+      # (the *0xa0-null body the writer skips). Two bits per f80000
+      # site: 0 base (the wire's BOOL-led shape), 1 the partner flip,
+      # 2 the writes-nothing path.
+      let f10 = int((flag10Mask shr (2 * site)) and 3'u64)
+      let shape = int((f8ShapeMask shr (2 * f8)) and 3'u64)
       let mvOn = ((mvMask shr mv) and 1'u64) == 1'u64
-      parseCommand(r, c, modelTypes, classes, beamVfx, six, flip, mvOn)
-      var hadFlag10 = false
-      var hadF8 = false
-      for f in c.fields:
-        if f.name == "flag10.faction":
-          hadFlag10 = true
-        if f.name.startsWith("f80000.") or f.name == "plc.name" or
-            f.name == "plc.name.strRef" or f.name == "plc.customName":
-          hadF8 = true
-      # The mv dimension indexes every item/placeable U that carries the
-      # movement flag, whether or not its block is emitted, so the site
-      # indexing stays stable across assignments.
+      parseCommand(r, c, modelTypes, classes, beamVfx, f10, shape, mvOn)
+      # Site indexing is structural — the flag10/f80000/mv dimensions
+      # count their sites whether or not the chosen shape emits fields,
+      # so the indexing stays stable across assignments.
+      if (c.flags and UpdFlag10) != 0 and
+          c.objType in {GouTypeItem, GouTypePlaceable}:
+        inc site
+      if (c.letter == LCreate and c.objType == GouTypePlaceable) or
+          ((c.flags and UpdFlag80000) != 0 and
+           c.objType != GouTypeCreature):
+        inc f8
       if (c.flags and UpdMovement) != 0 and
           c.objType in {GouTypeItem, GouTypePlaceable}:
         inc mv
-      if hadFlag10:
-        inc site
-      if hadF8:
-        inc f8
       result.commands.add c
     except LayoutGap as e:
       c.decoded = false
@@ -1248,56 +1278,112 @@ proc betterRun(a, b: ObjUpdate): ObjUpdate =
   elif b.commands.len > a.commands.len: b
   else: a
 
-iterator subsets(n, dist: int): uint64 =
-  ## All n-bit masks with exactly `dist` bits set, ascending.
-  if dist == 0:
+iterator shapeEdits(count, dist: int): uint64 =
+  ## Two-bit-per-site shape masks: exactly `dist` sites set to a
+  ## non-base shape (1 = the partner/six shape, 2 = the no-body shape),
+  ## sites ascending, shapes ascending within a site.
+  case dist
+  of 0:
     yield 0'u64
+  of 1:
+    for i in 0 ..< count:
+      for s in 1'u64 .. 2'u64:
+        yield s shl (2 * i)
+  of 2:
+    for i in 0 ..< count:
+      for si in 1'u64 .. 2'u64:
+        let a = si shl (2 * i)
+        for j in i + 1 ..< count:
+          for sj in 1'u64 .. 2'u64:
+            yield a or (sj shl (2 * j))
+  of 3:
+    for i in 0 ..< count:
+      for si in 1'u64 .. 2'u64:
+        let a = si shl (2 * i)
+        for j in i + 1 ..< count:
+          for sj in 1'u64 .. 2'u64:
+            let b = a or (sj shl (2 * j))
+            for k in j + 1 ..< count:
+              for sk in 1'u64 .. 2'u64:
+                yield b or (sk shl (2 * k))
+  of 4:
+    for i in 0 ..< count:
+      for si in 1'u64 .. 2'u64:
+        let a = si shl (2 * i)
+        for j in i + 1 ..< count:
+          for sj in 1'u64 .. 2'u64:
+            let b = a or (sj shl (2 * j))
+            for k in j + 1 ..< count:
+              for sk in 1'u64 .. 2'u64:
+                let c = b or (sk shl (2 * k))
+                for m in k + 1 ..< count:
+                  for sm in 1'u64 .. 2'u64:
+                    yield c or (sm shl (2 * m))
+  of 5:
+    for i in 0 ..< count:
+      for si in 1'u64 .. 2'u64:
+        let a = si shl (2 * i)
+        for j in i + 1 ..< count:
+          for sj in 1'u64 .. 2'u64:
+            let b = a or (sj shl (2 * j))
+            for k in j + 1 ..< count:
+              for sk in 1'u64 .. 2'u64:
+                let c = b or (sk shl (2 * k))
+                for m in k + 1 ..< count:
+                  for sm in 1'u64 .. 2'u64:
+                    let d = c or (sm shl (2 * m))
+                    for n in m + 1 ..< count:
+                      for sn in 1'u64 .. 2'u64:
+                        yield d or (sn shl (2 * n))
   else:
-    var m = (1'u64 shl dist) - 1
-    let last = m shl (n - dist)
-    while m <= last:
-      yield m
-      if m == last:
-        break
-      let lo = m and (0'u64 - m)
-      let lz = m + lo
-      m = lz or (((m xor lz) shr 2) div lo)
+    discard
 
 proc sweepFlag10(msg: string;
                  modelTypes: openArray[BaseModelType];
                  classes: openArray[ClassLayout];
                  beamVfx: openArray[uint16];
-                 f8FlipMask: uint64): ObjUpdate =
-  ## The flag10 mask sweep: the all-five pass, then width-growing
-  ## enumeration over the site assignments (capped). With `f8FlipMask`
-  ## set the f80000 sites decode their partner shapes; the truncated
-  ## early return then stays off because a flip moves the stop point.
+                 f8ShapeMask: uint64;
+                 deep = false): ObjUpdate =
+  ## The flag10 shape sweep: the all-five pass, then six/zero edits over
+  ## the site assignments — one and two sites, then (with `deep`) three
+  ## to five sites under a larger trial budget. Width grows with the
+  ## best run's site count. With `f8ShapeMask` set the f80000 sites
+  ## decode their per-site shapes.
   var sites = 0
   var f8s = 0
   var mvs = 0
   var best = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
-                                    0'u64, sites, f8FlipMask, f8s,
+                                    0'u64, sites, f8ShapeMask, f8s,
                                     0'u64, mvs)
-  if best.complete or (f8FlipMask == 0 and
-                       best.stopReason.startsWith("truncated")):
+  if best.complete:
     return best
   var width = sites
   var trials = 0
-  while width <= 10 and trials < 1024:
+  var cap = 1024
+  var dists = 1 .. 2
+  if deep:
+    cap = 40000
+    dists = 1 .. 5
+  while width <= 12 and trials < cap:
     var nextWidth = width
-    for mask in 1'u64 ..< (1'u64 shl width):
-      inc trials
-      var s = 0
-      var fs = 0
-      var ms = 0
-      let run = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
-                                       mask, s, f8FlipMask, fs, 0'u64, ms)
-      if run.complete:
-        return run
-      if s > nextWidth: nextWidth = s
-      best = betterRun(best, run)
-      if best.complete:
-        return best
+    block tier:
+      for dist in dists:
+        for mask in shapeEdits(width, dist):
+          inc trials
+          var s = 0
+          var fs = 0
+          var ms = 0
+          let run = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
+                                           mask, s, f8ShapeMask, fs,
+                                           0'u64, ms)
+          if run.complete:
+            return run
+          if s > nextWidth: nextWidth = s
+          best = betterRun(best, run)
+          if best.complete:
+            return best
+          if trials >= cap:
+            break tier
     if nextWidth == width:
       break
     width = nextWidth
@@ -1312,35 +1398,58 @@ proc parseGameObjUpdate*(msg: string;
   ## add stops unless `modelTypes` has its base item, and a class sheet
   ## unless `classes` has each of its classes.
   ##
-  ## Each item flag10 site is a wire-invisible five-or-six-BOOL choice
-  ## (writer 5c8889), and each f80000 site a wire-invisible set-vs-clear
-  ## shape choice (the shapes share the dword bytes, differing by 1-2
-  ## bits), so a frame that stops on a non-truncation layout gap is
-  ## re-parsed over the site assignments (width grows with the best
-  ## run's site count, capped); a completing run wins, else the run that
-  ## decoded more commands. Truncated fragments return the all-five pass
-  ## — their cut tail cannot close a ledger under any assignment.
+  ## Each item/placeable flag10 site is a wire-invisible shape choice —
+  ## five BOOLs, six, or zero (the *0xa0-null body the writer skips,
+  ## 5c9793) — and each f80000 site a wire-invisible choice among the
+  ## BOOL-led pair (set/clear, sharing the dword bytes) and the
+  ## writes-nothing path (5c992c) — so a frame that stops on a
+  ## non-truncation layout gap is re-parsed over the per-site
+  ## assignments (flag10 edits go one to two sites at a time, width
+  ## growing with the best run's site count; f80000 edits one to three
+  ## sites, capped); a completing run wins, else the run that decoded
+  ## more commands. A tier that gains no commands means every
+  ## assignment died at the same cut, and the search stops there.
   var sites = 0
   var f8s = 0
   var mvs = 0
   var best = parseGameObjUpdateImpl(msg, modelTypes, classes, beamVfx,
                                     0'u64, sites, 0'u64, f8s, 0'u64, mvs)
-  if best.complete or best.stopReason.startsWith("truncated"):
+  if best.complete:
     return best
+  let baseLen = best.commands.len
   best = betterRun(best, sweepFlag10(msg, modelTypes, classes, beamVfx, 0'u64))
   if best.complete:
     return best
-  # The f80000 partner shapes: flip up to two sites per sweep, ordered by
-  # Hamming distance so cheap wins land first.
+  # The deep flag10 repair runs only when the shallow sweep improved on
+  # the base pass — a fragment cut improves under no assignment, so cut
+  # frames never pay for the deep tiers; a frame whose ledger closes
+  # only under several per-site choices (cbt_1/atk_1 close at three
+  # zero and two six sites) does.
+  if best.commands.len > baseLen:
+    best = betterRun(best, sweepFlag10(msg, modelTypes, classes, beamVfx,
+                                       0'u64, deep = true))
+    if best.complete:
+      return best
+  # The f80000 shape edits: cheap tiers first — singles, then pairs;
+  # triples only for small site counts so the enumeration stays bounded.
+  # A tier that cannot decode more commands than the one before it means
+  # every assignment dies at the same cut — a fragment's signature — and
+  # deeper tiers are skipped, so cut frames stay cheap while real shape
+  # ambiguities keep searching.
   var f8Count = f8s
-  for dist in 1 .. 2:
-    if f8Count > 16:
+  for dist in 1 .. 3:
+    if f8Count < 1 or f8Count > 16:
       break
-    for flip in subsets(f8Count, dist):
-      let run = sweepFlag10(msg, modelTypes, classes, beamVfx, flip)
+    if dist > 2 and f8Count > 10:
+      break
+    var tierBest = best
+    for mask in shapeEdits(f8Count, dist):
+      let run = sweepFlag10(msg, modelTypes, classes, beamVfx, mask)
       if run.complete:
         return run
       best = betterRun(best, run)
       if best.complete:
         return best
+    if best.commands.len <= tierBest.commands.len:
+      break
   best

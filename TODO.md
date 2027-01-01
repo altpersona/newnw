@@ -452,16 +452,39 @@ open decisions). Execution plan: ACTION_PLAN.md.
   miscounted (ranged pos/orient widths, portrait resref, extra
   movement blocks are the candidates). Corpus stays 203/215 (cbt_1 ==
   atk_1, cbt_0 == atk_0 by md5).
-  Still open on live bytes: the ~6-bit recount in the U field shapes
-  (holds cbt_1/atk_1's tails); the six trailing bits and the 0x80000
-  clear-BOOL door variant; talent input live; cast bodies anims
-  15–20/0x3d.
-  **Next:** the ~6-bit recount (walk the writer's non-creature U walk
-  field-by-field against a minimal synthetic ledger pair); then the
-  six trailing bits + 0x80000 clear-BOOL door variant; talent input
-  live; full-EE data refresh.
+  **Done (0.32.18, session #70, docs by #71):** the recount closed —
+  a field-by-field re-walk of `WriteGameObjUpdate_UpdateObject` pinned
+  every writer shape. **flag10 gains a ZERO shape** (the five-BOOL
+  walk opens on the *0xa0 getter; null → the writer emits nothing,
+  5c9793 — flag10 is 2 bits per site: five/six/zero, the missing
+  −5/−6 bits). **f80000 shapes corrected** (the 0.32.17 "bare no-BOOL
+  dword" has no writer counterpart — 5c9eb3/5ca384 both write
+  BOOL(0)+CExoString; the only no-BOOL path is *0xa0+*0x78+*0x38 all
+  null → writes nothing, 5c992c — 2 bits per site: base/partner/none).
+  **Movement truth** (0x40 branches on *0x78 for every type: null →
+  nothing, non-null → one BOOL +0x460 and non-creatures done; the
+  full path-state block is creature-only 5c8a6e — mv force selects
+  the single BOOL). The **stream terminator is `W`
+  WriteGameObjUpdate_WorkRemaining** (5a4dc0: 'W' + two raw counter
+  bytes; cbt_1's tail ends `W 0e 0e`, decoded as `LWorkRemaining`).
+  Writer constants pinned (pos ±100/16-bit, z −20..320/18-bit, yaw
+  10.0/12-bit, head 1.0/32-bit, vector ±2.0/16-bit, orientation
+  branch |z|<0.01 value-based; strRef form BOOL + 1-bit + dword;
+  OBJECTID 4 raw bytes; header "used" semantics). Search rebuilt as
+  shallow (1–2 site) + improvement-gated deep (3–5 site, 40k-trial
+  cap) six/zero tiers; truncated frames enter the search; **cbt_1/
+  atk_1 decode whole (25 commands; zero sites 0/8/9, six sites 1/2,
+  `W 0e 0e` terminator, portrait id 397) — corpus 207/215 whole.**
+  Suite 343 OK exit 0.
+  Still open on live bytes: the doors frame cbt_0/atk_0 (needs the
+  door two-BOOL flag10 path 5c9427/5c9757 modeled); talent input
+  live; cast bodies anims 15–20/0x3d and the 0.32.3 flag blocks
+  wire-pending.
+  **Next:** the doors frame (model the door two-BOOL flag10 path);
+  talent input live; cast bodies anims; the LAN co-op run (the M3
+  gate's last open item); full-EE data refresh for V0.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

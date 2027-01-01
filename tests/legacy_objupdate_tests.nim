@@ -116,6 +116,69 @@ const
     "4F5F504C435F4230345F0000000000000080BF000080BF000080BFFFFFFFFF0F" &
     "000000000000000000000000000000000000000000803F0000AC9C00001BE2D9" &
     "8E"
+  ## cbt_1, the combat-round start frame (2027-01-01): eight bait-item
+  ## create+U pairs, four combat-dummy placeable create+U pairs and the
+  ## `W` WorkRemaining terminator. Whole under the 0.32.18 shapes — the
+  ## deep flag10 sweep finds three zero sites (0/8/9) and two six sites
+  ## (1/2). Identical by md5 to attack2/atk_1.
+  capCbtRoundStart = "5005010D07000041062C02008018000000490000000000000000001800000050" &
+    "657474792052656A7576656E6174696F6E2053746F6E65010000000100000000" &
+    "00000000000000010F004F0101000001FF010000000000000055062C020080F3" &
+    "FFFFFFA81AAC02D212E100000000000000000000FFFF00000000000000000000" &
+    "000000000000000080BF000080BF000080BFFFFFFFFF0F000000000000000000" &
+    "000000000000000000001800000050657474792052656A7576656E6174696F6E" &
+    "2053746F6E6541062A0200801800000049000000000000000000190000004C65" &
+    "737365722052656A7576656E6174696F6E2053746F6E65010000000100000000" &
+    "00000000000000010F004F0101000001FF010000000000000055062A020080F3" &
+    "FFFFFF4D1AEF02D212E100000000000000000000FFFF00000000000000000000" &
+    "000000000000000080BF000080BF000080BFFFFFFFFF0F000000000000000000" &
+    "00000000000000000000190000004C65737365722052656A7576656E6174696F" &
+    "6E2053746F6E6541062E02008024000000050000000000000000000A6301008B" &
+    "6001000100000000000000000000000000FF000000000000000055062E020080" &
+    "F3FFFFFF221BFE01D212E100000000000000000000FFFF000000000000000000" &
+    "00000000000000000080BF000080BF000080BFFFFFFFFF0F0000000000000000" &
+    "00000000000000000000000A63010041062D0200801800000049000000000000" &
+    "000000180000004772616E642052656A7576656E6174696F6E2053746F6E6501" &
+    "000000010000000000000000000000010F004F0101000001FF01000000000000" &
+    "0055062D020080F3FFFFFF9B1A4B02D212E100000000000000000000FFFF0000" &
+    "0000000000000000000000000000000080BF000080BF000080BFFFFFFFFF0F00" &
+    "000000000000000000000000000000000000180000004772616E642052656A75" &
+    "76656E6174696F6E2053746F6E65410629020080180000004900000000000000" &
+    "00001A000000477265617465722052656A7576656E6174696F6E2053746F6E65" &
+    "01000000010000000000000000000000010F004F0101000001FF010000000000" &
+    "0000550629020080F3FFFFFF5E1A8C02D212E100000000000000000000FFFF00" &
+    "000000000000000000000000000000000080BF000080BF000080BFFFFFFFFF0F" &
+    "000000000000000000000000000000000000001A000000477265617465722052" &
+    "656A7576656E6174696F6E2053746F6E65410630020080160000000D000D0017" &
+    "000000000000000000000C0000004D616E204561746572202B33CA2300000100" &
+    "000000000000000000000000FF0000000000000000550630020080F3FFFFFFD2" &
+    "1A9101D212E100000000000000000000FFFF0000000000000000000000000000" &
+    "0000000080BF000080BF000080BFFFFFFFFF0F00000000000000000000000000" &
+    "0000000000000C0000004D616E204561746572202B3341062F02008016000000" &
+    "0D000D0017000000000000000000000C0000004D616E204561746572202B310C" &
+    "2000000100000000000000000000000000FF000000000000000055062F020080" &
+    "F3FFFFFFA01A8D01D2120000000000000000000000FFFF000000000000000000" &
+    "00000000000000000080BF000080BF000080BFFFFFFFFF0F0000000000000000" &
+    "00000000000000000000000C0000004D616E204561746572202B314106340200" &
+    "804B000000000000000000000000009B0E000048000000010000000000000000" &
+    "000000010F00D50101000001FF0100000000000000550634020080F3FFFFFFFA" &
+    "158102D212E100000000000000000000FFFF0000000000000000000000000000" &
+    "0000000080BF000080BF000080BFFFFFFFFF0F00000000000000000000000000" &
+    "0000000000009B0E000041091902008037390000054200000000000000000000" &
+    "00550919020080F7FFFFFF101D2704D2120000000000000000000000A8010000" &
+    "80BF000080BF000080BFFFFFFFFF0F0000000000000000000000000000000000" &
+    "00000000803F00003739000041091B0200801539000005720000000000000000" &
+    "00000055091B020080F7FFFFFFA81B1205D2120000000000000000000000D801" &
+    "000080BF000080BF000080BFFFFFFFFF0F000000000000000000000000000000" &
+    "000000000000803F00001539000041091A020080530D010005BF000000000000" &
+    "000000000055091A020080F7FFFFFF571B1104D2120000000000000000000000" &
+    "2A02000080BF000080BF000080BFFFFFFFFF0F00000000000000000000000000" &
+    "0000000000000000803F0000530D010041091C0200800C000000436F6D626174" &
+    "2044756D6D790527000000000000000000000055091C020080F7FFFFFF7A1DA3" &
+    "0CDC1200000000000000000000008D01000080BF000080BF000080BFFFFFFFFF" &
+    "0F000000000000000000000000000000000000000000803F00000C000000436F" &
+    "6D6261742044756D6D79570E0E3230648C19A5839230648C19430650C19A1839" &
+    "AE2C18ED7160C76B8B063A98906353"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -1879,37 +1942,124 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check flipClear.commands[0].fields[0].uval == 0xF0005678'u64
     check not flipClear.complete        # two bits over the ledger
 
-  test "placeable movement block: gated off, forced per mv site":
-    ## Items and placeables gate the block on the *0x78 transition
-    ## getter — null on every frame verified so far — but the getter is
-    ## per object: cbt_1's last placeable U carries the block (6 bytes
-    ## and the frame's final ledger bit), so the caller can force it per
-    ## mv site. Doors always send their single BOOL and are not indexed.
+  test "f80000 none shape: the writes-nothing path (writer 5c992c)":
+    ## The *0xa0-null, *0x78-null, *0x38-null case emits nothing for the
+    ## flag — the empty body closes only under shape 2.
+    var sites = 0
+    var f8s = 0
+    var mvs = 0
+    proc bodyEmpty(w: var CNWWriter) =
+      discard
+    let none = parseGameObjUpdateImpl(
+        command(UpdFlag80000, bodyEmpty, typ = GouTypePlaceable),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 2'u64, f8s, 0'u64, mvs)
+    check none.complete
+    check none.commands[0].decoded
+    check none.commands[0].fields.len == 0
+
+  test "flag10 zero shape: the *0xa0-null body the writer skips (5c9793)":
+    ## The five-BOOL walk opens on the *0xa0 getter; when it is null the
+    ## writer emits nothing for flag 0x10 — five bits lighter than the
+    ## all-five pass on the same bytes.
+    var sites = 0
+    var f8s = 0
+    var mvs = 0
+    proc bodyEmpty(w: var CNWWriter) =
+      discard
+    let base = parseGameObjUpdateImpl(
+        command(UpdFlag10, bodyEmpty, typ = GouTypePlaceable),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 0'u64, f8s, 0'u64, mvs)
+    check not base.complete             # five BOOLs read past the body
+    let zero = parseGameObjUpdateImpl(
+        command(UpdFlag10, bodyEmpty, typ = GouTypePlaceable),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        2'u64, sites, 0'u64, f8s, 0'u64, mvs)
+    check zero.complete
+    check zero.commands[0].decoded
+    check zero.commands[0].fields.len == 0
+    check sites == 1                    # the site counts structurally
+
+  test "non-creature movement: the writer's single +0x460 BOOL, forced per mv site":
+    ## The writer's 0x40 path branches on the *0x78 transition getter
+    ## for every type (5c7dc8): null sends nothing, non-null writes ONE
+    ## BOOL (5c7df0) and non-creatures are done. The full path-state
+    ## block is creature-only (5c8a6e). The mv per-site force therefore
+    ## selects the single +0x460 BOOL for items and placeables — the
+    ## 6-byte block the 0.32.17 model forced has no writer counterpart.
     var sites = 0
     var f8s = 0
     var mvs = 0
     proc bodyMv(w: var CNWWriter) =
-      w.writeWord(0x0E57'u16)
-      w.writeByte(0x0E'u8)
-      w.writeWord(0x3030'u16)
-      w.writeByte(0x64'u8)
       w.writeBool(false)
     let skip = parseGameObjUpdateImpl(
         command(UpdMovement, bodyMv, typ = GouTypePlaceable),
         KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
         0'u64, sites, 0'u64, f8s, 0'u64, mvs)
-    check not skip.complete             # the block bytes read as a letter
+    check not skip.complete             # the BOOL bit reads as a letter
     let forced = parseGameObjUpdateImpl(
         command(UpdMovement, bodyMv, typ = GouTypePlaceable),
         KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
         0'u64, sites, 0'u64, f8s, 1'u64, mvs)
     check forced.complete
     let f = forced.commands[0].fields
+    check fieldIndex(f, "movement.bool460") == 0 and f[0].uval == 0'u64
+
+  test "creature movement keeps the full path-state block":
+    ## The creature-only section writes the block the non-creature path
+    ## never does (writer 5c8a6e-5c8ad3) — unchanged by the 0.32.18
+    ## shape fix.
+    var sites = 0
+    var f8s = 0
+    var mvs = 0
+    proc bodyCreature(w: var CNWWriter) =
+      w.writeWord(0x0E57'u16)
+      w.writeByte(0x02'u8)
+      w.writeWord(0x3030'u16)
+      w.writeByte(0x64'u8)
+      w.writeBool(false)
+      w.writeDword(0x7F000001'u32)
+    let u = parseGameObjUpdateImpl(
+        command(UpdMovement, bodyCreature, typ = GouTypeCreature),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        0'u64, sites, 0'u64, f8s, 0'u64, mvs)
+    check u.complete
+    let f = u.commands[0].fields
     check fieldIndex(f, "c.8cc") == 0 and f[0].uval == 0x0E57'u64
-    check f[1].name == "c.8ce" and f[1].uval == 0x0E'u64
-    check f[2].name == "c.8d8" and f[2].uval == 0x3030'u64
-    check f[3].name == "reaction" and f[3].uval == 0x64'u64
+    check f[1].name == "c.8ce" and f[1].uval == 0x02'u64
     check f[4].name == "c.6f8" and f[4].uval == 0'u64
+    check f[5].name == "c.8d0" and f[5].uval == 0x7F000001'u64
+
+  test "live frame: cbt_1 combat-round start decodes whole (0.32.18 shapes)":
+    ## The frame that anchored WP5's ledger hunt since 0.32.13. It closes
+    ## only under the writer-true shapes re-walked this session: the
+    ## flag10 five-BOOL walk's *0xa0-null ZERO body (5c9793 — three of
+    ## its twelve U sites carry no flag10 bits at all), the f80000
+    ## writes-nothing path beside the flip, the movement gate as the
+    ## writer's single +0x460 BOOL (5c7dc8) for non-creatures, and the
+    ## `W` WorkRemaining terminator (5a4dc0) closing the stream —
+    ## 'W' + two raw counter bytes after the last placeable U. The
+    ## production search (shallow sweep improving, then the deep 3-5
+    ## site flag10 tiers) finds the assignment: zero sites 0/8/9, six
+    ## sites 1/2, everything else base. cbt_1 == atk_1 by md5.
+    let u = parseGameObjUpdate(fromHex(capCbtRoundStart))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 25
+    # the tail: four placeable create+U pairs, then the W terminator
+    check u.commands[22].objType == GouTypePlaceable and
+        u.commands[22].id == 0x21C'u64
+    check u.commands[23].letter == LUpdate and
+        u.commands[23].id == 0x21C'u64
+    check fieldIndex(u.commands[23].fields, "portrait.id") != -1
+    let pid = u.commands[23].fields[fieldIndex(u.commands[23].fields,
+        "portrait.id")].uval
+    check pid == 397'u64
+    check u.commands[24].letter == LWorkRemaining
+    check u.commands[24].fields.len == 2
+    check u.commands[24].fields[0].uval == 0x0E'u64
+    check u.commands[24].fields[1].uval == 0x0E'u64
 
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =

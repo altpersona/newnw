@@ -1,6 +1,6 @@
 # DEV_NOTES — newnw
 
-_Last updated: 2026-12-31_
+_Last updated: 2027-01-01_
 
 ## What this is
 A ground-up replacement runtime for Neverwinter Nights (2002 / Aurora Engine):
@@ -1857,3 +1857,69 @@ block force); the cbt_1 tail is byte-pinned; the ledger still needs a
   the near-miss masks are f10=0x040 / f8=0x12C8 / mv=0x800 for the
   last U. Beware: probes built before a library edit link the old
   code — rebuild before trusting their output.
+
+## Handoff (2027-01-01, segment #70/#71)
+
+**WP5: the ~6-bit recount is DONE — cbt_1/atk_1 decode whole, corpus
+207/215. #70's code landed but it died before the docs sync; #71
+adopted the work, verified it (343 OK, exit 0), and wrote the docs.**
+
+- **Adoption note.** #70 was killed over credits mid-wrap-up: the tree
+  held the complete 0.32.18 change (code + tests + changelog + version
+  bump + tracker line, all verified here) with the session log, WP5
+  TODO entry, and this handoff missing. #71 finished exactly those.
+- **The recount (what was wrong).** #69's shapes diverged from the
+  writer in three places, all fixed by re-walking
+  `WriteGameObjUpdate_UpdateObject` field-by-field in the unstripped
+  binary against the reader:
+  - **flag10 has a ZERO shape.** The five-BOOL walk (5c9793) opens on
+    the *0xa0 getter — null → the writer emits NOTHING for flag 0x10.
+    flag10 is now 2 bits per site (five/six/zero), the missing −5/−6
+    bits.
+  - **f80000 shapes corrected.** 0.32.17's "bare no-BOOL dword" has no
+    writer counterpart (5c9eb3/5ca384 both write BOOL(0) + CExoString);
+    the only no-BOOL path is *0xa0 + *0x78 + *0x38 all null → writes
+    nothing (5c992c). 2 bits per site: base/partner/none.
+  - **Movement truth.** The 0x40 block branches on *0x78 for every
+    type: null → nothing; non-null → ONE BOOL (+0x460, 5c7df0) and
+    non-creatures are done. The full path-state block is creature-only
+    (5c8a6e). The 0.32.17 mv-force shape on placeables had no writer
+    counterpart; mv force now selects the single BOOL.
+  - **The stream terminator is `W`** — `WriteGameObjUpdate_WorkRemaining`
+    (5a4dc0): 'W' + two raw counter bytes, no bits. cbt_1's tail ends
+    `W 0e 0e` after the last placeable U; the reader decodes it
+    (`LWorkRemaining`). Every previous "frame ends mid-tail" read was
+    this marker waiting to be decoded.
+  - Writer constants pinned: pos ±100/16-bit, z −20..320/18-bit, yaw
+    10.0/12-bit, head float 1.0/32-bit, vector ±2.0/16-bit,
+    orientation branch |z| < 0.01 → yaw (value-based, not type-based);
+    WriteCExoLocStringServer's strRef form is BOOL + 1-bit + dword;
+    WriteOBJECTIDServer is 4 raw bytes; GetWriteMessage's header is
+    bits-used-in-last-byte ("used" semantics confirmed).
+- **Search rebuilt** (`sweepFlag10`): shallow tiers enumerate six/zero
+  edits one and two sites deep; when the shallow sweep improves on the
+  base pass (a fragment cut never improves), a deep pass goes three to
+  five sites under a 40k-trial cap — cbt_1 closes at three zero sites
+  (0/8/9) and two six sites (1/2), no f8 edits. Truncated frames enter
+  the search (a repairable stop can surface as a body overflow); a
+  tier that gains no commands stops the search. Site counters are
+  structural (a shape that emits no fields still counts its site).
+- **Tests:** cbt_1 pinned whole (25 commands, the `W 0e 0e`
+  terminator, portrait id 397 on the last U); the f80000 none shape;
+  the flag10 zero shape; the single-BOOL mv force. Suite 343 OK
+  exit 0. Corpus 207/215 (cbt_0/atk_0 — the doors frame — are the four
+  remaining non-whole, plus the four wire-pending frames).
+- **Next segment, in order:** (1) the doors frame cbt_0/atk_0 — model
+  the door two-BOOL flag10 path (writer 5c9427/5c9757) the same way
+  the recount modeled the other shapes; that should close the corpus
+  to 211/215 with only wire-pending frames left; (2) talent input
+  live; (3) cast bodies anims 15–20/0x3d and the 0.32.3 flag blocks
+  wire-pending; (4) the LAN co-op run (the M3 gate's last open item);
+  (5) the full-EE data refresh for V0.
+- **Capture server:** `legacy-wp5` still running (its end-of-life is
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Scratch tooling:** #69's probes (`trace_sites.nim`, `probe_bits2.nim`,
+  `mvnear.nim`/`fullsweep.nim`) are superseded by the rebuilt in-tree
+  search — consult them only for the byte-pin ledger arithmetic.
+  Beware as before: probes link the library they were built against;
+  rebuild before trusting output.
