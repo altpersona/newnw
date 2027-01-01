@@ -376,6 +376,50 @@ proc parseDriveControl*(msg: string): DriveControl =
   result.byteA = r.readByte(8)
   result.byteB = r.readByte(8)
 
+proc inputAttack*(targetId: uint32): string =
+  ## SendPlayerToServerInput minor 0x02 (`HandlePlayerToServerInputMessage`
+  ## 6655b0 → `AddAttackActions(target, 0, 1, 0)`): one OBJECTIDServer.
+  var w = initCNWWriter(DirClientToServer, MajorInput, 0x02)
+  w.writeObjectIdServer(targetId)
+  result = w.finish()
+
+proc inputUseTalentOnObject*(spellId: uint32; byteA, byteB: uint8;
+                             x, y, z: float32): string =
+  ## SendPlayerToServerInput minor 0x23, talent on object: DWORD spell id,
+  ## BYTE, BYTE, FLOAT x/y/z (6655b0).
+  var w = initCNWWriter(DirClientToServer, MajorInput, 0x23)
+  w.writeDword(spellId)
+  w.writeByte(byteA, 8)
+  w.writeByte(byteB, 8)
+  w.writeFloat(x)
+  w.writeFloat(y)
+  w.writeFloat(z)
+  result = w.finish()
+
+type
+  Attack* = object
+    targetId*: uint32
+
+  UseTalentOnObject* = object
+    spellId*: uint32
+    byteA*, byteB*: uint8
+    x*, y*, z*: float32
+
+proc parseAttack*(msg: string): Attack =
+  requireHeader(msg, DirClientToServer, MajorInput, 0x02)
+  var r = initCNWReader(msg)
+  result.targetId = r.readObjectIdServer()
+
+proc parseUseTalentOnObject*(msg: string): UseTalentOnObject =
+  requireHeader(msg, DirClientToServer, MajorInput, 0x23)
+  var r = initCNWReader(msg)
+  result.spellId = r.readDword()
+  result.byteA = r.readByte(8)
+  result.byteB = r.readByte(8)
+  result.x = r.readFloat()
+  result.y = r.readFloat()
+  result.z = r.readFloat()
+
 # ---------------------------------------------------------------------------
 # Chat — major 0x09
 

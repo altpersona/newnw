@@ -403,17 +403,20 @@ open decisions). Execution plan: ACTION_PLAN.md.
   clear branch discriminates custom name vs bare strRef by the same
   length test (synthetic-pinned both ways). Reader gained mark/restore
   stream snapshots. Suite 330 OK exit 0.
+  **Done (0.32.13):** the client attack input is implemented —
+  `inputAttack` (minor 0x02: one OBJECTIDServer; the server runs
+  `AddAttackActions(target, 0, 1, 0)`) and `inputUseTalentOnObject`
+  (minor 0x23: DWORD spell id, BYTE, BYTE, FLOAT ×3), round-trip
+  parsers + tests. Not wire-verified yet: needs a stock-server restart
+  to re-arm the one-shot encounters.
   **Next:** the six trailing bits and the 0x80000 clear-BOOL variant for
-  doors; the cast
-  bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks still need a live
-  trigger — attacking works only with the client attack input (input
-  minor 0x02: `ReadOBJECTIDServer` then `AddAttackActions`; talent minor
-  0x23: DWORD spell, BYTE, BYTE, 3 floats — transcribed 2026-12-31 from
-  `HandlePlayerToServerInputMessage` 6655b0, not implemented); then
+  doors; wire-verify the attack/talent input on a re-armed encounter
+  (the cast bodies — anims 15–20/0x3d — and the 0.32.3 flag blocks ride
+  on it); then
   remaining `G` panels; then 72 h soak watch (attempt 4, due
   2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it), full-EE
   data refresh. Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

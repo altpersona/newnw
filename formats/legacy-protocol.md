@@ -308,6 +308,8 @@ All fields in order as written on the wire. OBJECTIDClient is a raw
 | C→S | 0x03/0x07 | ModuleRunModule | (empty) |
 | C→S | 0x04/0x03 | AreaLoaded | (empty) |
 | C→S | 0x06/0x01 | InputWalkToWayPoint | OBJECTIDClient, FLOAT x/y/z, BYTE, BOOL, BOOL, BYTE, OBJECTIDClient |
+| C→S | 0x06/0x02 | InputAttack | OBJECTIDServer target (`HandlePlayerToServerInputMessage` 6655b0 → `AddAttackActions(target, 0, 1, 0)`; not wire-verified yet) |
+| C→S | 0x06/0x23 | InputUseTalentOnObject | DWORD spell id, BYTE, BYTE, FLOAT x/y/z (6655b0; not wire-verified yet) |
 | C→S | 0x06/0x1d | InputDriveControl | FLOAT x/y, OBJECTIDClient, WORD(12-bit), BYTE, BYTE |
 | C→S | 0x09/0x01,0x02,0x03,0x06,0x0e | Chat Talk/Shout/Whisper/Party/DM | CExoString |
 | C→S | 0x09/0x04 | ChatTell | BOOL(false), DWORD target, CExoString |

@@ -1576,16 +1576,24 @@ Suite 330 OK exit 0, version 0.32.12. WP5 stays open; 33/39 WPs.
   both ways — not reachable on this fragment (U3's f80000 BOOL bit was
   cut with the bit buffer; the name strRef 90890 sits as the body's
   last dword, bare vs clear-BOOL+DWORD undecidable here).
-- **Next, in order:** (1) the six trailing bits of caplive_62 and the
-  0x80000 clear-BOOL door variant; (2) the cast bodies (15–20/0x3d) and
-  the 0.32.3 flag blocks still need the client attack input implemented
-  (input minor 0x02: `ReadOBJECTIDServer` → `AddAttackActions`; talent
-  minor 0x23: DWORD spell, BYTE, BYTE, 3 floats from
-  `HandlePlayerToServerInputMessage` 6655b0) and a stock server restart
-  to re-arm the encounters; (3) remaining `G` panels; (4) the 72 h soak
-  watch (attempt 4, due 2027-01-01 ~05:31 EST — do not rebuild
-  bin/newnw over it) and the full-EE data refresh.
+- **Also landed (0.32.13, same segment):** the six trailing bits and the
+  0x80000 door variant are documented stops (one capture each), so the
+  segment took the cast-bodies unblock: the client attack input is
+  implemented in `legacy_msg.nim` — `inputAttack` (input minor 0x02: one
+  OBJECTIDServer; the server runs `AddAttackActions(target, 0, 1, 0)`)
+  and `inputUseTalentOnObject` (minor 0x23: DWORD spell id, BYTE, BYTE,
+  FLOAT ×3) from 6655b0's transcription. Round-trip parsers + tests.
+  NOT wire-verified — the next bait run needs a stock-server restart
+  first to re-arm the one-shot encounters (server restart or
+  `-reloadwhenempty`; the tackle dummy spawns only on first zone entry).
+  Suite 332 OK exit 0.
+- **Next, in order:** (1) wire-verify the attack/talent input on a
+  re-armed encounter — the cast bodies (15–20/0x3d) and the 0.32.3 flag
+  blocks ride on it; (2) the six trailing bits of caplive_62 and the
+  0x80000 clear-BOOL door variant (need more captures); (3) remaining
+  `G` panels; (4) the 72 h soak watch (attempt 4, due 2027-01-01 ~05:31
+  EST — do not rebuild bin/newnw over it) and the full-EE data refresh.
 - **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
   exit code + grep for `[FAILED]` (never `nimble test`); the reader is
-  two-stream; do not read the scratch dump whole — slice it; suite 330
-  OK exit 0 at 0.32.12.
+  two-stream; do not read the scratch dump whole — slice it; suite 332
+  OK exit 0 at 0.32.13.

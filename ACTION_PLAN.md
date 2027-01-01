@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole 0.32.8; the standalone item `U` walk decodes (complement header, no movement block, flag10 as the item reputation walk's FIVE BOOLs 0.32.11, both 0x80000 name variants) and the bait frame's three create+update pairs decode — the third create's localized name is the writer's *0xa0-null bare-strRef-dword path 0.32.12 (whole, bit-ledger-confirmed; its `U` walks to flag10 and stops at the fragment-cut 0x80000 bit) — the six trailing bit-buffer bits, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole 0.32.8; the standalone item `U` walk decodes (complement header, no movement block, flag10 as the item reputation walk's FIVE BOOLs 0.32.11, both 0x80000 name variants) and the bait frame's three create+update pairs decode — the third create's localized name is the writer's *0xa0-null bare-strRef-dword path 0.32.12 (whole, bit-ledger-confirmed; its `U` walks to flag10 and stops at the fragment-cut 0x80000 bit); the client attack/talent input is implemented 0.32.13, not wire-verified — the six trailing bit-buffer bits, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -993,6 +993,22 @@ Session log:
   need the client attack input implemented; remaining `G` panels; 72 h
   soak watch (due 2027-01-01 ~05:31 EST — do not rebuild bin/newnw over
   it), full-EE data refresh.
+- 2026-12-31 S64b (same segment) — the six trailing bits + 0x80000 door
+  variant are documented stops (one capture each; a custom-named capture
+  needed), so the segment took the cast-bodies unblock instead: the
+  client attack input is implemented in legacy_msg.nim — `inputAttack`
+  (input minor 0x02: one OBJECTIDServer; the server runs
+  `AddAttackActions(target, 0, 1, 0)` on receipt) and
+  `inputUseTalentOnObject` (minor 0x23: DWORD spell id, BYTE, BYTE,
+  FLOAT ×3), transcribed from `HandlePlayerToServerInputMessage` 6655b0
+  in #61's handoff. Round-trip parsers (Attack / UseTalentOnObject) and
+  tests. NOT wire-verified: needs a stock-server restart to re-arm the
+  one-shot encounters — next bait run picks it up. Suite 332 OK exit 0,
+  version 0.32.13. Next: wire-verify the attack/talent input on a
+  re-armed encounter (cast bodies + 0.32.3 flags ride on it); the six
+  trailing bits + 0x80000 door variant (need more captures); remaining
+  `G` panels; 72 h soak watch (due 2027-01-01 ~05:31 EST — do not
+  rebuild bin/newnw over it), full-EE data refresh.
 
 ## 2. Proposed source layout
 

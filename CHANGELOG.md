@@ -1,5 +1,14 @@
 # CHANGELOG — newnw
 
+## 0.32.13 — 2026-12-31
+- M3.5 WP5. The client attack input is implemented (the cast bodies'
+  live-unblock): `inputAttack` (input minor 0x02 — one OBJECTIDServer,
+  `AddAttackActions(target, 0, 1, 0)` on receipt) and
+  `inputUseTalentOnObject` (minor 0x23 — DWORD spell id, BYTE, BYTE,
+  FLOAT x/y/z), both transcribed from `HandlePlayerToServerInputMessage`
+  6655b0. Round-trip parsers and tests. Not yet wire-verified: needs a
+  stock-server restart to re-arm the one-shot encounters.
+
 ## 0.32.12 — 2026-12-31
 - M3.5 WP5 (work package still open). The bait frame's third item
   create+update (base 36, id 0x22e) decodes as far as the capture fragment

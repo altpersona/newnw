@@ -314,6 +314,23 @@ suite "legacy message builders":
     check p.byteA == 0x11'u8
     check p.byteB == 0x22'u8
 
+  test "attack input carries one server object id":
+    let m = inputAttack(0x00000778'u32)
+    check byte(m[2]) == 0x02'u8
+    let p = parseAttack(m)
+    # ReadOBJECTIDServer masks the list-type bit back off.
+    check p.targetId == 0x00000778'u32
+
+  test "use-talent-on-object round-trips spell id and floats":
+    let m = inputUseTalentOnObject(218'u32, 0x01'u8, 0x02'u8,
+                                   1.0'f32, 2.0'f32, 3.0'f32)
+    check byte(m[2]) == 0x23'u8
+    let p = parseUseTalentOnObject(m)
+    check p.spellId == 218'u32
+    check p.byteA == 0x01'u8
+    check p.byteB == 0x02'u8
+    check p.x == 1.0'f32 and p.y == 2.0'f32 and p.z == 3.0'f32
+
   test "chat variants and server chat":
     for (m, minor) in [(chatTalk("hi"), 0x01'u8),
                        (chatShout("hi"), 0x02'u8),
