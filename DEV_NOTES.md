@@ -1544,3 +1544,48 @@ stays open; 33/39 WPs.
 - **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
   exit code + grep for `[FAILED]` (never `nimble test`); the reader is
   two-stream; suite 328 OK exit 0 at 0.32.11.
+
+## Handoff (2026-12-31, segment #64)
+
+Segment #64 found #63's tree clean and pushed (nothing to adopt) and
+resolved the 0x1630a name shape: the bait frame's third item create+update
+(base 36, id 0x22e) decodes as far as the capture fragment carries data.
+Suite 330 OK exit 0, version 0.32.12. WP5 stays open; 33/39 WPs.
+
+- **What #64 did:** instrumented a scratch copy of the parser
+  (Saved/legacy-wp5/scratch/, since removed) to print stream positions at
+  the stop, and did byte-offset arithmetic on the fragment. Finding: the
+  fragment's BODY is complete (483 bytes, mainEnd 490) — only the
+  trailing bit-buffer bytes were cut (8 survive, 64 bits). A3's "length"
+  dword 0x1630a = tlk strRef 90890 written BARE (no hasStrRef bit) — the
+  writer's *0xa0-null path 5c9eb3. Under the bare form A3's whole tail
+  (flag358 0, cost 90251, dword44c 1, props 0, literal 255) ends
+  body-exact at U3's header, and the surviving bit ledger closes exactly
+  at U3's flag10 fifth BOOL (bit 63 of 64) — wire-confirmed by the parse
+  itself (under the one-extra-bit alternative, flag10 overflows).
+- **Landed (0.32.12):** CNWReader mark/restore + bodyLeft; the create's
+  localized-name read goes speculative (bit + dword): a first bit of 1
+  keeps the full WriteCExoLocStringServer 543bb0 form (armor strRef
+  12902 wire-verified), a first bit of 0 with a "length" outrunning the
+  remaining body takes the bare form and returns the bit (the dword sits
+  at the same body spot either way — only the bit comes back). Known
+  limit, documented: a bare form behind a SET flag358 bit is
+  indistinguishable from the full form at that point — the full form
+  wins there. The item 0x80000 clear branch discriminates custom name
+  (5c8f8f) vs bare strRef by the same length test, synthetic-pinned
+  both ways — not reachable on this fragment (U3's f80000 BOOL bit was
+  cut with the bit buffer; the name strRef 90890 sits as the body's
+  last dword, bare vs clear-BOOL+DWORD undecidable here).
+- **Next, in order:** (1) the six trailing bits of caplive_62 and the
+  0x80000 clear-BOOL door variant; (2) the cast bodies (15–20/0x3d) and
+  the 0.32.3 flag blocks still need the client attack input implemented
+  (input minor 0x02: `ReadOBJECTIDServer` → `AddAttackActions`; talent
+  minor 0x23: DWORD spell, BYTE, BYTE, 3 floats from
+  `HandlePlayerToServerInputMessage` 6655b0) and a stock server restart
+  to re-arm the encounters; (3) remaining `G` panels; (4) the 72 h soak
+  watch (attempt 4, due 2027-01-01 ~05:31 EST — do not rebuild
+  bin/newnw over it) and the full-EE data refresh.
+- **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
+  exit code + grep for `[FAILED]` (never `nimble test`); the reader is
+  two-stream; do not read the scratch dump whole — slice it; suite 330
+  OK exit 0 at 0.32.12.

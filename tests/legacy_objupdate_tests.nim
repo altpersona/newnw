@@ -1463,14 +1463,20 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     ## where the writer sent five, shifting every later bit read (the
     ## kind bit landed on the previous create's flag450 and read
     ## "vector"). The frame holds a THIRD item create+update (base 36,
-    ## id 0x22e); its `A` stops at the name read: the dword at the
-    ## CExoString length position is 0x0001630a (90890 — either the
-    ## name is a tlk strRef the wire carries in an unconfirmed shape,
-    ## or cast_bait's fragment cut the message short).
+    ## id 0x22e, 0.32.12): its `A` localized name is the writer's
+    ## *0xa0-null path — a bare strRef dword 90890 with NO hasStrRef bit
+    ## (the speculative bit the parser eats is the record's flag358; the
+    ## bit ledger closes only with the bare form: U3's flag10 fifth BOOL
+    ## lands on the surviving buffer's last bit). U3 then walks to its
+    ## own flag10 and stops at the 0x80000 BOOL bit — the fragment cut
+    ## the message's bit-buffer bytes there; the name strRef 90890 sits
+    ## as the body's last dword (486..489, body end 490), so whether the
+    ## update sends it bare or behind a clear BOOL is not decidable from
+    ## this fragment.
     let u = parseGameObjUpdate(fromHex(capCast3Item))
     check not u.complete
-    check u.stopReason == "truncated: CNW message body overflow"
-    check u.commands.len == 5
+    check u.stopReason == "truncated: CNW message bit buffer overflow"
+    check u.commands.len == 6
     let it = u.commands[0]
     check it.kind == ockCreate and it.decoded and it.objType == GouTypeItem
     check it.id == 0x235'u32
@@ -1517,8 +1523,85 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check fieldIndex(up2.fields, "f80000.customName") == 25
     check up2.fields[25].sval == "Deeper Darkness"
     let it3 = u.commands[4]
-    check it3.kind == ockCreate and not it3.decoded
+    check it3.kind == ockCreate and it3.decoded
     check it3.objType == GouTypeItem and it3.id == 0x22e'u32
+    let h = it3.fields
+    check h[0].name == "item.base" and h[0].uval == 36'u64
+    check h[1].name == "item.model" and h[1].uval == 5'u64
+    check h[4].name == "item.hasLocalizedName" and h[4].uval == 1'u64
+    check h[5].name == "item.name.strRef" and h[5].uval == 90890'u64
+    check h[6].name == "item.flag358" and h[6].uval == 0'u64
+    check h[7].name == "item.cost" and h[7].uval == 90251'u64
+    check h[8].name == "item.dword44c" and h[8].uval == 1'u64
+    check h[15].name == "item.props.count" and h[15].uval == 0'u64
+    check h[17].name == "item.literal" and h[17].uval == 255'u64
+    check h.len == 26
+    let up3 = u.commands[5]
+    check up3.kind == ockUpdate and not up3.decoded
+    check up3.objType == GouTypeItem and up3.id == 0x22e'u32
+    check fieldIndex(up3.fields, "orientationIsVector") == 3
+    check up3.fields[3].uval == 0'u64
+    check fieldIndex(up3.fields, "portrait.id") == 8
+    check up3.fields[8].uval == 65535'u64
+    check fieldIndex(up3.fields, "flag10.faction") == 20
+    check up3.fields[20].uval == 1'u64
+    check fieldIndex(up3.fields, "flag10.484") == 24
+    check up3.fields[24].uval == 0'u64
+    check fieldIndex(up3.fields, "f80000.ref") < 0
+
+  test "item record: the localized name as a bare strRef dword (*0xa0-null path)":
+    ## The writer's 5c9eb3 sends no hasStrRef bit; the speculative read's
+    ## "length" outruns the small message's body and the parser takes the
+    ## bare form, leaving the bit for the next field.
+    proc item(w: var CNWWriter) =
+      w.writeDword(4)
+      w.writeWord(9)
+      w.writeInt(0)                   # transform count
+      w.writeInt(0)                   # count again
+      w.writeBool(true)               # hasLocalizedName
+      w.writeDword(90890'u32)         # the bare strRef, no hasStrRef bit
+      w.writeBool(false)              # flag358 — a set bit would read as
+                                      # hasStrRef=1 (full form wins; the
+                                      # two are then indistinguishable)
+      w.writeDword(1)
+      w.writeDword(1)
+      for i in 1 .. 4:
+        w.writeBool(false)
+      w.writeInt(0)
+      w.writeCExoString("")
+      w.writeByte(0)
+      w.writeByte(0)
+      w.writeByte(0xff)
+      for i in 1 .. 8:
+        w.writeByte(0)
+    let u = parseGameObjUpdate(slotAdd(item),
+                               [BaseModelType(base: 4, modelType: 0)])
+    check u.complete
+    let f = u.commands[0].fields
+    let b = fieldIndex(f, "item.base")
+    check f[b + 4].name == "item.hasLocalizedName" and f[b + 4].uval == 1'u64
+    check f[b + 5].name == "item.name.strRef" and f[b + 5].uval == 90890'u64
+    check f[b + 6].name == "item.flag358" and f[b + 6].uval == 0'u64
+
+  test "item update 0x80000: a clear BOOL's dword is text or a bare strRef":
+    ## The writer's 5c8f8f custom name against the *0xa0-null bare dword;
+    ## a length that outruns the body decides (bait run 2026-12-31).
+    proc bodyRef(w: var CNWWriter) =
+      w.writeBool(false)
+      w.writeDword(0xF0001234'u32)
+    let r = parseGameObjUpdate(command(UpdFlag80000, bodyRef, typ = GouTypeItem))
+    check r.complete
+    check r.commands[0].decoded
+    check fieldIndex(r.commands[0].fields, "f80000.ref") == 0
+    check r.commands[0].fields[0].uval == 0xF0001234'u64
+    proc bodyText(w: var CNWWriter) =
+      w.writeBool(false)
+      w.writeCExoString("nn")
+    let t = parseGameObjUpdate(command(UpdFlag80000, bodyText, typ = GouTypeItem))
+    check t.complete
+    check t.commands[0].decoded
+    check fieldIndex(t.commands[0].fields, "f80000.customName") == 0
+    check t.commands[0].fields[0].sval == "nn"
 
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =

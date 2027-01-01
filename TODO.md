@@ -386,8 +386,25 @@ open decisions). Execution plan: ACTION_PLAN.md.
   Both item 0x80000 name variants are wire-verified in one frame
   (localized item: set BOOL + locstring; custom-named item: clear BOOL +
   CExoString 5c8f8f). Pinned in the live-frame test.
-  **Next:** the 0x1630a name-shape question on the third create; the six
-  trailing bits and the 0x80000 clear-BOOL variant for doors; the cast
+  **Done (0.32.12):** the 0x1630a name shape resolved — the third create's
+  localized name is the writer's *0xa0-null path (5c9eb3): a BARE tlk
+  strRef dword (90890) with no hasStrRef bit, against the full
+  WriteCExoLocStringServer 543bb0 form (live-verified in the same frame:
+  "Rod of Change" text; armor create strRef 12902). Wire-ambiguous, so
+  the parser reads a speculative bit + dword and a "length" outrunning
+  the remaining body decides for the bare form (a bare form behind a set
+  flag358 bit is indistinguishable from the full form — the full form
+  wins there). The bit ledger closes only with the bare form: the third
+  create decodes whole (26 fields: strRef 90890, flag358 0, cost 90251,
+  dword44c 1, no props, literal 255) and the third `U` walks to its own
+  flag10, stopping at the 0x80000 BOOL bit — the fragment cut the
+  message's bit-buffer bytes; the name strRef 90890 is the body's last
+  dword (bare vs clear-BOOL+DWORD not decidable here). The item 0x80000
+  clear branch discriminates custom name vs bare strRef by the same
+  length test (synthetic-pinned both ways). Reader gained mark/restore
+  stream snapshots. Suite 330 OK exit 0.
+  **Next:** the six trailing bits and the 0x80000 clear-BOOL variant for
+  doors; the cast
   bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks still need a live
   trigger — attacking works only with the client attack input (input
   minor 0x02: `ReadOBJECTIDServer` then `AddAttackActions`; talent minor

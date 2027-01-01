@@ -735,10 +735,20 @@ reads `A P U`.
   `CExoLocString`, false: `CExoString` custom name; `BOOL`; `DWORD`
   cost; `DWORD`; `BOOL` ×4; for build 8193.36.2+ `INT` +
   `CExoString`; `BYTE n` + n × (`WORD`, `WORD`, `BYTE`) active
-  properties; `BYTE`; literal `BYTE` 255; 8 × `BYTE`. Only `ModelType`
-  3 is on live bytes. The parser takes a base → `ModelType` table
-  (`KnownBaseModelTypes`: armor 16 as ModelType 3, doors 47 as
-  ModelType 2 — 0.32.6) and stops on an unknown base.
+  properties; `BYTE`; literal `BYTE` 255; 8 × `BYTE`. `ModelType`s
+  0–3 are on live bytes (3: armor; 2: the item-47 frames and base
+  199; 0: bases 19/24/36/52/75 — 0.32.10/0.32.12). The parser takes
+  a base → `ModelType` table (`KnownBaseModelTypes`) and stops on an
+  unknown base. The localized name has two wire shapes: the full
+  `WriteCExoLocStringServer` 543bb0 form (hasStrRef bit → lang bit +
+  strRef dword, or inline text) and, when the item's *0xa0 name
+  pointer is null, the writer's 5c9eb3 path — a BARE strRef dword
+  with no bit (0.32.12, live-verified on the bait frame's base-36
+  create: strRef 90890; the bit ledger closes only with the bare
+  form). They are ambiguous on the wire; a first bit of 1 means the
+  full form, a first bit of 0 whose "length" outruns the remaining
+  body decides for the bare form (a bare form behind a set flag358
+  bit is indistinguishable from the full form there).
   Live: base 16, parts 6, 6, 16, 16, 4, 4, 17, 50, 0, 1, 1, 1, 1, 1,
   0, 0, 1, 1, 0; colours 0x0B, 0x0F, 0x0B, 3, 2, 0x0B; layered 255;
   strref 12902; cost 1; no properties.
@@ -779,11 +789,17 @@ reads `A P U`.
   take the custom-name variant (clear BOOL + `CExoString`, writer
   5c8f8f) — and no movement block (the writer's *0x78 transition-link
   gate is null for ground items). Live: "Rod of Change" decodes
-  byte-exact to the next command. Open: the frame's second `U` reads a
-  set vector bit where the raw fits facing — a one-bit writer variance
-  inside the second (MT-0, custom-name) create; and the *0xa0-null
-  0x80000 path (5c8a0b/5c9eb3) plus the locstring-with-text body of
-  `WriteCExoLocStringServer` 543bb0 are unimplemented.
+  byte-exact to the next command. The frame's second `U`'s set vector
+  bit resolved with 0.32.11's five-BOOL flag10 (the variance was the
+  parser's, not the writer's). 0.32.12: the *0xa0-null 0x80000 path
+  (5c8a0b/5c9eb3) and the locstring-with-text body of
+  `WriteCExoLocStringServer` 543bb0 are implemented — the third item
+  update of the bait frame walks to its own flag10 and stops at its
+  0x80000 BOOL bit (the fragment cut the bit-buffer bytes); its name
+  strRef 90890 sits as the body's last dword, and the clear branch
+  discriminates the custom name against a bare strRef by the same
+  length test as the create (bare vs clear-BOOL+DWORD not decidable
+  from this fragment).
 - `U` creature flags (0.31.6, live-verified: `cap_0`'s own-PC `U`
   0x3967 parses byte- and bit-exact; read from
   `WriteGameObjUpdate_UpdateObject` 0x5c7510), in emission order after

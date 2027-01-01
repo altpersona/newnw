@@ -1,5 +1,25 @@
 # CHANGELOG — newnw
 
+## 0.32.12 — 2026-12-31
+- M3.5 WP5 (work package still open). The bait frame's third item
+  create+update (base 36, id 0x22e) decodes as far as the capture fragment
+  carries data. Its create's localized name is the writer's *0xa0-null
+  path (5c9eb3): a BARE tlk strRef dword (90890) with no hasStrRef bit,
+  against WriteCExoLocStringServer 543bb0's bit form (still live-verified
+  on the same frame's "Rod of Change" text and the armor create's
+  strRef). The two shapes are ambiguous on the wire — a first bit of 1
+  means the full form; a first bit of 0 with a "length" outrunning the
+  remaining body decides for the bare form (a bare form behind a set
+  flag358 bit is indistinguishable from the full form there). The bit
+  ledger closes only with the bare form: U3's flag10 fifth BOOL lands on
+  the surviving buffer's last bit. The update then walks to its own
+  flag10 and stops at the 0x80000 BOOL bit — the fragment cut the
+  message's bit-buffer bytes; the name strRef 90890 sits as the body's
+  last dword, so bare vs clear-BOOL+DWORD is not decidable from this
+  fragment (the item 0x80000 clear branch now discriminates the custom
+  name against a bare strRef by the same length test, synthetic-pinned).
+  Reader: mark/restore stream snapshots for the speculative read.
+
 ## 0.32.11 — 2026-12-31
 - M3.5 WP5 (work package still open). The item `U`'s flag10 block is FIVE
   BOOLs, not one: items whose *0x88 transition getter is null take the

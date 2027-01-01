@@ -320,7 +320,27 @@ proc readItemState(r: var CNWReader; c: var ObjCommand; base: uint32) =
     c.put("item.armorWord", uint64(r.readShort()))
   if r.readBool():
     c.put("item.hasLocalizedName", true)
-    readLocString(r, c, "item.name")
+    # WriteCExoLocStringServer 543bb0 sends the hasStrRef bit and then
+    # (true) lang bit + strRef dword or (false) inline text. The writer's
+    # *0xa0-null path (5c9eb3) instead sends a bare strRef dword with no
+    # bit (bait run 2026-12-31: base 36, strRef 90890 — the frame's bit
+    # ledger closes only with the bare form). A first bit of 1 still means
+    # the full form (wire-verified on the armor create): a bare form
+    # behind a set flag358 bit is indistinguishable from it there. A first
+    # bit of 0 with a "length" outrunning the remaining body decides for
+    # the bare form.
+    let m = r.mark()
+    let hasRef = r.readBool()
+    let n = r.readDword()
+    if not hasRef and uint64(n) > uint64(r.bodyLeft()):
+      # The dword sits at the same body spot under both shapes; only the
+      # speculative bit comes back.
+      c.put("item.name.strRef", uint64(n))
+      r.bitByteIdx = m.bitByteIdx
+      r.bitIdx = m.bitIdx
+    else:
+      r.restore(m)
+      readLocString(r, c, "item.name")
   else:
     c.put("item.hasLocalizedName", false)
     c.put("item.customName", r.readCExoString())
@@ -827,7 +847,14 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
       if r.readBool():
         readLocString(r, c, "f80000.name")
       elif c.objType == GouTypeItem:
-        c.put("f80000.customName", r.readCExoString())
+        # Clear BOOL: the writer's 5c8f8f sends the custom name string;
+        # its *0xa0-null path (5c8a0b) sends a bare strRef dword like the
+        # door's. A "length" outrunning the remaining body decides.
+        let n = r.readDword()
+        if uint64(n) > uint64(r.bodyLeft()):
+          c.put("f80000.ref", uint64(n))
+        else:
+          c.put("f80000.customName", r.readRawString(int(n)))
       else:
         c.put("f80000.ref", uint64(r.readDword()))
     if (c.flags and UpdMovement) != 0:

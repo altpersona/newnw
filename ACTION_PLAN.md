@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole 0.32.8; the standalone item `U` walk decodes (complement header, no movement block, flag10 as the item reputation walk's FIVE BOOLs 0.32.11, both 0x80000 name variants) and the bait frame's three create+update pairs decode with the third stopping at an unconfirmed name shape 0.32.11 — the six trailing bit-buffer bits, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole 0.32.8; the standalone item `U` walk decodes (complement header, no movement block, flag10 as the item reputation walk's FIVE BOOLs 0.32.11, both 0x80000 name variants) and the bait frame's three create+update pairs decode — the third create's localized name is the writer's *0xa0-null bare-strRef-dword path 0.32.12 (whole, bit-ledger-confirmed; its `U` walks to flag10 and stops at the fragment-cut 0x80000 bit) — the six trailing bit-buffer bits, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -966,6 +966,33 @@ Session log:
   still need the client attack input implemented; remaining `G` panels;
   72 h soak watch (due 2027-01-01 ~05:31 EST — do not rebuild bin/newnw
   over it), full-EE data refresh.
+- 2026-12-31 S64 (zai, segment #64) — M3.5 WP5: the 0x1630a name shape
+  resolved. #63's tree was already clean and pushed (nothing to adopt).
+  Instrumented a scratch copy of the parser (stream positions at the
+  stop) + byte-offset arithmetic on the fragment: the bait frame's body
+  (483 bytes, mainEnd 490) is COMPLETE — only the trailing bit-buffer
+  bytes were cut (8 survive). The third create's localized name is the
+  writer's *0xa0-null path (5c9eb3): a BARE tlk strRef dword (90890)
+  with no hasStrRef bit — under it the record's tail (flag358, cost
+  90251, dword44c 1, props 0, literal 255) ends body-exact at the third
+  `U`'s header and the bit ledger closes exactly at U3's flag10 fifth
+  BOOL (bit 63 of 64). Implemented: CNWReader mark/restore snapshots +
+  bodyLeft; the create's localized-name read goes speculative (bit +
+  dword) — a first bit of 1 keeps the full WriteCExoLocStringServer
+  form, a first bit of 0 with a "length" outrunning the remaining body
+  takes the bare form and returns the bit (the dword sits at the same
+  body spot either way). A bare form behind a set flag358 bit stays
+  indistinguishable from the full form (full wins; documented). The
+  item 0x80000 clear branch now discriminates custom name vs bare
+  strRef by the same length test (synthetic-pinned both ways; not
+  reachable on this fragment — the BOOL bit itself was cut). Landed
+  0.32.12: A3 decodes whole (26 fields), U3 walks to its own flag10 and
+  stops at the 0x80000 BOOL bit ("truncated: ... bit buffer overflow").
+  Suite 330 OK exit 0. Progress stays 33/39 WPs (~85%). Next: the six
+  trailing bits + 0x80000 door variant; cast bodies/0.32.3 flags still
+  need the client attack input implemented; remaining `G` panels; 72 h
+  soak watch (due 2027-01-01 ~05:31 EST — do not rebuild bin/newnw over
+  it), full-EE data refresh.
 
 ## 2. Proposed source layout
 

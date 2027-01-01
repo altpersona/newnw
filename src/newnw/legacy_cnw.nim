@@ -104,7 +104,7 @@ proc readRawBytes(r: var CNWReader; n: int): seq[byte] =
     result[i] = r.body[r.bodyPos + i]
   r.bodyPos += n
 
-proc readRawString(r: var CNWReader; n: int): string =
+proc readRawString*(r: var CNWReader; n: int): string =
   let bytes = readRawBytes(r, n)
   result = newString(n)
   for i in 0 ..< n:
@@ -439,6 +439,20 @@ proc readInt64*(r: var CNWReader; width = 64): int64 =
 
 proc readBool*(r: var CNWReader): bool =
   r.readUnsigned(1) != 0
+
+type CnwMark* = tuple[bodyPos, bitByteIdx, bitIdx: int]
+
+proc mark*(r: CNWReader): CnwMark =
+  ## Snapshot the two stream positions for a speculative read.
+  (r.bodyPos, r.bitByteIdx, r.bitIdx)
+
+proc restore*(r: var CNWReader; m: CnwMark) =
+  r.bodyPos = m.bodyPos
+  r.bitByteIdx = m.bitByteIdx
+  r.bitIdx = m.bitIdx
+
+proc bodyLeft*(r: CNWReader): int =
+  r.body.len - r.bodyPos
 
 proc readFloat*(r: var CNWReader; rangeMax = 1.0'f32; width = 32): float32 =
   if rangeMax == 1.0'f32 and width == 32:
