@@ -200,6 +200,28 @@ const
     "00000000000000000000FFFF00000000000000000000000000000000000080BF" &
     "000080BF000080BFFFFFFFFF0F00000000000000000000000000000000000000" &
     "989C00007430650C19918392"
+  ## cast_8, a cast-run frame (2027-01-01): a creature U, then three
+  ## item create+U pairs — a localized name, then TWO bare-strRef names
+  ## (14190 on the base-199 create, 3739 on the base-75 one). Whole only
+  ## under bare-create pairs × an f80000 pair × a flag10 single — the
+  ## combo that forced the search to run every f80000 depth under every
+  ## create mask.
+  capCastBareNamePair = "500501F501000055051D0200800080000041062A020080180000004900000000" &
+    "0000000000190000004C65737365722052656A7576656E6174696F6E2053746F" &
+    "6E6501000000010000000000000000000000010F004F0101000001FF01000000" &
+    "0000000055062A020080F3FFFFFF4D1AEF02D212E100000000000000000000FF" &
+    "FF00000000000000000000000000000000000080BF000080BF000080BFFFFFFF" &
+    "FF0F00000000000000000000000000000000000000190000004C657373657220" &
+    "52656A7576656E6174696F6E2053746F6E654106250200802E0000000B000B00" &
+    "1F000000000000000000006E3700000100000001000000000000000000000001" &
+    "0F00AC000600FF01FF3200000000000000550625020080F3FFFFFF011E2106D2" &
+    "120000000000000000000000FFFF000000000000000000000000000000000000" &
+    "80BF000080BF000080BFFFFFFFFF0F0000000000000000000000000000000000" &
+    "00006E3700004106340200804B000000000000000000000000009B0E00004800" &
+    "0000010000000000000000000000010F00D50101000001FF0100000000000000" &
+    "550634020080F3FFFFFFFA158102D212E100000000000000000000FFFF000000" &
+    "00000000000000000000000000000080BF000080BF000080BFFFFFFFFF0F0000" &
+    "00000000000000000000000000000000009B0E00001A460CC0C1CD0C1C"
   ## The whole second capture as captured: the own-PC update, the player
   ## update, the quickbar GUI panel, the tackle dummy's create, appearance
   ## and full update (class 19 sheet entry without school or domains).
@@ -2147,6 +2169,30 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     let bare = u.commands[4].fields
     check fieldIndex(bare, "item.name.strRef") != -1
     check bare[fieldIndex(bare, "item.name.strRef")].uval == 40088'u64
+
+  test "live frame: cast_8 decodes whole (bare-create pair search)":
+    ## The reachability pin: this frame closes only at a bare-create
+    ## PAIR (0x225 and 0x234, strRefs 14190/3739) × an f80000 pair × a
+    ## flag10 single — intermediate f80000 depths improve nothing, so
+    ## the search must run every f80000 edit depth under every create
+    ## mask. The localized "Lesser Rejuvenation Stone" create sits
+    ## between the two bare ones.
+    let u = parseGameObjUpdate(fromHex(capCastBareNamePair))
+    check u.complete
+    check u.stopReason == ""
+    check u.commands.len == 7
+    check u.commands[0].objType == GouTypeCreature
+    check u.commands[1].id == 0x22A'u64
+    let loc = u.commands[1].fields
+    check fieldIndex(loc, "item.name") != -1
+    check loc[fieldIndex(loc, "item.name")].sval ==
+        "Lesser Rejuvenation Stone"
+    check u.commands[3].id == 0x225'u64
+    check u.commands[5].id == 0x234'u64
+    for ci in [3, 5]:
+      let f = u.commands[ci].fields
+      check fieldIndex(f, "item.name.strRef") != -1
+      check fieldIndex(f, "item.hasLocalizedName") == -1
 
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =

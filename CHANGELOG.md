@@ -2,8 +2,9 @@
 
 ## 0.32.19 — 2027-01-01
 - M3.5 WP5 (segment #71). A third wire-invisible repair dimension —
-  the **item-create bare name** — takes the corpus 207/215 → **212/215**
-  (suite 345 OK exit 0):
+  the **item-create bare name** — takes the corpus 207/215 → **213/215**
+  (suite 346 OK exit 0; only the doors frame cbt_0/atk_0 remains
+  gapped):
   - **The bare name is a create-body shape, not just a heuristic.** The
     writer's *0xa0-null name path (bait run 0.32.12) sends NO name bits
     at all — the strRef dword raw, two bytes and two bits lighter than
@@ -12,31 +13,31 @@
     the hasLocalized BOOL consumed. `readItemState` gains an explicit
     bare shape (no bits, dword raw); each item create is a per-site
     choice (`cnMask`), wired into the search as bare-name edits one and
-    two sites deep, each combined with the f80000 masks and the flag10
-    sweep, improvement-gated per tier (site counts recounted from the
-    best run each tier — a bare name on an early create is what exposes
-    the later ones, cast_8-style).
-  - **Five frames close**: cast_2/cast_3/cast_4/cast_5/cast3 (all died
-    at item name walks; cast_4 carries all three name shapes in one
-    frame and is pinned whole — the ring's inline localized name, "Man
-    Eater +3" as the custom CExoString, and bare strRef 40088). The
-    bait fragment capCast3Item now decodes WHOLE too: its third `U`
-    takes the flag10 ZERO body and the bare strRef dword, answering
-    0.32.12's open question (the update sends the name bare as well).
-    Its test pins move to the new truth.
-  - **Remaining three gaps, diagnosed**: cbt_0/atk_0 (the doors frame)
-    run 25 commands deep under the new dimensions and stop at letter
-    0x43 — which is the 'C' of "Common Respawnation Stone": the walk
-    swallows a placeable create's name region raw-wise (a variable-
-    length divergence in the item sequence before it; the placeable
-    create "Common Respawnation Stone" sits byte-pinned at ~1850,
-    item U 0x22B at ~1905). cast_8's completing assignment exists in
-    the model (bare names on creates 1+2, an f80000 partner, flag10
-    zero — brute-verified) but the tier path cannot reach it yet: the
-    f10 sweep's width growth depends on intermediate runs reporting
-    deeper site counts, and none do for that frame. Next: reachability
-    (deep f10 under cn/f8 masks), then the cbt_0 placeable-create
-    divergence.
+    two sites deep, each combined with the f80000 masks (every edit
+    depth under every create mask — see cast_8) and the flag10 sweep,
+    improvement-gated per tier (site counts recounted from the best
+    run each tier — a bare name on an early create is what exposes the
+    later ones).
+  - **Six frames close**: cast_2/cast_3/cast_4/cast_5/cast3/cast_8.
+    cast_4 carries all three name shapes in one frame and is pinned
+    whole (the ring's inline localized name, "Man Eater +3" as the
+    custom CExoString, bare strRef 40088); cast_8 is pinned whole too
+    (a bare-create PAIR × an f80000 pair × a flag10 single — the combo
+    that forced every f80000 depth to run under every create mask, the
+    intermediate depths improving nothing for it). The bait fragment
+    capCast3Item now decodes WHOLE as well: its third `U` takes the
+    flag10 ZERO body and the bare strRef dword, answering 0.32.12's
+    open question (the update sends the name bare as well). Both
+    fragment tests' pins moved to the new truth.
+  - **The last gap, diagnosed to the byte**: cbt_0/atk_0 (the doors
+    frame) run 25 commands deep under the new dimensions and stop at
+    letter 0x43 — which is the 'C' of "Common Respawnation Stone": the
+    walk swallows a placeable create's name region raw-wise (a
+    variable-length divergence in the item sequence before it; the
+    placeable create sits byte-pinned at ~1850, item U 0x22B at ~1905,
+    item create 0x235 after). Next: that divergence, then the doors
+    frame's own door paths (two-BOOL flag10), talent input live, cast
+    bodies anims 15–20/0x3d.
 
 ## 0.32.18 — 2027-01-01
 - M3.5 WP5 (segment #70). The ~6-bit ledger hunt is over: cbt_1/atk_1

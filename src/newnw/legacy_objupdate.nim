@@ -1507,12 +1507,14 @@ proc parseGameObjUpdate*(msg: string;
     var tierBest = best
     for cnMaskBit in bitEdits(cnCount, cnDist):
       block cnMaskBlock:
+        # every f80000 edit depth runs under every create mask: cast_8
+        # closes only at a bare-create pair × an f80000 pair × a flag10
+        # single, and the intermediate depths improve nothing for it.
         for f8Dist in 0 .. 2:
           if f8Dist > 0 and (f8Count2 < 1 or f8Count2 > 16):
             break
           if f8Dist > 1 and f8Count2 > 10:
             break
-          var subBest = best
           for f8MaskBit in shapeEdits(f8Count2, f8Dist):
             let run = sweepFlag10(msg, modelTypes, classes, beamVfx,
                                   f8MaskBit, cnMaskBit)
@@ -1521,8 +1523,6 @@ proc parseGameObjUpdate*(msg: string;
             best = betterRun(best, run)
             if best.complete:
               return best
-          if best.commands.len <= subBest.commands.len:
-            break
     if best.commands.len <= tierBest.commands.len:
       break
   best
