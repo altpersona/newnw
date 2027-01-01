@@ -1451,18 +1451,26 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     ## 0xFFFFFFF3) decodes the writer's whole non-creature walk
     ## (WriteGameObjUpdate_UpdateObject 5c7510, returns for non-creatures
     ## at 5c7b1a): position, facing, transform, entries, portrait
-    ## 0xFFFF + resref, the +0x24c block, resref lists, the transition
-    ## bool and the 0x80000 name as a clear BOOL + custom-name CExoString
-    ## (writer 5c8f8f). The second `A` (base 75 spellscroll, ModelType 0,
-    ## custom name) decodes too. The frame pins at the second `U`: its
-    ## raw prefix fits the facing path but the parser's vector bit reads
-    ## set (a one-bit writer variance in the scroll's create, unfound),
-    ## so the transform count-again read lands on the portrait bytes.
+    ## 0xFFFF + resref, the +0x24c block, resref lists, the flag10
+    ## block as FIVE BOOLs (items take the writer's 5c8886
+    ## transition-null reputation walk, live-area sub-variant 5ca14b)
+    ## and the 0x80000 name (the localized item takes the writer's set-
+    ## BOOL locstring path; the custom-named one clear BOOL + CExoString,
+    ## 5c8f8f — both variants wire-verified in this one frame). The
+    ## second `A`/`U` pair (base 75 spellscroll,
+    ## custom name) decodes too — before 0.32.11 the second `U` stopped
+    ## at the transform guard because the parser read one flag10 BOOL
+    ## where the writer sent five, shifting every later bit read (the
+    ## kind bit landed on the previous create's flag450 and read
+    ## "vector"). The frame holds a THIRD item create+update (base 36,
+    ## id 0x22e); its `A` stops at the name read: the dword at the
+    ## CExoString length position is 0x0001630a (90890 — either the
+    ## name is a tlk strRef the wire carries in an unconfirmed shape,
+    ## or cast_bait's fragment cut the message short).
     let u = parseGameObjUpdate(fromHex(capCast3Item))
     check not u.complete
-    check u.stopReason ==
-      "visual transform count written twice differs: 0 then 16776960"
-    check u.commands.len == 4
+    check u.stopReason == "truncated: CNW message body overflow"
+    check u.commands.len == 5
     let it = u.commands[0]
     check it.kind == ockCreate and it.decoded and it.objType == GouTypeItem
     check it.id == 0x235'u32
@@ -1486,8 +1494,10 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check up.objType == GouTypeItem and up.id == 0x235'u32
     check fieldIndex(up.fields, "portrait.id") == 8
     check up.fields[8].uval == 65535'u64
-    check fieldIndex(up.fields, "f80000.customName") == 21
-    check up.fields[21].sval == "Rod of Change"
+    check fieldIndex(up.fields, "flag10.faction") == 20
+    check up.fields[20].uval == 1'u64
+    check fieldIndex(up.fields, "f80000.name") == 25
+    check up.fields[25].sval == "Rod of Change"
     let it2 = u.commands[2]
     check it2.kind == ockCreate and it2.decoded and it2.objType == GouTypeItem
     check it2.id == 0x231'u32
@@ -1496,9 +1506,19 @@ test "inventory slot add: a cut-off item record is reported as truncated":
     check g[1].name == "item.model" and g[1].uval == 1'u64
     check g[4].name == "item.hasLocalizedName" and g[4].uval == 0'u64
     check g[5].sval == "Deeper Darkness"
-    let it3 = u.commands[3]
-    check it3.kind == ockUpdate and not it3.decoded
-    check it3.objType == GouTypeItem and it3.id == 0x231'u32
+    let up2 = u.commands[3]
+    check up2.kind == ockUpdate and up2.decoded
+    check up2.objType == GouTypeItem and up2.id == 0x231'u32
+    check up2.fields.len == 26
+    check fieldIndex(up2.fields, "orientationIsVector") == 3
+    check up2.fields[3].uval == 0'u64
+    check fieldIndex(up2.fields, "portrait.id") == 8
+    check up2.fields[8].uval == 65535'u64
+    check fieldIndex(up2.fields, "f80000.customName") == 25
+    check up2.fields[25].sval == "Deeper Darkness"
+    let it3 = u.commands[4]
+    check it3.kind == ockCreate and not it3.decoded
+    check it3.objType == GouTypeItem and it3.id == 0x22e'u32
 
 suite "GameObjUpdate player update flags":
   proc playerHead(w: var CNWWriter; flags: uint16) =

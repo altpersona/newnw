@@ -59,7 +59,7 @@ Scored at session close. A phase is complete when its gate check passes.
 | M1 — NCS VM + oracle | 5 | 5 | fixture OnModuleLoad incl. PRC script; oracle diff clean |
 | M2 — d20 sim | 9 | 9 | scripted combat; dual-run stats; PRC8 1→20 |
 | M3 — server + MP | 3 | 3 | 2 clients co-op; reconnect; 72h soak (local co-op/reconnect + baseline done; 72h/LAN gate run pending) |
-| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole — the six trailing bit-buffer bits, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
+| M3.5 — bridge | 3+ | 3 | WP1 codec/messages + WP2 transport/login + WP3 in-world handlers verified live; WP4 area payload verified live; WP5 GameObjUpdate: the captured enter-area frame parses exact (own-PC update flags 0.31.6; hit points and party status 0.31.7; visibility list and destroy flag 0.31.8; every player-update I flag 0.31.9; looping-VFX U 0x8 + quickbar G panel 0.32.2 — cap_2 decodes whole; all creature-U flag bits to 0x1000000 decoded 0.32.3, synthetic-pinned; animation bodies 0.32.4, animation-9 attack body wire-verified from 118 live frames 0.32.5; door create body + item ModelType 2/47 + class 14 wire-verified 0.32.6; door-U header 0.32.7, orientation lock reverted to creature-only and the door update decoded block-by-block to the writer's door-walk end with the transition's 21 destroys 0.32.8 — 116/118 live frames whole 0.32.8; the standalone item `U` walk decodes (complement header, no movement block, flag10 as the item reputation walk's FIVE BOOLs 0.32.11, both 0x80000 name variants) and the bait frame's three create+update pairs decode with the third stopping at an unconfirmed name shape 0.32.11 — the six trailing bit-buffer bits, cast bodies, and the 0.32.3 flag blocks still wire-pending) |
 | V0–V2 — visuals | 3 | 0 | V0 viewer; V1 classic-parity + additive; V2 shell |
 | M4 — integration | 1 | 0 | fixture playthrough; T1 sign-off |
 | M5 — hardening | 5 | 0 | friends-server dry-run week; T3 optional |
@@ -943,6 +943,29 @@ Session log:
   still need a live trigger; remaining `G` panels; 72 h soak watch (due
   2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it), full-EE
   data refresh.
+- 2026-12-31 S63 (zai, segment #63) — M3.5 WP5 adopted #62's unfinished
+  tree. #62 left no handoff (killed on pacing) but had found the one-bit
+  variance's real root cause: the item `U` flag10 block is FIVE BOOLs —
+  items take the writer's 5c8886 reputation walk (live-area sub-variant
+  5ca14b: faction mismatch, +0x464, +0x41c, +0x420, +0x484), not the
+  single 5c7d40 BOOL doors/creatures send. Adopted and finished it: the
+  tree's parser change was sound (with five BOOLs the frame's bit ledger
+  closes and the flush lands exactly on the message's 8 pending bytes)
+  but its test edit was mid-iteration — U1's expectations still used the
+  old one-BOOL indices; fixed from a scratch field dump
+  (Saved/legacy-wp5/scratch/dump_cast3.nim). Landed as 0.32.11: the
+  second item `U` (0x231) decodes whole (26 fields) and the frame holds
+  a THIRD create+update (base 36, id 0x22e) whose `A` stops at the name
+  read (dword 0x1630a at the CExoString length position — unconfirmed
+  tlk-strRef shape or a cut fragment, next session's first look). Both
+  item 0x80000 name variants are wire-verified in one frame (localized
+  item: set BOOL + locstring; custom-named: clear BOOL + CExoString).
+  Suite 328 OK exit 0, version 0.32.11. Progress stays 33/39 WPs (~85%).
+  Next: the 0x1630a name shape;
+  the six trailing bits + 0x80000 door variant; cast bodies/0.32.3 flags
+  still need the client attack input implemented; remaining `G` panels;
+  72 h soak watch (due 2027-01-01 ~05:31 EST — do not rebuild bin/newnw
+  over it), full-EE data refresh.
 
 ## 2. Proposed source layout
 

@@ -374,10 +374,19 @@ open decisions). Execution plan: ACTION_PLAN.md.
   one-bit writer variance inside the MT-0/custom-name create shifts the
   bit stream from the second update on (the transform guard trips on the
   portrait bytes). Pinned in the live-frame test.
-  **Next:** find the one-bit writer variance (the scroll's create writes
-  one bit the parser does not consume — disasm the *0xa0-null 0x80000 path
-  5c8a0b/5c9eb3 and the locstring-with-text body of
-  `WriteCExoLocStringServer` 543bb0, both unimplemented); then the six
+  **Done (0.32.11):** the variance was never in the create — the item
+  `U`'s flag10 block is FIVE BOOLs (items take the writer's 5c8886
+  reputation walk, live-area sub-variant 5ca14b: faction mismatch, +0x464,
+  +0x41c, +0x420, +0x484), not the single 5c7d40 BOOL doors and creatures
+  send. With five the frame's bit ledger closes and the flush total lands
+  exactly on the message's 8 pending bytes; the second item `U` (0x231)
+  decodes whole and a THIRD item create+update appears (base 36, id 0x22e;
+  its `A` stops at the name read — the dword at the CExoString length
+  position is 0x1630a, unconfirmed tlk-strRef shape or a cut fragment).
+  Both item 0x80000 name variants are wire-verified in one frame
+  (localized item: set BOOL + locstring; custom-named item: clear BOOL +
+  CExoString 5c8f8f). Pinned in the live-frame test.
+  **Next:** the 0x1630a name-shape question on the third create; the six
   trailing bits and the 0x80000 clear-BOOL variant for doors; the cast
   bodies (anims 15–20/0x3d) and the 0.32.3 flag blocks still need a live
   trigger — attacking works only with the client attack input (input
@@ -387,7 +396,7 @@ open decisions). Execution plan: ACTION_PLAN.md.
   remaining `G` panels; then 72 h soak watch (attempt 4, due
   2027-01-01 ~05:31 EST — do not rebuild bin/newnw over it), full-EE
   data refresh. Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

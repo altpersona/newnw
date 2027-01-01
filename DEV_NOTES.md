@@ -1490,3 +1490,57 @@ stays open; 33/39 WPs.
 - **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
   exit code + grep for `[FAILED]` (never `nimble test`); the reader is
   two-stream; suite 328 OK exit 0 at 0.32.10.
+
+## Handoff (2026-12-31, segment #63)
+
+Segment #63 adopted #62's unfinished tree (no handoff — killed on pacing
+mid-test-iteration) and landed it as 0.32.11. Suite 328 OK exit 0. WP5
+stays open; 33/39 WPs.
+
+- **What #62 found (adopted):** the one-bit writer variance that pinned
+  the bait frame at the second item `U` since 0.32.10 was never in the
+  scroll's create — the item `U`'s flag10 block is FIVE BOOLs. Items
+  whose *0x88 transition getter is null take the writer's 5c8886
+  reputation walk whose live-area sub-variant (5ca14b) sends faction
+  mismatch, +0x464, +0x41c, +0x420, +0x484 as five BOOLs; doors and
+  creatures keep the single 5c7d40 BOOL. With five the frame's bit
+  ledger closes and the flush total lands exactly on the message's 8
+  pending bytes. The parser change was sound; the tree stopped mid-way
+  through the test edit (U1's expectations still used the old one-BOOL
+  indices, and the stop reason lacked its "truncated: " prefix).
+- **What #63 did:** verified the parser change with a scratch field
+  dump (`Saved/legacy-wp5/scratch/dump_cast3.nim` — parses the test's
+  capCast3Item hex exactly as the test does and prints every field with
+  its index) and finished the test: flag10 at 20–24 (faction = 1 at 20),
+  the name at 25. Corrected the 0x80000 variant story while there: U1
+  (item 0x235, hasLocalizedName=1) takes the SET-BOOL locstring path
+  (`f80000.name` = "Rod of Change"); U2 (0x231, hasLocalizedName=0)
+  takes clear BOOL + custom-name CExoString (5c8f8f). Both item name
+  variants are now wire-verified in one frame, and the create bodies
+  agree (item.name vs item.customName). The old "customName at 21"
+  reading was an artifact of the one-BOOL misalignment that still
+  decoded a plausible string (the locstring/custom-name reads re-align
+  on byte boundaries — trust the ledger, not the string).
+- **Landed (0.32.11):** the second item `U` (0x231) decodes whole
+  (26 fields; facing-shaped orientation again), and the frame holds a
+  THIRD create+update (base 36, id 0x22e) whose `A` stops at the name
+  read: the dword at the CExoString length position is 0x1630a (90890) —
+  either a tlk strRef in an unconfirmed wire shape or cast_bait's
+  fragment cut the message. Its create reads base 36 + one model word
+  (5) normally before stopping, consistent with the MT-0 one-word shape
+  the table already encodes. Suite 328 OK exit 0.
+- **Next, in order:** (1) the 0x1630a name shape on the third create —
+  writer sites that put a strRef where the parser reads CExoString
+  (check `WriteCExoLocStringServer` 543bb0 and the *0xa0-null path
+  5c9eb3 against the third create's bytes); (2) the six trailing bits of
+  caplive_62 and the 0x80000 clear-BOOL door variant; (3) the cast
+  bodies (15–20/0x3d) and the 0.32.3 flag blocks still need the client
+  attack input implemented (input minor 0x02: `ReadOBJECTIDServer` →
+  `AddAttackActions`; talent minor 0x23: DWORD spell, BYTE, BYTE,
+  3 floats from `HandlePlayerToServerInputMessage` 6655b0) and a stock
+  server restart to re-arm the encounters; (4) remaining `G` panels;
+  (5) the 72 h soak watch (attempt 4, due 2027-01-01 ~05:31 EST — do
+  not rebuild bin/newnw over it) and the full-EE data refresh.
+- **Tooling reminders still in force:** gate on `nim c -r tests/all.nim`
+  exit code + grep for `[FAILED]` (never `nimble test`); the reader is
+  two-stream; suite 328 OK exit 0 at 0.32.11.

@@ -804,8 +804,19 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
     if (c.flags and UpdLoopingVfx) != 0:
       readLoopingVfx(r, c, beamVfx)
     if (c.flags and UpdFlag10) != 0:
-      # A transition lookup's result as one BOOL.
-      c.put("flag10.present", r.readBool())
+      # Doors and creatures: one BOOL (the transition/target lookup result;
+      # writer 5c7d40 normal path). Items: their *0x88 transition getter is
+      # null, so the writer takes the 5c8886 reputation walk whose
+      # live-area sub-variant (5ca14b) sends FIVE BOOLs — faction mismatch,
+      # +0x464, +0x41c==1, +0x420==1, +0x484!=0 (capCast3 2026-12-31: the
+      # frame's bit ledger closes only with 5, and the flush total then
+      # lands exactly on the message's 8 pending bytes).
+      if c.objType == GouTypeItem:
+        for n in ["flag10.faction", "flag10.464", "flag10.41c", "flag10.420",
+                  "flag10.484"]:
+          c.put(n, r.readBool())
+      else:
+        c.put("flag10.present", r.readBool())
     if (c.flags and UpdFlag80000) != 0:
       # A set BOOL picks the localized name via the shared locstring shape
       # (BOOL + bit + strRef dword); a clear BOOL is followed by one DWORD

@@ -1,5 +1,22 @@
 # CHANGELOG — newnw
 
+## 0.32.11 — 2026-12-31
+- M3.5 WP5 (work package still open). The item `U`'s flag10 block is FIVE
+  BOOLs, not one: items whose *0x88 transition getter is null take the
+  writer's 5c8886 reputation walk whose live-area sub-variant (5ca14b)
+  sends faction mismatch, +0x464, +0x41c, +0x420, +0x484 as five BOOLs
+  (doors and creatures keep the single 5c7d40 BOOL). This resolves the
+  one-bit writer variance that pinned the frame at the second item `U`
+  since 0.32.10 — with five BOOLs the frame's bit ledger closes and the
+  flush total lands exactly on the message's 8 pending bytes. The second
+  item `U` (0x231) now decodes whole (26 fields), and the frame reveals a
+  THIRD item create+update (base 36, id 0x22e); its `A` stops at the name
+  read (the dword at the CExoString length position is 0x1630a — a tlk
+  strRef in an unconfirmed wire shape, or the capture fragment cut the
+  message). Both item 0x80000 name variants are now wire-verified in one
+  frame: the localized item takes the set-BOOL locstring path, the
+  custom-named item the clear BOOL + CExoString (5c8f8f).
+
 ## 0.32.10 — 2026-12-31
 - M3.5 WP5 (work package still open). The standalone item `U` (complement
   header 0xFFFFFFF3, writer `WriteGameObjUpdate_UpdateObject` 5c7510's
