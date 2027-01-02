@@ -510,11 +510,21 @@ open decisions). Execution plan: ACTION_PLAN.md.
   cbt_0/atk_0 carry no door objects): byte map unchanged, residue
   6 → 5, later fields read identically. The joint tail's flag10 site
   count now includes doors (mask/site alignment).
-  **Next:** talent input live; cast bodies anims 15–20/0x3d; the
-  0.32.3 flag blocks wire-pending; then the LAN co-op run (the M3
-  gate's last open item); full-EE data refresh for V0.
+  **Done (0.32.22):** talent input live — the 0x23 writer was wrong
+  twice (RE of case 0x23, 6655b0): the DWORD is a spells.2da row
+  gated on CNWSpellArray::GetSpell (null → silent exit), and BYTE
+  flags bit0/bit1 gate the OBJECTIDServer target and the x/y/z
+  floats (leftover bytes fail the underflow check — the old
+  unconditional-floats writer was rejected on every send). Rewritten
+  as inputUseTalentOnObject/inputUseTalentAtLocation; live
+  differential: valid id queues the action (movement-block update,
+  same as inputAttack), invalid id streams nothing. Cast execution
+  wire-pending (needs a caster PC).
+  **Next:** cast bodies anims 15–20/0x3d; the 0.32.3 flag blocks
+  wire-pending; then the LAN co-op run (the M3 gate's last open
+  item); full-EE data refresh for V0.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70/#71/#72/#73.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70/#71/#72/#73/#73b.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

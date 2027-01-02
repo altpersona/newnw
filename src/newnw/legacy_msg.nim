@@ -383,14 +383,31 @@ proc inputAttack*(targetId: uint32): string =
   w.writeObjectIdServer(targetId)
   result = w.finish()
 
-proc inputUseTalentOnObject*(spellId: uint32; byteA, byteB: uint8;
-                             x, y, z: float32): string =
-  ## SendPlayerToServerInput minor 0x23, talent on object: DWORD spell id,
-  ## BYTE, BYTE, FLOAT x/y/z (6655b0).
+proc inputUseTalentOnObject*(spellId: uint32; targetId: uint32;
+                             byteA: uint8 = 0): string =
+  ## SendPlayerToServerInput minor 0x23, talent on object. Writer truth
+  ## (case 0x23 of `HandlePlayerToServerInputMessage` 6655b0, RE
+  ## 2027-01-01): DWORD spell id — a spells.2da row, gated server-side
+  ## on `CNWSpellArray::GetSpell` — BYTE (passed through to the talent
+  ## action), BYTE flags: bit0 target object id present, bit1 the x/y/z
+  ## floats present. This variant sets bit0 only.
   var w = initCNWWriter(DirClientToServer, MajorInput, 0x23)
   w.writeDword(spellId)
   w.writeByte(byteA, 8)
-  w.writeByte(byteB, 8)
+  w.writeByte(1'u8, 8)
+  w.writeObjectIdServer(targetId)
+  result = w.finish()
+
+proc inputUseTalentAtLocation*(spellId: uint32; x, y, z: float32;
+                               byteA: uint8 = 0): string =
+  ## minor 0x23 position variant (flags bit1 only): the three floats
+  ## ride the wire only with the flag set (server truth 66651b — the
+  ## reads are skipped otherwise, and leftover bytes fail the
+  ## underflow check, rejecting the message silently).
+  var w = initCNWWriter(DirClientToServer, MajorInput, 0x23)
+  w.writeDword(spellId)
+  w.writeByte(byteA, 8)
+  w.writeByte(2'u8, 8)
   w.writeFloat(x)
   w.writeFloat(y)
   w.writeFloat(z)
@@ -402,7 +419,12 @@ type
 
   UseTalentOnObject* = object
     spellId*: uint32
-    byteA*, byteB*: uint8
+    byteA*: uint8
+    targetId*: uint32
+
+  UseTalentAtLocation* = object
+    spellId*: uint32
+    byteA*: uint8
     x*, y*, z*: float32
 
 proc parseAttack*(msg: string): Attack =
@@ -415,7 +437,21 @@ proc parseUseTalentOnObject*(msg: string): UseTalentOnObject =
   var r = initCNWReader(msg)
   result.spellId = r.readDword()
   result.byteA = r.readByte(8)
-  result.byteB = r.readByte(8)
+  let flags = r.readByte(8)
+  if (flags and 1'u8) == 0'u8:
+    raise newException(LegacyProtocolError,
+                       "not a talent-on-object input (flags bit0 clear)")
+  result.targetId = r.readObjectIdServer()
+
+proc parseUseTalentAtLocation*(msg: string): UseTalentAtLocation =
+  requireHeader(msg, DirClientToServer, MajorInput, 0x23)
+  var r = initCNWReader(msg)
+  result.spellId = r.readDword()
+  result.byteA = r.readByte(8)
+  let flags = r.readByte(8)
+  if (flags and 2'u8) == 0'u8:
+    raise newException(LegacyProtocolError,
+                       "not a talent-at-location input (flags bit1 clear)")
   result.x = r.readFloat()
   result.y = r.readFloat()
   result.z = r.readFloat()

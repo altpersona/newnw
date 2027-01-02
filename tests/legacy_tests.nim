@@ -321,15 +321,27 @@ suite "legacy message builders":
     # ReadOBJECTIDServer masks the list-type bit back off.
     check p.targetId == 0x00000778'u32
 
-  test "use-talent-on-object round-trips spell id and floats":
-    let m = inputUseTalentOnObject(218'u32, 0x01'u8, 0x02'u8,
-                                   1.0'f32, 2.0'f32, 3.0'f32)
+  test "use-talent round-trips spell id with target or position":
+    ## Writer truth 6655b0 case 0x23 (2027-01-01): BYTE flags bit0 = the
+    ## OBJECTIDServer target rides the wire; bit1 = the x/y/z floats.
+    ## The server reads only what the flags allow and fails the
+    ## underflow check on leftovers.
+    let m = inputUseTalentOnObject(218'u32, 0x00000778'u32, 0x05'u8)
     check byte(m[2]) == 0x23'u8
     let p = parseUseTalentOnObject(m)
     check p.spellId == 218'u32
-    check p.byteA == 0x01'u8
-    check p.byteB == 0x02'u8
-    check p.x == 1.0'f32 and p.y == 2.0'f32 and p.z == 3.0'f32
+    check p.byteA == 0x05'u8
+    check p.targetId == 0x00000778'u32
+    let l = inputUseTalentAtLocation(219'u32, 1.0'f32, 2.0'f32, 3.0'f32)
+    let q = parseUseTalentAtLocation(l)
+    check q.spellId == 219'u32
+    check q.x == 1.0'f32 and q.y == 2.0'f32 and q.z == 3.0'f32
+    var crossed = false
+    try:
+      discard parseUseTalentAtLocation(m)
+    except LegacyProtocolError:
+      crossed = true
+    check crossed
 
   test "chat variants and server chat":
     for (m, minor) in [(chatTalk("hi"), 0x01'u8),

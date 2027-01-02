@@ -309,7 +309,7 @@ All fields in order as written on the wire. OBJECTIDClient is a raw
 | C→S | 0x04/0x03 | AreaLoaded | (empty) |
 | C→S | 0x06/0x01 | InputWalkToWayPoint | OBJECTIDClient, FLOAT x/y/z, BYTE, BOOL, BOOL, BYTE, OBJECTIDClient |
 | C→S | 0x06/0x02 | InputAttack | OBJECTIDServer target (`HandlePlayerToServerInputMessage` 6655b0 → `AddAttackActions(target, 0, 1, 0)`; not wire-verified yet) |
-| C→S | 0x06/0x23 | InputUseTalentOnObject | DWORD spell id, BYTE, BYTE, FLOAT x/y/z (6655b0; not wire-verified yet) |
+| C→S | 0x06/0x23 | InputUseTalentOnObject | DWORD spell id (a spells.2da row — server gates on `CNWSpellArray::GetSpell`, null → silent exit before the action is queued), BYTE (passed to the talent action), BYTE flags (bit0 target id present, bit1 x/y/z floats present; the floats/id are read only per their bits and leftovers fail the underflow check), then per bits: OBJECTIDServer target and/or FLOAT ×3. Verified live 0.32.22: valid id queues the action (movement-block update, same as inputAttack), invalid id streams nothing. Cast execution wire-pending (needs a caster PC) |
 | C→S | 0x06/0x1d | InputDriveControl | FLOAT x/y, OBJECTIDClient, WORD(12-bit), BYTE, BYTE |
 | C→S | 0x09/0x01,0x02,0x03,0x06,0x0e | Chat Talk/Shout/Whisper/Party/DM | CExoString |
 | C→S | 0x09/0x04 | ChatTell | BOOL(false), DWORD target, CExoString |

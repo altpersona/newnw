@@ -2094,3 +2094,56 @@ exact item, mid-increment when the pacing ceiling killed it.**
   grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
   dumps, don't read whole; rebuild scratch probes before trusting
   output.
+
+## Handoff (2027-01-01, segment #73b)
+
+**WP5: talent input wire-verified (0.32.22). The 0.32.13 writer was
+wrong on two counts — both from walking the server handler, not from
+bait guesswork.**
+
+- **How:** case 0x23 of `HandlePlayerToServerInputMessage` (6655b0)
+  via the minor jump table (`cmpb $0x26, ja fail`, table at rodata
+  0xb4d76c, entry 0x23 → 6664b8) in `Saved/legacy-wp5/wp5bin/nwserver`.
+  Reads: DWORD spell id → BYTE → BYTE flags; bit0 → ReadOBJECTIDServer
+  (default target 0x7F000000 otherwise), bit1 → three ReadFLOATs —
+  each read conditional on its bit, and `MessageReadUnderflow` after
+  the reads rejects any leftover bytes (the old writer sent flags 0
+  plus unconditional floats: silently rejected on every send). The
+  spell id gates on `CNWSpellArray::GetSpell` — null exits the case
+  BEFORE `ActionManager`, so invalid ids queue nothing. Valid ids
+  call AddUseTalentOnObjectActions (bit0 set) or
+  AddUseTalentAtLocationActions (target == 0x7F000000, 667a15).
+- **Rewrite:** `inputUseTalentOnObject(spellId, targetId, byteA=0)`
+  (flags 1) and `inputUseTalentAtLocation(spellId, x, y, z, byteA=0)`
+  (flags 2); parsers gate on the respective flag bit; round-trip test
+  rewritten with a cross-parse check.
+- **Live differential** (talent_bait3 → scratch/talent3): valid spell
+  0 (Acid_Fog row) at hostile 0x221 queues the action — the same
+  movement-block (UpdMovement 0x40) update stream as inputAttack;
+  spell 0xFFFFFFFF streams nothing; a follow-up inputAttack confirms
+  liveness. **Baiting gotcha:** the own-PC wire id is 0x7FFFFFFF —
+  0x21D is a STATIC statue near spawn (bait1/bait2 tracked it and saw
+  "no movement" that wasn't there; attacks/movement all work).
+- **Boundary:** the PC is a barbarian-1 with no spells — the executed
+  cast (cast-body anims over talent input) stays wire-pending until a
+  caster PC exists. Lever options: a fresh caster bic in localvault
+  (server takes it at login) or Dell leveled into a caster — either
+  also feeds the anims 15–20/0x3d work.
+- **Server hygiene:** the container was restarted this segment (the
+  first bait run's killed session held the BNCS login; err 9). The
+  restart re-armed the one-shot encounters. A drive/attack smoke test
+  (bait3 phase A) confirms the client/server path is healthy after
+  restart; the waypoint persisted at the goblin point (79.6,0.6).
+- **Suite:** 349 OK exit 0 (0.32.22, round-trip test rewritten in
+  place). Corpus 215/215.
+- **Next segment, in order:** (1) cast bodies anims 15–20/0x3d and
+  the 0.32.3 flag blocks (wire-pending — a caster PC is the shared
+  lever); (2) the LAN co-op run (the M3 gate's last open item);
+  (3) the full-EE data refresh for V0. WP5's remaining items are
+  command coverage, not corpus gaps.
+- **Capture server:** `legacy-wp5` running (end-of-life
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Standing reminders:** gate on `nim c -r tests/all.nim` exit code +
+  grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
+  dumps, don't read whole; rebuild scratch probes before trusting
+  output.

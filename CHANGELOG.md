@@ -1,5 +1,35 @@
 # CHANGELOG — newnw
 
+## 0.32.22 — 2027-01-01
+- M3.5 WP5 (segment #73b). Talent input wire-verified — and the old
+  writer was wrong on two counts, both from the RE of the server
+  handler (case 0x23 of `HandlePlayerToServerInputMessage` 6655b0,
+  jump-table entry walked in the wp5 binary):
+  - The DWORD is a **spells.2da row id**, gated server-side on
+    `CNWSpellArray::GetSpell` — null exits the case before anything
+    is queued. The old 0.32.13 "DWORD spell id" reading held, but no
+    talent-id encoding had ever been pinned (the feat-based guesses —
+    raw or NWScript-packed — all pass the gate as null).
+  - BYTE flags bitfield: bit0 = an OBJECTIDServer target rides the
+    wire, bit1 = the three x/y/z floats. The server reads only what
+    the bits allow and fails `MessageReadUnderflow` on leftovers —
+    the old writer (flags 0 + unconditional floats) was rejected
+    silently on every send.
+  - `inputUseTalentOnObject` rewritten (bit0 + target id);
+    `inputUseTalentAtLocation` added (bit1 + floats). Parsers for
+    both shapes; round-trip test updated with a cross-parse check.
+  - Live differential (talent_bait3, capture server): valid spell id
+    at a hostile target queued the action — the same movement-block
+    update stream as inputAttack; invalid spell id streamed nothing
+    (gate exit). Attack liveness confirmed the client/server path.
+  - Boundary: the PC (barbarian 1) knows no spells, so the executed
+    cast (cast-body anims over talent input) stays wire-pending
+    until a caster PC exists.
+- Suite 349 OK exit 0 (round-trip test rewritten in place). Next:
+  cast bodies anims 15–20/0x3d; the 0.32.3 flag blocks (wire-pending);
+  the LAN co-op run (the M3 gate's last open item); full-EE data
+  refresh for V0.
+
 ## 0.32.21 — 2027-01-01
 - M3.5 WP5 (segment #73; adopts segment #72's uncommitted work). The
   doors' own two-BOOL flag10 path is modeled and wire-verified on
