@@ -1,5 +1,33 @@
 # CHANGELOG — newnw
 
+## 0.32.21 — 2027-01-01
+- M3.5 WP5 (segment #73; adopts segment #72's uncommitted work). The
+  doors' own two-BOOL flag10 path is modeled and wire-verified on
+  caplive_62:
+  - Writer truth 5c7d40/5c7d71/5c9427/5c9757: a door's flag10 walk
+    branches on the *0x88 transition getter — non-null for any door
+    with a transition. +0x3d4==0 writes ONE BOOL; != 0 writes TWO
+    (the reputation compare against 0x59, then the +0x3f8 hook); a
+    null getter writes nothing. Per-site shapes 0=one BOOL, 1=two,
+    2=none; door flag10 sites join the search's site indexing.
+  - Wire check: under the two-BOOL shape caplive_62's byte map is
+    unchanged, every later field (f80000 dword, movement BOOL) reads
+    identically, and the ledger residue drops 6 → 5 bits — the
+    two-BOOL reading is the writer-consistent one; the remaining five
+    trailing zeros stay unattributed (the late categories write
+    nothing for this frame). cbt_0/atk_0 carry no door objects
+    (placeables + items only), so caplive_62 is the frame that
+    exercises this path — 0.32.20's "verify on cbt_0" pointer was a
+    naming slip, corrected here.
+  - Alignment fix: the joint tail's flag10 site count now includes
+    doors, matching the impl's site counter — masks map to sites in
+    decode order, so an uncounted door site would shift every later
+    site's mask bits.
+- Suite 349 OK exit 0 (+1 test). Corpus stays 215/215. Next: talent
+  input live; cast bodies anims 15–20/0x3d; the 0.32.3 flag blocks
+  (wire-pending); the LAN co-op run (the M3 gate's last open item);
+  the full-EE data refresh for V0.
+
 ## 0.32.20 — 2027-01-01
 - M3.5 WP5 (segment #72). **The corpus closes: 215/215** (suite 348 OK
   exit 0, +2 tests). The doors frame cbt_0/atk_0 — the last gap since

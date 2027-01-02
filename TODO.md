@@ -503,12 +503,18 @@ open decisions). Execution plan: ACTION_PLAN.md.
   winner's choice); cbt_0/atk_0 close at 27 commands (~3.7 s per
   frame, paid only when the ladder cannot close). `ObjUpdate` now
   records the winning run's shape masks (winF10/winF8/winCn/winMv).
-  **Next:** the doors' own two-BOOL flag10 path (5c9427/5c9757);
-  talent input live; cast bodies anims 15–20/0x3d; the 0.32.3 flag
-  blocks wire-pending; then the LAN co-op run (the M3 gate's last
-  open item); full-EE data refresh for V0.
+  **Done (0.32.21):** the doors' own two-BOOL flag10 path (5c9427/
+  5c9757) modeled — per-site shapes 0=one BOOL, 1=two (the +0x3d4!=0
+  walk), 2=none (null *0x88 transition getter) — and wire-verified on
+  caplive_62 (the only live frame with real door U flag10 sites;
+  cbt_0/atk_0 carry no door objects): byte map unchanged, residue
+  6 → 5, later fields read identically. The joint tail's flag10 site
+  count now includes doors (mask/site alignment).
+  **Next:** talent input live; cast bodies anims 15–20/0x3d; the
+  0.32.3 flag blocks wire-pending; then the LAN co-op run (the M3
+  gate's last open item); full-EE data refresh for V0.
   Details: `formats/legacy-protocol.md` WP5,
-  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70/#71/#72.
+  `DEV_NOTES.md` handoff #46/#48/#53/#59/#60/#61/#63/#64/#65/#67/#68/#69/#70/#71/#72/#73.
 - [ ] **M3 gate run (wall clock/LAN)**: launch the 72 h soak
   (`tools/soak/run_soak.sh --duration-s 259200 --reconnect-every 50
   --report-dir reports/soak-72h`, run in tmux/systemd) and a 2-client

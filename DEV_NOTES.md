@@ -2052,3 +2052,45 @@ two-BOOL flag10 path is the next live-bytes item.**
   grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
   dumps, don't read whole; rebuild scratch probes before trusting
   output.
+
+## Handoff (2027-01-01, segment #73)
+
+**WP5: the doors' own two-BOOL flag10 path is modeled and
+wire-verified (0.32.21). Adopted #72's uncommitted work — it was this
+exact item, mid-increment when the pacing ceiling killed it.**
+
+- **The model.** A door's flag10 walk branches on the *0x88 transition
+  getter (5c7d40) — non-null for any door with a transition.
+  +0x3d4==0 writes ONE BOOL (5c7d71); != 0 writes TWO (5c9427/5c9757:
+  the reputation compare against 0x59, then the +0x3f8 hook); a null
+  getter writes nothing. Per-site shapes 0=one BOOL, 1=two, 2=none
+  (same two-bit mask slots as the item/placeable shapes); door flag10
+  sites join the impl's site indexing, and the joint tail's f10Count
+  now includes doors too — masks map to sites in decode order, so an
+  uncounted door site would shift every later site's mask bits.
+- **The wire check — and a correction.** #72's handoff said the door
+  U's in cbt_0 are reachable for this verification: wrong — cbt_0/
+  atk_0 carry no door objects (two placeable + nine item create+U
+  pairs). The live frame with real door U flag10 sites is caplive_62:
+  under the two-BOOL shape its byte map is unchanged, the residue
+  drops 6 → 5 bits, and every later field (f80000 dword 5349, the
+  movement BOOL) reads identically — pinned by a new test forcing the
+  two-BOOL mask explicitly (`parseGameObjUpdateImpl`, mask bit 1 on
+  site 0). The top-level search keeps the one-BOOL reading for this
+  frame (neither closes; betterRun prefers the earlier equal-length
+  run) — both readings stay wire-invisible per-site choices. The five
+  remaining trailing zeros are still unattributed (the late
+  categories, minor GUI panels, party/DM AI state write nothing for
+  this frame).
+- **Suite:** 349 OK exit 0 (0.32.21, +1 test); corpus stays 215/215.
+- **Next segment, in order:** (1) talent input live; (2) cast bodies
+  anims 15–20/0x3d and the 0.32.3 flag blocks (wire-pending); (3) the
+  LAN co-op run (the M3 gate's last open item); (4) the full-EE data
+  refresh for V0. WP5's remaining items are command coverage, not
+  corpus gaps.
+- **Capture server:** `legacy-wp5` still running (its end-of-life is
+  `docker rm -f legacy-wp5` when WP5 closes).
+- **Standing reminders:** gate on `nim c -r tests/all.nim` exit code +
+  grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
+  dumps, don't read whole; rebuild scratch probes before trusting
+  output.

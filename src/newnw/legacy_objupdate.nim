@@ -917,6 +917,21 @@ proc parseCommand*(r: var CNWReader; c: var ObjCommand;
                          "flag10.420", "flag10.484", "flag10.r13"]
           for i in 0 ..< (if flag10Shape == 1: 6 else: 5):
             c.put(names[i], r.readBool())
+      elif c.objType == GouTypeDoor:
+        # Doors branch first on the *0x88 transition getter (5c7d40) —
+        # non-null for any door with a transition. +0x3d4==0 writes ONE
+        # BOOL (5c7d71: the +0x1e8 hook's +0x8 flag, else the
+        # LookupTarget result); != 0 writes TWO (5c9427: reputation
+        # > 0x59 → [0][+0x3f8!=0], else 5c9757's compare BOOL then
+        # +0x3f8!=0). A null getter writes nothing. caplive_62
+        # (2026-12-31) closes its byte map with either one- or two-BOOL
+        # readings; the residue moves 6 → 5 bits under the two-BOOL
+        # shape, so both stay wire-invisible per-site choices.
+        # Shapes: 0 one, 1 two, 2 none.
+        if flag10Shape != 2:
+          c.put("flag10.present", r.readBool())
+          if flag10Shape == 1:
+            c.put("flag10.3f8", r.readBool())
       else:
         c.put("flag10.present", r.readBool())
     if (c.flags and UpdFlag80000) != 0:
@@ -1242,8 +1257,9 @@ proc parseGameObjUpdateImpl*(msg: string;
   while r.bodyPos < r.body.len:
     var c = ObjCommand(letter: r.readByte(), decoded: true)
     try:
-      # Two bits per flag10 site: 0 the five-BOOL walk, 1 six, 2 zero
-      # (the *0xa0-null body the writer skips). Two bits per f80000
+      # Two bits per flag10 site — items/placeables: 0 the five-BOOL
+      # walk, 1 six, 2 zero (the *0xa0-null body the writer skips);
+      # doors: 0 one BOOL, 1 two, 2 none. Two bits per f80000
       # site: 0 base (the wire's BOOL-led shape), 1 the partner flip,
       # 2 the writes-nothing path. One bit per item-create site: the
       # bare-strRef name (the writer's *0xa0-null path — no name bits).
@@ -1257,7 +1273,7 @@ proc parseGameObjUpdateImpl*(msg: string;
       # dimensions count their sites whether or not the chosen shape
       # emits fields, so the indexing stays stable across assignments.
       if (c.flags and UpdFlag10) != 0 and
-          c.objType in {GouTypeItem, GouTypePlaceable}:
+          c.objType in {GouTypeItem, GouTypePlaceable, GouTypeDoor}:
         inc site
       if (c.letter == LCreate and c.objType == GouTypePlaceable) or
           ((c.flags and UpdFlag80000) != 0 and
@@ -1440,7 +1456,9 @@ proc parseGameObjUpdate*(msg: string;
   ##
   ## Each item/placeable flag10 site is a wire-invisible shape choice —
   ## five BOOLs, six, or zero (the *0xa0-null body the writer skips,
-  ## 5c9793) — and each f80000 site a wire-invisible choice among the
+  ## 5c9793) — and each door flag10 site one of one BOOL, two (the
+  ## +0x3d4 != 0 walk, 5c9427/5c9757), or none — and each f80000 site
+  ## a wire-invisible choice among the
   ## BOOL-led pair (set/clear, sharing the dword bytes) and the
   ## writes-nothing path (5c992c) — so a frame that stops on a
   ## non-truncation layout gap is re-parsed over the per-site
@@ -1547,7 +1565,7 @@ proc parseGameObjUpdate*(msg: string;
   var jf8Count = 0
   for c in best.commands:
     if (c.flags and UpdFlag10) != 0 and
-        c.objType in {GouTypeItem, GouTypePlaceable}:
+        c.objType in {GouTypeItem, GouTypePlaceable, GouTypeDoor}:
       inc f10Count
     if (c.letter == LCreate and c.objType == GouTypePlaceable) or
         ((c.flags and UpdFlag80000) != 0 and c.objType != GouTypeCreature):

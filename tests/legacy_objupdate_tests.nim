@@ -853,6 +853,35 @@ suite "GameObjUpdate command stream":
     check u.commands[23].id == 0x219'u32 and u.commands[23].objType == 9'u8
     check u.commands[23].fields[0].uval == 0'u64
 
+  test "live frame: door flag10 two-BOOL shape moves the caplive_62 ledger 6 -> 5":
+    ## Writer truth 5c9427/5c9757 (2027-01-01): the door's *0x88
+    ## non-null flag10 walk writes TWO BOOLs when +0x3d4 != 0 — the
+    ## reputation compare against 0x59 and the +0x3f8 hook — against
+    ## the single LookupTarget BOOL of the +0x3d4==0 path (5c7d71),
+    ## and nothing when the getter is null. On caplive_62's live bytes
+    ## the two-BOOL site consumes exactly one more bit: the byte map
+    ## is unchanged and the residue drops 6 -> 5, so the second BOOL
+    ## exists on the wire. The five remaining trailing zero bits are
+    ## still unattributed — the writers between the last destroy BOOL
+    ## and WorkRemaining (the late categories, minor GUI panels,
+    ## party/DM AI state) write nothing for this frame.
+    var sites = 0
+    var f8s = 0
+    var mvs = 0
+    let u2 = parseGameObjUpdateImpl(fromHex(capLiveDoor),
+        KnownBaseModelTypes, KnownClassLayouts, KnownBeamVfx,
+        1'u64, sites, 0'u64, f8s, 0'u64, mvs)
+    check u2.commands.len == 24
+    check u2.stopReason == "bit buffer not consumed exactly: 5 bits left"
+    check u2.commands[2].fields[21].name == "flag10.present"
+    check u2.commands[2].fields[21].uval == 1'u64
+    check u2.commands[2].fields[22].name == "flag10.3f8"
+    check u2.commands[2].fields[22].uval == 0'u64
+    check u2.commands[2].fields[23].name == "f80000.ref"
+    check u2.commands[2].fields[23].uval == 5349'u64
+    check u2.commands[2].fields[24].name == "movement.bool460"
+    check sites == 1
+
   test "quickbar panel: two changed buttons decode per the writer":
     proc body(w: var CNWWriter) =
       w.writeByte(byte('G'))
