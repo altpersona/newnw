@@ -1,5 +1,39 @@
 # CHANGELOG — newnw
 
+## 0.32.23 — 2027-01-02
+- M3.5 WP5 (segment #76). Second-client unblock, RE round on the stock
+  login path (all pinned from the wp5 binary, capture-only; `src/`
+  change is client-side only):
+  - `login*` takes a `connectType` parameter (default unchanged,
+    `ConnectTypePlayer`) so the harness can drive DM logins
+    (`ConnectTypeGamemaster`).
+  - New transport test pins the DM BNCS layout (connect type 0x20 at
+    offset 6, same field order).
+  - CD key facts: a locally minted key (any 8-char public part + 20
+    middle chars, base-26 CRC-32 check over both — our `cdkey.nim`
+    scheme) passes the server's local `CDUtil::ValidateKey` and gets
+    past the duplicate-key check, but dies at BNVR 0x0c
+    `CDKEY_UNAUTHORIZED` — the master server answers key-auth for
+    leased keys only. `mode = "if-reachable"` +
+    `enforce-on-private-networks = false` + unreachable master would
+    skip master auth (HandleBNVSMessage 0x2b082c →
+    `GetMasterServerResponsive()` false → RFC1918 address check →
+    accept), but stock module load stalls without a live master
+    connection, so the skip path is unreachable in practice.
+  - DM route mapped: HandleBNVSMessage compares the BNVS connect type
+    against playerinfo+0x80 and jumps straight to the accept
+    (`SendBNVRMessage(conn, 0)` 0x2b09a9) — DM logins never touch
+    master key-auth. Refused with err 0x0d until
+    `[server.login] dm-password` is non-empty
+    (`SetGameMasterPassword` feeds the 0x28a5608 flag).
+  - Capture server state: docker `legacy-wp5` recreated on port 5123
+    (same image/mounts/volume; master-side stall unchanged), dm-password
+    "x", key-auth mode back to stock "always".
+  - Cast bodies remain wire-pending: blocked on the stock-server boot
+    stall (LoadModule → 2da cache → silence at ~0% CPU; master
+    connection cycles but never completes post-registration). Pinned
+    as the WP5 blocker in DEV_NOTES.
+
 ## 0.32.22 — 2027-01-01
 - M3.5 WP5 (segment #73b). Talent input wire-verified — and the old
   writer was wrong on two counts, both from the RE of the server

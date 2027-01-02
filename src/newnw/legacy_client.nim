@@ -137,14 +137,16 @@ proc handshake*(c: var LegacyClient; timeoutMs = 3000): bool =
   true
 
 proc login*(c: var LegacyClient; name, privateKey, publicKey, password: string;
-            timeoutMs = 3000): LoginResult =
-  ## BNCS -> BNCR (3 challenges) -> BNVS -> BNVR.
+            timeoutMs = 3000;
+            connectType = ConnectTypePlayer): LoginResult =
+  ## BNCS -> BNCR (3 challenges) -> BNVS -> BNVR. DM logins pass
+  ## ConnectTypeGamemaster (the server skips master key-auth for them).
   if not c.handshaken:
     raise newException(LegacyClientError, "handshake required before login")
   if name.len > 255 or publicKey.len > 255:
     raise newException(LegacyClientError, "name/public key too long")
   c.loggedIn = false
-  let bncs = buildBncsMessage(name, publicKey, c.localPort)
+  let bncs = buildBncsMessage(name, publicKey, c.localPort, connectType)
   c.sendDatagram(c.kx.sealEnvelope(bncs))
 
   var bncr: Option[string] = none(string)

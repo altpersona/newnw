@@ -203,7 +203,23 @@ open decisions). Execution plan: ACTION_PLAN.md.
   0x05/0x01 command stream (A/P/U/I/D), tile-change/lighting event
   handlers, EE client ↔ newnw server direction, relay/sign_pk.
 - [ ] **M3.5 WP5 GameObjUpdate command-stream decode** (started
-  2026-12-29, session #25): decode
+  2026-12-29, session #25):
+  **Current (0.32.23, segment #76):** second client unblocked on
+  paper — minted key passes the local CRC + duplicate check
+  (scratch/cdkey_b.ini); DM logins (ConnectTypeGamemaster) skip
+  master key-auth and need dm-password non-empty ("x" set). ALL
+  legacy-wp5 boots since 2027-01-02 08:15 EST stall at LoadModule
+  (2da cache → silence, ~0% CPU) — suspect master-side throttle of
+  our IP/key; attempt ONE spaced boot per segment (container now on
+  port 5123). On the first healthy boot: cast_bait4 for cast bodies
+  (anims 15–20/0x3d) + the 0.32.3 flag blocks. Details:
+  DEV_NOTES handoff #76. Decode
+  0x05/0x01 commands — `A` create (per object type: creature 5, item 6,
+  door 10, trigger 7, placeable 9, AOE 11; creature = 6 floats + WORD +
+  ObjectVisualTransformData), `P` appearance update, `U` update (flag
+  word: 0x1 quantized position, 0x2 orientation, 0x4 animation,
+  0x20/0x40/0x100/0x800/0x1000/0x2000/etc., creature vs item paths),
+  `D` destroy, `I` player update; live-verify against captured
   0x05/0x01 commands — `A` create (per object type: creature 5, item 6,
   door 10, trigger 7, placeable 9, AOE 11; creature = 6 floats + WORD +
   ObjectVisualTransformData), `P` appearance update, `U` update (flag

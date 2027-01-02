@@ -105,6 +105,18 @@ suite "legacy transport crypto":
     check bncs2.len == 129
     check verifyPlatformIdentifier(bncs2[40 .. 111])
 
+  test "BNCS DM connect type rides the same layout (offset 6 = 0x20)":
+    # DM logins pass ConnectTypeGamemaster; the stock server skips master
+    # key-auth for them (HandleBNVSMessage accepts via the connect-type
+    # compare at playerinfo+0x80).
+    let bncs = buildBncsMessage("p06observer", "QR4YQENJ", 0xab21'u16,
+                                connectType = ConnectTypeGamemaster,
+                                platformIdentifierOverride = "00".repeat(36))
+    check bncs.len == 131  # same layout, name two chars longer
+    check byte(bncs[6].ord) == 0x20
+    check byte(bncs[18].ord) == 11
+    check bncs[19 .. 29] == "p06observer"
+
   test "BNCR/BNVS/BNVR login message parsing and generation":
     let cr = parseBncr("BNCR\x01\x14\x50\x20" & "a".repeat(32) &
                        "\x20" & "b".repeat(32) & "\x20" & "c".repeat(32))

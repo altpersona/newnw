@@ -2217,3 +2217,85 @@ the second client is blocked on CD_KEY_IN_USE.**
   grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
   dumps, don't read whole; rebuild scratch probes before trusting
   output; read `nwserverLog1.txt` for the validator's own reason.
+
+## Handoff (2027-01-02, segment #76)
+
+- **Adopted from #75:** nothing — tree was clean (killed by pacing at
+  1 minute, 0 commits). Worked the second-client unblock; `src/`
+  change is one parameter, suite green, corpus 215/215 stands.
+- **Second key minted** (`Saved/legacy-wp5/mint_key.nim` →
+  `scratch/cdkey_b.ini`, public `PXTFWCQ9`, never overlaps the user's
+  `QR4YQENJ`): our `cdkey.nim` scheme IS the server's local validator
+  (`CDUtil::ValidateKey` 0xb08970 = UnScrambleKey → CalculateCRC →
+  strncmp — shape + base-26 CRC-32, nothing more). The minted key
+  passes the local CRC check AND gets past the duplicate check (no
+  more BNCS err 9), but dies **BNVR 0x0c CDKEY_UNAUTHORIZED** — the
+  master server authorizes only keys it has leased. Key-auth decision
+  tree (HandleBNVSMessage 0x2af9f0): demand flag → master-responsive?
+  (`GetMasterServerResponsive` 0x215760 = last master datagram within
+  3×HEARTBEAT_TIME) → not responsive + `enforce-on-private-networks =
+  false` + RFC1918 client address → **skip master auth, accept**
+  (0x2b084e → 0x2b09a9). That skip path is the designed LAN play, but
+  stock **module load stalls without a live master** (below), so it
+  never engages.
+- **DM route mapped (the real unblock):** HandleBNVSMessage compares
+  the BNCS connect type against playerinfo+0x80 — GAMEMASTER jumps
+  straight to the accept (`SendBNVRMessage(conn, 0)` 0x2b09a9), never
+  touching master key-auth. Server refuses DM logins with BNCR err
+  0x0d `DM_CONNECTION_REFUSED` while `[server.login] dm-password` is
+  empty (`SetGameMasterPassword` 0x296b** feeds flag 0x28a5608; the
+  flag is set at MODULE load, so it is 0 in stalled boots). Live
+  state: dm-password = "x" on disk; DM accept is expected on the next
+  healthy-boot server. Client side: `login*` gained a `connectType`
+  parameter (0x10 player default, 0x20 gamemaster; transport test pins
+  the DM BNCS layout).
+- **BLOCKER — stock server boot stall (unresolved, 3+ hypotheses
+  dead):** every boot since 2027-01-02 08:15 EST stalls: LoadModule →
+  PRC8 2da-cache load → `RunLookupLoop() - exiting` → silence at ~2%
+  CPU, nwserverLog1 frozen at 10 lines, module never spawns. The
+  master connection cycles ("New connection N … Cleared") or sits
+  "available" + hidden-advisory, but the load never finishes. Ruled
+  out: key-auth mode (always/if-reachable identical), dm-password
+  (""/"x" identical), refused vs blackholed master (identical), NEW
+  PORT (container recreated 5122→5123, fresh master identity — same
+  stall), stale DB/journal (none), http cache (untouched), disk
+  (fine). Worked at 08:15 on the day's FIRST master registration;
+  suspect master-side throttling of our IP 63.124.140.198 / shared
+  key after ~6 registrations + 3 minted-key auth rejections in 20
+  minutes. Cooldown may simply need hours. Do NOT burn more restarts
+  in a tight loop — space them out (the wrapper's next segments can
+  retry one boot per segment).
+- **Capture server state (2027-01-02 ~04:00 EST):** docker
+  `legacy-wp5` RECREATED (149192f…, `nwnxee/unified:build8193.37.17`,
+  host network, `/tmp/wp5vault:/nwn/run`, the old anonymous /nwn/home
+  volume re-mounted by id) — **NWN_PORT=5123 now, not 5122**; scripts
+  `cast_bait4.nim`/`dm_probe.nim` take `NWN_PORT` env (default 5123).
+  settings.tml: `dm-password = "x"`, key-auth mode "if-reachable"
+  (write-back keeps whatever the dying server had in memory; stock
+  default is "always" — revert at WP5 end-of-life if it matters).
+  `/etc/hosts` poison no longer present (regenerates per boot).
+- **Scratch added:** `mint_key.nim` (mints a second valid key),
+  `dm_probe.nim` (DM login probe, dumps post-login messages),
+  `cast_bait4.nim` (NWN_PORT + `CDKEY_B_INI` env for B's key file).
+  Server-side addresses pinned this segment: SendBNVRMessage callers,
+  master protocol tags ("RFMB" = key-auth response `[WORD
+  strlen][key][BYTE status]`; dispatcher `HandleMasterServerToGameMessage`
+  0x21d150; master messages ride the same encrypted exonet envelope —
+  a fake master would need the master's Noise static key, dead end).
+- **Suite:** 0.32.23 — `login*` connectType param + transport test;
+  full suite green (all OK, exit 0).
+- **Next segment, in order:** (1) ONE boot attempt of legacy-wp5 (5123);
+  if the module loads (nwserverLog1 grows past 10 lines + NPC
+  heartbeats), run `CDKEY_B_INI=Saved/legacy-wp5/scratch/cdkey_b.ini
+  /tmp/cast_bait4` → B (delldavis) stays a PC observer first; if B
+  still hits key-auth, switch B to the DM route (dm_probe pattern,
+  `ConnectTypeGamemaster`, password "x") — the DM observer needs the
+  DM enter sequence explored (dm_probe dumps whatever the server
+  sends post-login). Then cast bodies (anims 15–20/0x3d) + the
+  0.32.3 flag blocks; (2) LAN co-op run (shares the second-key
+  problem — the DM route may cover the observer slot there too);
+  (3) full-EE data refresh for V0.
+- **Standing reminders:** gate on `nim c -r tests/all.nim` exit code +
+  grep `[FAILED]`; reader is two-stream; slice dumps, don't read
+  whole; rebuild scratch probes before trusting output; read
+  `nwserverLog1.txt` for the validator's own reason.
