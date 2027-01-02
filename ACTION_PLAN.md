@@ -68,6 +68,47 @@ Overall progress = completed work packages / total planned; report per-phase
 counts and gate status, not elapsed time.
 
 Session log:
+- 2027-01-02 S74 (zai, segment #74) — M3.5 WP5: **the caster-PC
+  lever: one accepted caster, the two-client shape identified, the
+  second-client blocker pinned.** Built bic_make_casty.nim (clones
+  delldavis.bic into a human sorcerer-1, bisect steps) and walked
+  the EE login validator (CNWSPlayer::ValidateCharacter, 5970c0 in
+  the wp5 binary) instead of guessing: gates in order are class-
+  legal skill ranks (skills.2da row 0 is AnimalEmpathy; Concentration
+  is row 1 — rank 4 cross-class over the level-1 cap was the
+  "unuseable skills" reject), hit points/level history matching the
+  class die (LvlStatHitDie 12 → 4; "gained too many hit points"),
+  then the spellbook: "learned an illegal number of spells" for ANY
+  level-1 known (KnownList1 {107}/{107,16}), while 4 cantrips pass.
+  Ground truth from the binary's loader: CResGFF reads
+  Format("%s%d", "KnownList"/"MemorizedList", level) and per entry
+  ReadFieldWORD("Spell") → AddKnownSpell (MemorizedList adds
+  "DomainSpell"/"Ready"/"SpellMetaMagic") — the server saves the
+  character back on down-timer logout WITH SpellsPerDayList (CHA 18
+  gives L0 5 / L1 4 slots) but WITHOUT the knowns, so the engine
+  set up casting while dropping the book. A played PRC wizard-11
+  (Warmind save) also fails login (0x10bc9): this server's vanilla
+  validator and the PRC module's 2da set disagree on L1 book
+  legality — pinning "cast bodies need a non-PC caster view" as the
+  wall, not a bic-format gap. The accepted cantrips-only casty sent
+  Ray_of_Frost with no cast-body fields in its own stream (0x40
+  movement only) — own-cast animation plausibly rides only on other
+  clients' views, so cast_bait4.nim (two clients, one process;
+  A casts, B observes) is the required shape. It works through
+  A-enter; B is refused BNCS err 9 = CD_KEY_IN_USE: one key in
+  cdkey.ini, no second login with the same key ([Login Information]
+  registration doesn't bypass; key-auth mode "always" with
+  private-network enforcement off). Lever options for the next
+  segment: mint a second self-valid key (RE the BNVS key check), a
+  second owned key, the DM-possess route, or swap the capture
+  server to a non-PRC module so L1 books validate. Also fixed the
+  scratch scanners (walkFiles needs a "/*" glob — earlier
+  "no anim fields" scans iterated nothing). Suite untouched
+  (scratch-only segment; no src change, no version bump). Corpus
+  215/215 stands. Next: unblock the second client (key/module),
+  wire-verify cast bodies + the 0.32.3 flag blocks, then the LAN
+  co-op run (the M3 gate's last open item); full-EE data refresh
+  for V0.
 - 2027-01-01 S73b (zai, segment #73) — M3.5 WP5: **talent input
   live (0.32.22).** Bait runs showed no reactions from the 0.32.13
   writer; instead of guessing more encodings, walked the server

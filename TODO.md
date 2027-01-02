@@ -520,7 +520,36 @@ open decisions). Execution plan: ACTION_PLAN.md.
   differential: valid id queues the action (movement-block update,
   same as inputAttack), invalid id streams nothing. Cast execution
   wire-pending (needs a caster PC).
-  **Next:** cast bodies anims 15–20/0x3d; the 0.32.3 flag blocks
+  **Done (S74, 0.32.22, scratch-only): the caster-PC lever is mapped
+  and one runnable caster exists.** Built `Saved/legacy-wp5/
+  bic_make_casty.nim` (clone of delldavis.bic mutated into a human
+  sorcerer-1; bisect steps) and walked the EE login validator
+  (CNWSPlayer::ValidateCharacter 5970c0) to pass its gates:
+  skills must be class-legal at level-1 rank caps (skills.2da row 0
+  is AnimalEmpathy, Concentration is row 1), HP/level-history must
+  match the class die (LvlStatHitDie), and the spellbook gates:
+  KnownList%d entries read as ReadFieldWORD("Spell") → AddKnownSpell;
+  cantrips-only passes, but ANY level-1 known fails with "learned an
+  illegal number of spells" (validator allowance path 0x10c16; a
+  played PRC wizard-11 fails too, 0x10bc9 — the PRC-module 2da set
+  and the vanilla validator disagree on L1 book legality). The
+  accepted cantrips-only casty casts (Ray_of_Frost input sent), but
+  the own-PC update stream carries no cast-body fields (movement
+  0x40 only) — consistent with own-cast animation riding only on
+  OTHER clients' views, so the wire-verify shape is a second
+  observer client. `cast_bait4.nim` (two clients in one process)
+  enters A and is blocked on B: BNCS err 9 = CD_KEY_IN_USE
+  (formats/legacy-protocol.md) — cdkey.ini holds one key, and a
+  second simultaneous login with the same key is refused
+  (a [Login Information] entry does not bypass it). Lever options:
+  mint a second self-valid key (RE the server's BNVS key check), a
+  second owned key (user), DM-possess route, or point the capture
+  server at a non-PRC module so L1 books validate. Vault: castybait.bic
+  (cantrips sorcerer, accepted) left in place; server probes live in
+  `Saved/legacy-wp5/scratch/` (framescan/framedump — note walkFiles
+  needs a "/*" glob).
+  **Next:** two-client observer bait for the cast bodies (unblock
+  the second key or module swap); the 0.32.3 flag blocks
   wire-pending; then the LAN co-op run (the M3 gate's last open
   item); full-EE data refresh for V0.
   Details: `formats/legacy-protocol.md` WP5,

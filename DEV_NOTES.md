@@ -2147,3 +2147,73 @@ bait guesswork.**
   grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
   dumps, don't read whole; rebuild scratch probes before trusting
   output.
+
+## Handoff (2027-01-02, segment #74)
+
+**WP5: the caster-PC lever is mapped; one accepted caster (cantrips
+sorcerer) exists; the cast-body wire-verify needs a SECOND CLIENT and
+the second client is blocked on CD_KEY_IN_USE.**
+
+- **The EE login validator, walked not guessed** (CNWSPlayer::
+  ValidateCharacter, 5970c0, `Saved/legacy-wp5/wp5bin/nwserver`;
+  reasons also land in `nwserverLog1.txt` — read it FIRST, it names
+  the gate): skills must be class-legal at level-1 caps (skills.2da
+  row 0 is AnimalEmpathy, row 1 is Concentration), HP/level history
+  must match the class die (`LvlStatHitDie`, "gained too many hit
+  points"), then the spellbook. `bic_make_casty.nim` (Saved/
+  legacy-wp5, bisect steps: 1 class, 2 +school/known, 3 +legal
+  stats, 4 +name, 5 +legal feats/skills/HP/history) encodes all of
+  it; the accepted variant is `bic_make_casty 5 cantrips` →
+  sorcerer-1, CHA 18, 30-pt buy, WeapProfSim/Alertness/HORSE_MENU,
+  Concentration 4, 4 cantrips (37/100/144/151), NO L1 knowns.
+- **The L1 wall:** ANY level-1 known fails "learned an illegal
+  number of spells" (validator allowance path, code 0x10c16;
+  single {107} fails too), and a played PRC wizard-11 fails
+  (0x10bc9) — the vanilla validator and the PRC module's 2das
+  disagree; don't burn more bic variants on this wall.
+- **Bic ground truth (from the binary):** CResGFF reads
+  `Format("%s%d", "KnownList"|"MemorizedList", level)`; entries are
+  ReadFieldWORD("Spell") → AddKnownSpell (MemorizedList adds
+  "DomainSpell"/"Ready"/"SpellMetaMagic"); flat servervault file
+  name = login resref; the server rewrites the bic on down-timer
+  logout WITH SpellsPerDayList (slots allocated: CHA 18 → L0 5 /
+  L1 4) but WITHOUT the knowns.
+- **The cast bait shape:** the own-PC stream shows no cast-body
+  fields for own casts (0x40 movement only, casty casting
+  Ray_of_Frost 144 at the goblin) — own-cast animation plausibly
+  rides only on OTHER clients' views. `cast_bait4.nim` (two
+  clients in one process; A=casty casts, B=Dell observes and
+  discovers creature ids from its own frames) is written and works
+  through A-enter.
+- **Blocker:** B's login dies with BNCS err 9 = CD_KEY_IN_USE
+  (formats/legacy-protocol.md). One key (`cdkey.ini` YourKey,
+  public QR4YQENJ); [Login Information] registration does not
+  bypass; settings.tml `masterserver.key-authentication.mode` =
+  "always" but private-network enforcement is off, so the check is
+  the local classic one. Levers: (a) RE the BNVS key check and mint
+  a second self-valid key; (b) a second owned key (user-fact —
+  ask); (c) DM-possess route; (d) swap the capture server to a
+  non-PRC module so L1 books validate (run-server.sh takes
+  NWN_MODULE).
+- **Server state:** `legacy-wp5` running; encounters re-arm per
+  restart and goblin object ids RE-ROLL (this boot's spawned
+  goblins: 77d/77f/783/785, 4 HP each; 0x221 was a live goblin at
+  the point this session, 0x222/"222" in the hb line is the base
+  goblin's portrait id, not an object id). Vault has castybait.bic
+  (accepted cantrips sorcerer) and dell; nwnplayer.ini gained
+  `p06observer=x` (unused). Scratch: framescan/framedump in
+  `Saved/legacy-wp5/scratch/` — NOTE walkFiles needs a `"/*"` glob
+  (two earlier "no anim fields" scans iterated nothing).
+- **Suite:** src untouched this segment — 349 OK stands (0.32.22);
+  no version bump, no corpus change (215/215).
+- **Next segment, in order:** (1) unblock the second client
+  (ask the user for a second NWN key first — cheapest; else RE the
+  BNVS key check; else NWN_MODULE swap to a non-PRC module), then
+  cast_bait4 for the cast bodies anims 15–20/0x3d and the 0.32.3
+  flag blocks; (2) the LAN co-op run (the M3 gate's last open item
+  — it shares the second-key blocker); (3) full-EE data refresh
+  for V0.
+- **Standing reminders:** gate on `nim c -r tests/all.nim` exit code +
+  grep `[FAILED]` (never `nimble test`); reader is two-stream; slice
+  dumps, don't read whole; rebuild scratch probes before trusting
+  output; read `nwserverLog1.txt` for the validator's own reason.
