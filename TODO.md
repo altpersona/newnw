@@ -647,8 +647,15 @@ open decisions). Execution plan: ACTION_PLAN.md.
   items in `reports/p0.6-legacy-protocol-spike.md`; spike harness in
   `tools/legacy_spike/`. Remaining: CNW bit-stream codec, game-message
   builders, BNCS auth blob, frame reassembly/compression details.
-- [ ] **Full EE data set** for V0 audio/VFX (local GOG archive key/bif
-  mismatch; get consistent Steam 8193.37.17 / repaired GOG data — blocks V0).
+- [x] **Full EE data set** for V0 audio/VFX — RESOLVED 2027-01-02
+  (segment #77): the owned Beamdog Library install
+  (`/home/default/Beamdog Library/00785`, 8193.37 family) is consistent
+  and complete — key/bif pairs verified 1:1 (74,768 + 11,453 entries),
+  resman loads clean 86,502 with the loose media dirs added
+  (amb 114 wav, mus 96 bmu, mov 20 wbm, bic videos, portraits);
+  ambientsound.2da 112/112, ambientmusic.2da 116/118 resolve. SEF/VIS/MDB
+  absent everywhere (EE-native, not needed for classic parity). GOG
+  archive superseded. Details + V0 wiring note: `reports/asset-census.md`.
 - [ ] **Corpus issues to revisit**: 4 projects fail pack (missing
   Mod_StartArea: Alangara, Ancordia, AOC, BeyondTheCage); 2 nasher projects
   lack src (LordsOfDarkness, Shadohaunt); 26 source_only dirs.

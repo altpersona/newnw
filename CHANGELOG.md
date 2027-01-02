@@ -1,5 +1,21 @@
 # CHANGELOG — newnw
 
+## 0.32.24 — 2027-01-02
+- Full-EE data set resolved (docs-only, segment #77): the owned Beamdog
+  Library install (`/home/default/Beamdog Library/00785`, 8193.37 family)
+  is the consistent full EE data set for V0 — key/bif pairs verified 1:1
+  via a raw key-table parse (nwn_base 74,768 + loc 11,453 entries, all
+  resolving; the GOG archive's tileset_tcm02.bif off-by-one is absent),
+  resman loads 86,502 resources clean with the loose media dirs added
+  (amb 114 wav, mus 96 bmu + 2 wav, mov 20 wbm, dmv/lcv 40 bic,
+  prt 20). Spot-checks: ambientsound.2da 112/112 refs resolve,
+  ambientmusic.2da 116/118 (2 genuinely-absent EE-era resrefs).
+  SEF/VIS/MDB absent from every local source — EE-native formats,
+  not needed for classic-parity V0/V1. V0 wiring note recorded in
+  `reports/asset-census.md`. No code change; WP5 capture still blocked
+  by the stock boot stall (one spaced boot attempted this segment,
+  stalled again).
+
 ## 0.32.23 — 2027-01-02
 - M3.5 WP5 (segment #76). Second-client unblock, RE round on the stock
   login path (all pinned from the wp5 binary, capture-only; `src/`

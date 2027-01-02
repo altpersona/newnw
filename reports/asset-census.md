@@ -32,3 +32,47 @@
 3. Action: obtain/refresh a consistent full EE install data tree (Steam
    8193.37.17 or repaired GOG) before V0 starts. This replaces the old
    "check before M4" assumption.
+
+## Resolution — full-EE data set found (2027-01-02, segment #77)
+
+The census missed that the owned install carries the media as **loose
+dirs** under `data/`, which the resman layer stack does not index by
+default. No new download is needed.
+
+**The consistent full EE data set is the owned Beamdog Library install:**
+`/home/default/Beamdog Library/00785` (build-date 2019-12-19, 8193.37
+family — matches the protocol target 8193.37.17; the P0.6 reference
+Steam client r1284 was the same family).
+
+- Key/bif pairs fully consistent: `nwn_base.key` 74,768 entries +
+  `nwn_base_loc.key` 11,453 — every key entry resolves against its
+  bif's variable table (raw-parsed and checked per bif; music.bif
+  16/16, sounds.bif 1,343/1,343). The GOG archive's off-by-one
+  failure mode is absent.
+- `newnw resman stats --root <root>` loads clean: 86,220 resources.
+  With the media dirs added (`--dirs data/amb,data/mus,data/mov,
+  data/prt,data/lcv,data/dmv`): 86,502, no errors.
+- Loose media (not key-indexed, classic client reads them as dirs):
+  `data/amb` 114 wav ambience; `data/mus` 96 bmu + 2 wav music;
+  `data/mov` 20 wbm movies; `data/dmv`/`data/lcv` 40 bic (EE videos);
+  `data/prt` 20 tga portraits; plus `nwm` 16 campaign modules, `mod` 5,
+  `hk` 3, `tlk`, `txpk` 14 erf, `scr`.
+- Usability spot-check (scratch probe, 2027-01-02): `ambientsound.2da`
+  112/112 resource refs resolve; `ambientmusic.2da` 116/118 — the two
+  gaps (`mus_sbat_wcchase`, `mus_sbat_wcbattle`, both >16-char
+  EE-era resrefs) are genuinely absent from this install; battle music
+  otherwise resolves through the key-indexed wav fallback (music.bif
+  holds 16 mus_sbat_* wav, not bmu).
+- SEF/VIS/MDB: absent from every local source (0 hits). They are
+  EE-native formats from later patches; classic-parity V0/V1 does not
+  need them.
+
+**V0 wiring note:** build the resman root as
+`--root <Beamdog root> --dirs data/amb,data/mus,data/mov,data/prt` (+
+`data/lcv,data/dmv` if EE videos matter). The key/bif base layer and
+lang layer load from the root automatically
+(`src/newnw/layers.nim`).
+
+**GOG archive** (`~/archive/gog-games/…`): superseded, stays broken
+(stale/mixed r1271 packaging; resman fails on tileset_tcm02.bif).
+No repair planned.

@@ -68,6 +68,33 @@ Overall progress = completed work packages / total planned; report per-phase
 counts and gate status, not elapsed time.
 
 Session log:
+- 2027-01-02 S77 (zai, segment #77, in progress) — **full-EE data
+  refresh DONE; WP5 capture still boot-stalled; V0 starting.** #76's
+  tree was clean and its log written (nothing to adopt). WP5: the
+  03:54 boot (recreated by #76) was already stalled at the 10-line
+  signature on arrival; ONE spaced restart at 04:38 EST (44 min later)
+  stalled identically (RunLookupLoop-exit → silence, ~2.3% CPU, log
+  frozen) — the master-throttle cooldown needs more than 45 min; no
+  more restarts this segment. Full-EE data refresh (the next
+  user-visible path per plan): **resolved — no download needed.** The
+  owned Beamdog Library install (`/home/default/Beamdog Library/00785`,
+  build-date 2019-12-19, 8193.37 family = protocol target family) is
+  consistent and complete: key/bif pairs verified 1:1 by a raw
+  key-table parse (nwn_base 74,768 + loc 11,453 entries, music.bif
+  16/16, sounds.bif 1,343/1,343 — the GOG off-by-one is absent);
+  resman loads 86,220 key-indexed clean, 86,502 with the loose media
+  dirs added (`--dirs data/amb,data/mus,data/mov,data/prt,...`) —
+  amb 114 wav, mus 96 bmu + 2 wav, mov 20 wbm, dmv/lcv 40 bic,
+  prt 20 tga; spot-checks ambientsound.2da 112/112, ambientmusic.2da
+  116/118 (2 genuinely-absent >16-char EE-era battle-music resrefs;
+  the 16 mus_sbat_* combat tracks are wav in music.bif, resolved via
+  the classic wav fallback). SEF/VIS/MDB absent from every local
+  source — EE-native formats from later patches; classic-parity
+  V0/V1 does not need them (V0's SEF parser scope point will need a
+  note). GOG archive superseded, no repair planned. Census + TODO +
+  CHANGELOG updated, version 0.32.24 (docs-only; suite 350 OK exit 0).
+  Next in this segment: V0 greenfield parsers (MDL/WOK/PLT, TGA/DDS,
+  BMU/WAV) against the verified Beamdog tree.
 - 2027-01-02 S76 (zai, segment #76) — M3.5 WP5: **second-client
   unblock: key minted, master-auth tree RE'd, DM route mapped; the
   segment's blocker is now the stock server's boot stall.** #75 left
